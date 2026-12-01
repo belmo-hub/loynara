@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { findProspects } from "@/lib/demo-prospect-search";
-import { changedFields, draftOf, noHitName, refetched } from "./prospect-view";
+import { changedFields, draftOf, noHitName, refetched, rowDetail } from "./prospect-view";
 
 const saved = { name: "Pizzeria Roma", templateId: "pizzeria", brandColor: null as string | null, rewardTitle: null, rewardCost: null, visitOn: null, website: "https://roma.example/" };
 
@@ -27,5 +27,11 @@ describe("Interessenten (Design FIX 1 Dec)", () => {
     expect(after).toEqual({ ...record, logoSource: "website" });
     // The draft is computed against the record, so an unsaved name still counts as changed after the fetch.
     expect(changedFields(after, { ...draftOf(record), name: "Neuer Name" })).toEqual({ name: "Neuer Name" });
+  });
+
+  it("a row's second line names the type as a short word first, then the street", () => {
+    expect(rowDetail({ templateId: "pizzeria", address: "Königsstraße 17" })).toBe("Pizzeria · Königsstraße 17");
+    expect(rowDetail({ templateId: "barber", address: null })).toBe("Friseur");
+    expect(["nails", "cafe", "other", "zoo"].map(templateId => rowDetail({ templateId, address: "X 1" }))).toEqual(["Nagelstudio · X 1", "Café · X 1", "Laden · X 1", "Laden · X 1"]);
   });
 });

@@ -17,7 +17,7 @@ import { germanDate, zoneDay } from "@/lib/german-date";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
 import { ProspectEdit, type EditOutcome } from "./prospect-edit";
-import { noHitName } from "./prospect-view";
+import { noHitName, rowDetail } from "./prospect-view";
 
 export type DemoRunning = { name: string; hoursLeft: number };
 export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null; logoSource?: string | null; brandColor?: string | null };
@@ -232,7 +232,6 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
   }
 
   if (editing) return <ProspectEdit id={editing.id} name={editing.name} done={finished} />;
-  const typeLabel = (id: string) => SHOP_TEMPLATES.find(t => t.id === id)?.label ?? id;
   return <section className="ow-group ow-stack" aria-labelledby="op-prospects">
     <h3 id="op-prospects" className="ow-label">Interessenten</h3>
     {rows.length ? <TextField id="op-prospect-search" label="Geschäft suchen" type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" hint="Name oder Straße. Heutige Besuche stehen oben." /> : null}
@@ -242,7 +241,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
           <ProspectMark row={row} />
           <span className="ow-prospect-text">
             <strong>{row.name}</strong>
-            <small>{[row.address, typeLabel(row.templateId)].filter(Boolean).join(" · ")}</small>
+            <small>{rowDetail(row)}</small>
             {row.logoSource === "website" ? <small>Logo automatisch, bitte prüfen</small> : null}
           </span>
           <span className="ow-sr">, bearbeiten</span>

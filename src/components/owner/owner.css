@@ -532,8 +532,15 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-prospect-open { flex: 1; min-width: 0; min-height: var(--target); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ow-prospect-text { display: grid; min-width: 0; }
 .ow-prospect-text strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
-/* One line each (beats the owner-wide `text-wrap: pretty`): the full street and type are in the edit view; a long name keeps two lines. */
-.ow-prospect .ow-prospect-text small { color: var(--color-ink-muted); font-size: var(--text-14); text-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Beats the owner-wide `text-wrap: pretty` only for the clamp: type and street keep at most two lines (Design round 2). */
+.ow-prospect .ow-prospect-text small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--color-ink-muted); font-size: var(--text-14); overflow-wrap: anywhere; }
+/* /operator has no owner shell, so its page is the ow-shell container; under large text a row stacks: text full width, „Demo starten“ under it. */
+@media (max-width: 1023px) { .op-shell { container: ow-shell / inline-size; } }
+@container ow-shell (max-width: 19.5em) {
+  .ow-prospect { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--space-3); }
+  .ow-prospect > button:last-child { width: 100%; }
+  .ow-prospect .ow-prospect-mark { display: none; } /* the name takes the whole width; the tile is decoration */
+}
 .ow-mobile-switch { display: none; margin-bottom: var(--space-4); }
 .ow-readonly { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-fill); font-size: var(--text-14); }
 .ow-readonly dl { margin: 0; }
@@ -1110,7 +1117,7 @@ div.ow-prog-row:active { transform: none; }
 .ow-page.ow-qsetup { padding-top: var(--space-1); }
 .ow-bare--setup .ow-topbar { background: none; border-bottom: 0; }
 @media (max-width: 640px) { .ow-bare--setup .ow-topbar { padding-inline: var(--space-4); } }
-.ow-bare .ow-qsave { position: static; margin-top: var(--space-3); padding: 0; background: none; }
+.ow-bare .ow-qsave, .ow-qpage--inline .ow-qsave { position: static; margin-top: var(--space-3); padding: 0; background: none; }
 /* A second question inside a step („So entstehen Punkte“) gets a section head on the grey, as on the Programm list. */
 .ow-q .ow-qsub { margin: var(--space-3) 0 0; }
 .ow-qpanel > summary { font-weight: var(--weight-strong); }

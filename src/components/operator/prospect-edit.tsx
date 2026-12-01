@@ -63,7 +63,7 @@ export function ProspectEdit({ id, name, done }: { id: string; name: string; don
     heading?.focus({ preventScroll: true });
   }, [confirming]);
 
-  if (confirming && record) return <Confirm title={`„${record.name}“ löschen?`} back="Bearbeiten" action="Löschen" busyAction="Wird gelöscht …" busy={busy === "delete"}
+  if (confirming && record) return <Confirm title={`„${record.name}“ löschen?`} back="Bearbeiten" action="Löschen" busyAction="Wird gelöscht …" busy={busy === "delete"} inline
     onCancel={() => setConfirming(false)} onConfirm={async () => {
       setBusy("delete");
       try { await apiJson(`/api/operator/demo-prospects/${id}`, { method: "DELETE" }); done({ kind: "deleted" }); }

@@ -18,7 +18,7 @@ test("the founder finds, adds, edits and deletes a shop at 390 px", async ({ pag
   const fold = page.getByText("Ohne Liste starten");
   expect((await search.boundingBox())!.y).toBeLessThan((await fold.boundingBox())!.y);
   const heights = await page.locator(".ow-prospect").evaluateAll(rows => rows.slice(0, 10).map(row => row.getBoundingClientRect().height));
-  expect(Math.max(...heights)).toBeLessThanOrEqual(88);
+  expect(Math.max(...heights)).toBeLessThanOrEqual(132); // at most: a two-line name, two lines of type and street, the „Logo automatisch“ line
   expect(await page.locator(".ow-prospect").first().getByRole("button").count()).toBe(2); // the row's text and „Demo starten“
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
