@@ -8,10 +8,12 @@ const session = vi.hoisted(() => ({ userId: null as string | null }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => session.userId ? { user: { id: session.userId } } : null } } }));
 
 import { activeDemo } from "./demo";
-import { addProspect, deleteOldProspects } from "./demo-prospects";
+import { addProspect, deleteOldProspects, runQueuedImport } from "./demo-prospects";
+import type { OsmShop } from "./demo-prospect-osm";
 import { POST as demoRoute } from "@/app/api/operator/demo/route";
 import { GET as listRoute, POST as addRoute } from "@/app/api/operator/demo-prospects/route";
 import { DELETE as deleteRoute } from "@/app/api/operator/demo-prospects/[id]/route";
+import { GET as importStatusRoute, POST as importRoute } from "@/app/api/operator/demo-prospects/import/route";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Dedicated synthetic database required");
 
@@ -30,7 +32,7 @@ const startDemo = (prospectId: string, key = randomUUID()) => demoRoute(request(
 
 beforeEach(async () => {
   await assertDisposableDatabase(pool);
-  await pool.query('TRUNCATE TABLE tenants, "user", secure_tags, plate_link_events, demo_prospects, rate_limits CASCADE');
+  await pool.query('TRUNCATE TABLE tenants, "user", secure_tags, plate_link_events, demo_prospects, demo_prospect_imports, rate_limits CASCADE');
   operator = await user();
   Object.assign(process.env, { DEMO_ENVIRONMENT: "true", DEMO_PROSPECTS_ENABLED: "true", PLATE_OPERATOR_USER_IDS: operator, PUBLIC_BASE_URL: `${ORIGIN}/` });
   delete process.env.PRODUCTION_ENVIRONMENT;
@@ -117,5 +119,112 @@ describe("Demo prospects (design 1 Dec 2026, PR 1)", () => {
     expect(await db.select().from(demoProspects)).toHaveLength(2);
     expect(await deleteOldProspects({ DEMO_ENVIRONMENT: "true" }, new Date(Date.now() + DAY / 24))).toBe(1);
     expect((await db.select({ id: demoProspects.id }).from(demoProspects))).toEqual([{ id: recent.id }]);
+  });
+});
+
+describe("„Kassel laden“ (scope change 1 Dec 2026: all Kassel shops from OpenStreetMap)", () => {
+  const shop = (id: number, name: string, extra: Partial<OsmShop> = {}): OsmShop => ({ osmId: `node/${id}`, name, address: `Königsstraße ${id}`, website: null, templateId: "cafe", ...extra });
+  const queue = () => importRoute(request("/api/operator/demo-prospects/import", "POST", {}));
+  const status = async () => (await importStatusRoute(request("/api/operator/demo-prospects/import", "GET"))).json();
+  const load = async (shops: OsmShop[] | Error) => { expect((await queue()).status).toBe(200); return runQueuedImport(process.env, async () => { if (shops instanceof Error) throw shops; return shops; }); };
+  const rows = async () => (await pool.query("SELECT name, address, website, template_id, template_source, source, osm_id FROM demo_prospects ORDER BY name")).rows;
+
+  it("queues once, the worker loads the shops, and the status says how many and when", async () => {
+    expect(await status()).toBeNull();
+    expect(await runQueuedImport(process.env, async () => { throw new Error("not queued"); })).toBeNull();
+    expect(await (await queue()).json()).toMatchObject({ status: "queued" });
+    expect((await queue()).status).toBe(200); // a second tap while queued changes nothing
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café Müller"), shop(2, "Salon Aziz", { templateId: "barber", website: "https://aziz.example/" })])).toEqual({ status: "done", count: 2 });
+    expect(await status()).toMatchObject({ status: "done", loadedCount: 2, loadedAt: expect.any(String) });
+    expect(await rows()).toEqual([
+      { name: "Café Müller", address: "Königsstraße 1", website: null, template_id: "cafe", template_source: "osm", source: "osm", osm_id: "node/1" },
+      { name: "Salon Aziz", address: "Königsstraße 2", website: "https://aziz.example/", template_id: "barber", template_source: "osm", source: "osm", osm_id: "node/2" },
+    ]);
+    expect((await (await list()).json())[1]).toMatchObject({ name: "Salon Aziz", city: "Kassel", address: "Königsstraße 2", templateId: "barber" });
+    expect(await runQueuedImport(process.env, async () => [])).toBeNull(); // nothing queued any more
+  });
+
+  it("a re-import is idempotent, follows the map for its own rows and never overwrites the operator's values", async () => {
+    const manual = await addProspect(operator, { name: "Pizzeria Roma", city: "kassel", templateId: "barber" });
+    await addProspect(operator, { name: "Laden Eck", city: "Kassel" });
+    const first = [shop(1, "Café Müller"), shop(2, "pizzeria roma", { templateId: "pizzeria", website: "https://roma.example/" }), shop(3, "Laden Eck", { templateId: "other" }), shop(4, "café müller")];
+    expect(await load(first)).toEqual({ status: "done", count: 3 }); // node/4 is a second branch of the same name: skipped
+    const once = await rows();
+    expect(once).toEqual([
+      { name: "Café Müller", address: "Königsstraße 1", website: null, template_id: "cafe", template_source: "osm", source: "osm", osm_id: "node/1" },
+      { name: "Laden Eck", address: "Königsstraße 3", website: null, template_id: "other", template_source: "osm", source: "manual", osm_id: "node/3" },
+      // the hand-added row is linked, keeps its name and its chosen template, and gets the empty address and website
+      { name: "Pizzeria Roma", address: "Königsstraße 2", website: "https://roma.example/", template_id: "barber", template_source: "manual", source: "manual", osm_id: "node/2" },
+    ]);
+    expect(await load(first)).toEqual({ status: "done", count: 3 });
+    expect(await rows()).toEqual(once);
+    const ids = (await pool.query("SELECT id FROM demo_prospects ORDER BY id")).rows;
+
+    await pool.query("UPDATE demo_prospects SET address = 'Von Hand 1' WHERE id = $1", [manual.id]);
+    await load([shop(1, "Café Müller am Markt", { address: "Markt 1", templateId: "pizzeria" }), shop(2, "Pizzeria Roma", { address: "Neu 2", website: "https://other.example/" }), shop(3, "Laden Eck")]);
+    expect(await rows()).toEqual([
+      { name: "Café Müller am Markt", address: "Markt 1", website: null, template_id: "pizzeria", template_source: "osm", source: "osm", osm_id: "node/1" },
+      { name: "Laden Eck", address: "Königsstraße 3", website: null, template_id: "cafe", template_source: "osm", source: "manual", osm_id: "node/3" },
+      { name: "Pizzeria Roma", address: "Von Hand 1", website: "https://roma.example/", template_id: "barber", template_source: "manual", source: "manual", osm_id: "node/2" },
+    ]);
+    expect((await pool.query("SELECT id FROM demo_prospects ORDER BY id")).rows).toEqual(ids);
+  });
+
+  it("a failed Overpass answer leaves the list untouched and is reported", async () => {
+    await load([shop(1, "Café Müller")]);
+    const before = await rows();
+    expect(await load(new Error("Overpass answered 504"))).toEqual({ status: "failed", reason: "Overpass answered 504" });
+    expect(await rows()).toEqual(before);
+    expect(await status()).toMatchObject({ status: "failed", loadedCount: 1, loadedAt: expect.any(String) });
+    expect((await pool.query("SELECT last_error FROM demo_prospect_imports")).rows).toEqual([{ last_error: "Overpass answered 504" }]);
+  });
+
+  it("a shop deleted after 90 days comes back with the next import, and is deleted again 90 days later", async () => {
+    await load([shop(1, "Café Müller")]);
+    await pool.query("UPDATE demo_prospects SET created_at = now() - interval '91 days'");
+    expect(await deleteOldProspects(process.env)).toBe(1);
+    expect(await load([shop(1, "Café Müller")])).toEqual({ status: "done", count: 1 });
+    expect(await rows()).toHaveLength(1);
+    expect(await deleteOldProspects(process.env)).toBe(0);
+  });
+
+  it("the import routes answer 404 to a non-operator, with the flag off and outside the demo environment; the worker does nothing", async () => {
+    const both = async () => [(await queue()).status, (await importStatusRoute(request("/api/operator/demo-prospects/import", "GET"))).status];
+    session.userId = await user();
+    expect(await both()).toEqual([404, 404]);
+    session.userId = null;
+    expect(await both()).toEqual([404, 404]);
+    session.userId = operator;
+    expect((await importRoute(new Request(`${ORIGIN}/api/operator/demo-prospects/import`, { method: "POST", headers: { Origin: "https://elsewhere.test" } }))).status).toBe(404);
+    expect((await queue()).status).toBe(200); // queued while on, so the worker below has something to leave alone
+    for (const off of [{ DEMO_PROSPECTS_ENABLED: "false" }, { DEMO_ENVIRONMENT: "false" }, { PRODUCTION_ENVIRONMENT: "loynara-production" }]) {
+      Object.assign(process.env, off);
+      expect(await both(), JSON.stringify(off)).toEqual([404, 404]);
+      expect(await runQueuedImport(process.env, async () => [shop(1, "Café Müller")])).toBeNull();
+      Object.assign(process.env, { DEMO_ENVIRONMENT: "true", DEMO_PROSPECTS_ENABLED: "true" }); delete process.env.PRODUCTION_ENVIRONMENT;
+    }
+    expect((await pool.query("SELECT status FROM demo_prospect_imports")).rows).toEqual([{ status: "queued" }]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("an OSM rename onto another row's name keeps the old name instead of failing the import", async () => {
+    expect(await load([shop(1, "Café A"), shop(2, "Café B")])).toEqual({ status: "done", count: 2 });
+    expect(await load([shop(1, "Café B"), shop(2, "Café B")])).toEqual({ status: "done", count: 2 });
+    expect((await rows()).map(row => [row.osm_id, row.name])).toEqual([["node/1", "Café A"], ["node/2", "Café B"]]);
+  });
+
+  it("an import left running by a restart is claimed again after 10 minutes, not before", async () => {
+    expect((await queue()).status).toBe(200);
+    await pool.query("UPDATE demo_prospect_imports SET status = 'running', started_at = now() - interval '9 minutes'");
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toBeNull();
+    await pool.query("UPDATE demo_prospect_imports SET started_at = now() - interval '11 minutes'");
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toEqual({ status: "done", count: 1 });
+  });
+
+  it("a tap while an import runs does not queue a second one", async () => {
+    expect((await queue()).status).toBe(200);
+    await pool.query("UPDATE demo_prospect_imports SET status = 'running', started_at = now()");
+    expect(await (await queue()).json()).toMatchObject({ status: "running" });
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toBeNull();
   });
 });

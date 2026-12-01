@@ -1253,4 +1253,23 @@ export const demoProspects = pgTable("demo_prospects", {
   fetchStatus: varchar("fetch_status", { length: 12 }).notNull().default("pending"),
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-}, (t) => [uniqueIndex("demo_prospects_name_city_uq").on(sql`lower(${t.name})`, sql`lower(${t.city})`)]);
+  // Scope change 1 Dec 2026: shops loaded from OpenStreetMap (ODbL, attribution under the list). source 'osm' means
+  // name, address and website still follow the map; 'manual' means the operator's values win.
+  website: text("website"),
+  address: text("address"),
+  osmId: text("osm_id"),
+  source: varchar("source", { length: 10 }).notNull().default("manual"),
+}, (t) => [uniqueIndex("demo_prospects_name_city_uq").on(sql`lower(${t.name})`, sql`lower(${t.city})`), uniqueIndex("demo_prospects_osm_id_uq").on(t.osmId)]);
+
+/** „Kassel laden“: one row per city, the queued or last OpenStreetMap import (the demo worker runs it). */
+export const demoProspectImports = pgTable("demo_prospect_imports", {
+  city: varchar("city", { length: 120 }).primaryKey(),
+  status: varchar("status", { length: 10 }).notNull(), // 'queued' | 'running' | 'done' | 'failed'
+  requestedBy: text("requested_by").notNull(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  loadedAt: timestamp("loaded_at", { withTimezone: true }),
+  loadedCount: integer("loaded_count"),
+  lastError: varchar("last_error", { length: 200 }),
+});
+

@@ -225,3 +225,17 @@ Fetching logos from shop websites costs nothing.
 After PR 1 the tool is already usable with hand-entered prospects. PRs 3 and 4 wait for Legal's answers to questions 3 and 4. Each PR gets the Reviewer; PR 5 also gets the Design check. Deploy to the demo happens on merge; production is unaffected by the flag and still deploys only on your go.
 
 Not in this plan: an automatic prospect-to-production hand-over, offline demo start, Google Wallet in the demo, any change to production behaviour.
+
+## 18. Scope change 1 December: all Kassel shops from OpenStreetMap
+
+The founder changed the scope on 1 December: the demo should be ready for every potential client in Kassel, not for a hand-typed visit list. What changes:
+
+- **Source.** The list is loaded from OpenStreetMap through the Overpass API: one query for the city of Kassel (administrative area, admin level 6), named shops and restaurants of owner-run kinds (hairdresser, beauty, bakery, café, kiosk, florist, butcher, fast food, restaurant, bar and similar). Shops OSM marks as a chain (`brand` or `brand:wikidata`) are skipped. A trial on 1 December returned about 1,250 shops.
+- **Why not Places.** Google's Places policy forbids copying and saving business names and addresses (section 4), so a stored list of every shop cannot come from Places. OSM data is licensed under the ODbL and may be stored with attribution; the list shows „© OpenStreetMap-Mitwirkende“ with a link to the OSM copyright page. Places is not called for the list at all, so its key, cap and Legal question 4 no longer block this part.
+- **Data.** Migration 0055 adds `website`, `address`, `osm_id` (unique) and `source` ('manual' or 'osm') to `demo_prospects`, and a small `demo_prospect_imports` table for the queued or last import. Rows are upserted by `osm_id`; a row the operator added or edited keeps its values (only empty address and website are filled), and a hand-picked shop type stays.
+- **Template.** OSM tags map to the five existing templates (hairdresser → barber; nails → nails; restaurant, fast food, pizza or kebab → pizzeria; café, bakery, pastry, ice cream → cafe; the rest → other). The template carries the industry's reward; no new templates.
+- **Trigger.** „Kassel laden“ queues the import; the demo worker runs it (60 s timeout, one retry). The list header shows the count and „zuletzt geladen“. A failed answer leaves the list as it was.
+- **Search.** The list is now hundreds to a few thousand rows: compact rows, „Geschäft suchen“ filters by name and street in the browser, at most 30 rows, today's visits first.
+- **Deletion.** Unchanged: 90 days from `created_at`. A deleted shop comes back with the next import, as a new row.
+
+Logos and colours from the shops' websites and the edit screen follow as separate pull requests.

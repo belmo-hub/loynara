@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { useReducer, useRef, useState, type FormEvent } from "react";
+import { useEffect, useReducer, useRef, useState, type FormEvent } from "react";
 import { apiJson, ClientApiError, imageToDataUrl, newRequestId, postJson } from "@/components/client-api";
 import { FieldError } from "@/components/owner/question-form";
 import { swatchName } from "@/components/owner/swatches";
@@ -11,19 +11,21 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { TextField } from "@/components/ui/field";
 import { useFormCheck } from "@/components/ui/form-check";
 import { Select } from "@/components/ui/select";
-import { germanDate } from "@/lib/programme-end-date";
+import { findProspects } from "@/lib/demo-prospect-search";
+import { germanDate, zoneDay } from "@/lib/german-date";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
 
 export type DemoRunning = { name: string; hoursLeft: number };
-export type DemoProspect = { id: string; name: string; city: string; templateId: string; visitOn: string | null };
+export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null };
+export type ProspectImport = { status: string; loadedAt: string | Date | null; loadedCount: number | null };
 
 const OFFLINE = "Keine Verbindung. Bitte noch einmal tippen.";
 const NBSP = " ";
 const runningText = (running: DemoRunning) => `Demo läuft: ${running.name}, noch ${running.hoursLeft}${NBSP}Std.`;
 
 /** Demo-Modus on /operator, demo environment only (design v3 and section 6). One column, built for the phone. */
-export function DemoMode({ running: initial, prospects }: { running: DemoRunning | null; prospects?: DemoProspect[] }) {
+export function DemoMode({ running: initial, prospects, prospectImport }: { running: DemoRunning | null; prospects?: DemoProspect[]; prospectImport?: ProspectImport | null }) {
   const router = useRouter();
   const [running, setRunning] = useState(initial);
   const [formOpen, setFormOpen] = useState(!initial);
@@ -129,14 +131,26 @@ export function DemoMode({ running: initial, prospects }: { running: DemoRunning
         {error ? <p className="ow-error" role="alert">{error}</p> : null}
         <Button type="submit" variant={running ? "secondary" : "primary"} block loading={busy}>{running ? "Neu starten" : "Demo starten"}</Button>
       </form> : null}
-      {prospects ? <Prospects initial={prospects} started={started} /> : null}
+      {prospects ? <Prospects initial={prospects} initialImport={prospectImport ?? null} started={started} /> : null}
     </div>
   </Card>;
 }
 
-/** „Interessenten“ (demo prospects design, PR 1): the shops on the visit list; „Demo starten“ runs the demo with a row's saved values. */
-function Prospects({ initial, started }: { initial: DemoProspect[]; started: (result: DemoRunning) => void }) {
+const loading = (state: ProspectImport | null) => state?.status === "queued" || state?.status === "running";
+function importLine(rows: number, state: ProspectImport | null) {
+  if (loading(state)) return "Kassel wird geladen. Das dauert etwa eine Minute.";
+  const count = `${rows}${NBSP}${rows === 1 ? "Geschäft" : "Geschäfte"}`;
+  const failed = state?.status === "failed" ? " Das letzte Laden hat nicht geklappt, bitte später noch einmal." : "";
+  return `${count}${state?.loadedAt ? `, zuletzt geladen ${germanDate(state.loadedAt, "feed")}` : ""}.${failed}`;
+}
+
+/** „Interessenten“ (demo prospects design; scope change 1 Dec: all Kassel shops from OpenStreetMap). The whole list comes
+ *  with the page and „Geschäft suchen“ filters it in the browser; „Demo starten“ runs the demo with a row's saved values. */
+function Prospects({ initial, initialImport, started }: { initial: DemoProspect[]; initialImport: ProspectImport | null; started: (result: DemoRunning) => void }) {
   const [rows, setRows] = useState(initial);
+  const [query, setQuery] = useState("");
+  const [imported, setImported] = useState(initialImport);
+  const shown = findProspects(rows, query, zoneDay(new Date()));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
   // A retry after a lost answer sends the same key, so it finds the demo the first try made instead of a second one.
@@ -158,6 +172,20 @@ function Prospects({ initial, started }: { initial: DemoProspect[]; started: (re
     await apiJson(`/api/operator/demo-prospects/${row.id}`, { method: "DELETE" });
     setRows(list => list.filter(r => r.id !== row.id));
   });
+  const load = () => run("import", async () => setImported(await postJson<ProspectImport>("/api/operator/demo-prospects/import", {})));
+  // While the worker loads, the status is asked every 5 seconds; when it is done the list is fetched again.
+  const isLoading = loading(imported);
+  useEffect(() => {
+    if (!isLoading) return;
+    const timer = setInterval(async () => {
+      const state = await apiJson<ProspectImport | null>("/api/operator/demo-prospects/import").catch(() => undefined);
+      if (state === undefined || loading(state)) return;
+      const list = state?.status === "done" ? await apiJson<DemoProspect[]>("/api/operator/demo-prospects").catch(() => null) : null;
+      if (list) setRows(list);
+      setImported(state);
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [isLoading]);
   function add(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!fields.check(event.currentTarget)) return;
@@ -171,16 +199,20 @@ function Prospects({ initial, started }: { initial: DemoProspect[]; started: (re
 
   return <section className="ow-group ow-stack" aria-labelledby="op-prospects">
     <h3 id="op-prospects" className="ow-label">Interessenten</h3>
-    {rows.length ? <ul className="ow-rows">
-      {rows.map(row => <li key={row.id} className="ow-stack ow-stack--tight">
-        <span><strong>{row.name}</strong> · {row.city}</span>
+    <p className="ow-muted" role="status">{importLine(rows.length, imported)}</p>
+    <Button variant="secondary" block loading={busy === "import" || isLoading} onClick={load}>Kassel laden</Button>
+    {rows.length ? <TextField label="Geschäft suchen" type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" hint="Name oder Straße. Heutige Besuche stehen oben." /> : null}
+    {shown.length ? <ul className="ow-rows">
+      {shown.map(row => <li key={row.id} className="ow-stack ow-stack--tight">
+        <span><strong>{row.name}</strong>{row.address ? ` · ${row.address}` : ""} · {row.city}</span>
         <span className="ow-muted">{SHOP_TEMPLATES.find(t => t.id === row.templateId)?.label ?? row.templateId}{row.visitOn ? ` · Besuch am ${germanDate(row.visitOn)}` : ""}</span>
         <div className="ow-row">
           <Button variant="secondary" loading={busy === row.id} onClick={() => startDemo(row)}>Demo starten</Button>
           <Button variant="quiet" disabled={busy === row.id} onClick={() => remove(row)} aria-label={`${row.name} löschen`}>Löschen</Button>
         </div>
       </li>)}
-    </ul> : <p className="ow-muted">Noch keine Interessenten.</p>}
+    </ul> : <p className="ow-muted">{rows.length ? "Kein Geschäft gefunden." : "Noch keine Interessenten."}</p>}
+    {rows.length ? <p className="ow-hint">Daten: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a></p> : null}
     {error ? <p className="ow-error" role="alert">{error}</p> : null}
     <form onSubmit={add} onInput={fields.onInput} noValidate className="ow-stack" aria-label="Interessent hinzufügen">
       <TextField id="op-prospect-name" error={fields.error("op-prospect-name")} label="Name des Geschäfts" name="name" required minLength={2} maxLength={180} autoComplete="off" />
