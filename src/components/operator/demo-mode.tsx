@@ -15,6 +15,7 @@ import { findProspects } from "@/lib/demo-prospect-search";
 import { germanDate, zoneDay } from "@/lib/german-date";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
+import { ProspectEdit } from "./prospect-edit";
 
 export type DemoRunning = { name: string; hoursLeft: number };
 export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null; logoSource?: string | null; brandColor?: string | null };
@@ -158,6 +159,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
   const [rows, setRows] = useState(initial);
   const [query, setQuery] = useState("");
   const [imported, setImported] = useState(initialImport);
+  const [editing, setEditing] = useState<string | null>(null);
   const shown = findProspects(rows, query, zoneDay(new Date()));
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -205,6 +207,11 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
     });
   }
 
+  // „Bearbeiten“ takes the section's place; back in the list the row shows the saved values, or is gone after „Löschen“.
+  if (editing) return <ProspectEdit id={editing} done={row => {
+    setRows(list => row ? list.map(r => r.id === row.id ? { id: row.id, name: row.name, city: row.city, address: row.address, templateId: row.templateId, visitOn: row.visitOn, logoSource: row.logoSource, brandColor: row.brandColor } : r) : list.filter(r => r.id !== editing));
+    setEditing(null);
+  }} />;
   return <section className="ow-group ow-stack" aria-labelledby="op-prospects">
     <h3 id="op-prospects" className="ow-label">Interessenten</h3>
     <p className="ow-muted" role="status">{importLine(rows.length, imported)}</p>
@@ -219,6 +226,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
         <span className="ow-muted">{SHOP_TEMPLATES.find(t => t.id === row.templateId)?.label ?? row.templateId}{row.visitOn ? ` · Besuch am ${germanDate(row.visitOn)}` : ""}</span>
         <div className="ow-row">
           <Button variant="secondary" loading={busy === row.id} onClick={() => startDemo(row)}>Demo starten</Button>
+          <Button variant="quiet" disabled={busy === row.id} onClick={() => setEditing(row.id)} aria-label={`${row.name} bearbeiten`}>Bearbeiten</Button>
           <Button variant="quiet" disabled={busy === row.id} onClick={() => remove(row)} aria-label={`${row.name} löschen`}>Löschen</Button>
         </div>
       </li>)}
