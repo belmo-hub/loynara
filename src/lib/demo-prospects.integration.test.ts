@@ -32,7 +32,7 @@ const startDemo = (prospectId: string, key = randomUUID()) => demoRoute(request(
 
 beforeEach(async () => {
   await assertDisposableDatabase(pool);
-  await pool.query('TRUNCATE TABLE tenants, "user", secure_tags, plate_link_events, demo_prospects, demo_prospect_imports CASCADE');
+  await pool.query('TRUNCATE TABLE tenants, "user", secure_tags, plate_link_events, demo_prospects, demo_prospect_imports, rate_limits CASCADE');
   operator = await user();
   Object.assign(process.env, { DEMO_ENVIRONMENT: "true", DEMO_PROSPECTS_ENABLED: "true", PLATE_OPERATOR_USER_IDS: operator, PUBLIC_BASE_URL: `${ORIGIN}/` });
   delete process.env.PRODUCTION_ENVIRONMENT;

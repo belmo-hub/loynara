@@ -1243,7 +1243,6 @@ export const demoProspects = pgTable("demo_prospects", {
   city: varchar("city", { length: 120 }).notNull(),
   templateId: varchar("template_id", { length: 20 }).notNull().default("other"),
   templateSource: varchar("template_source", { length: 10 }).notNull().default("default"),
-  googlePlaceId: text("google_place_id"),
   logoData: text("logo_data"),
   logoSource: varchar("logo_source", { length: 10 }),
   brandColor: varchar("brand_color", { length: 7 }),
@@ -1274,8 +1273,3 @@ export const demoProspectImports = pgTable("demo_prospect_imports", {
   lastError: varchar("last_error", { length: 200 }),
 });
 
-/** Places calls per month in the demo environment, for the monthly cap (first of the month). */
-export const demoPlacesUsage = pgTable("demo_places_usage", {
-  month: date("month").primaryKey(),
-  calls: integer("calls").notNull().default(0),
-});
