@@ -524,6 +524,8 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-logo-row { display: flex; align-items: center; gap: var(--space-3); flex-wrap: wrap; }
 /* The 160:50 Wallet slot on the brand colour, so the owner sees the whole logo as the pass shows it. */
 .ow-logo-thumb { width: 112px; height: 35px; padding: 6px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; }
+/* Demo prospects: a row's logo or initials (operator, demo environment). */
+.ow-prospect-mark { width: 40px; height: 40px; flex: none; display: grid; place-items: center; padding: 4px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; color: #fff; font-size: var(--text-14); font-weight: 600; }
 .ow-mobile-switch { display: none; margin-bottom: var(--space-4); }
 .ow-readonly { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-fill); font-size: var(--text-14); }
 .ow-readonly dl { margin: 0; }
@@ -1394,7 +1396,7 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 /* Forced colours paint backgrounds as the canvas, so a drawn check or dot would vanish: the native controls come back. */
 @media (forced-colors: active) {
   /* The picked logo keeps its brand-colour plate, or a white logo disappears. */
-  .ow-logo-thumb { forced-color-adjust: none; }
+  .ow-logo-thumb, .ow-prospect-mark { forced-color-adjust: none; }
   /* Filled buttons and the one green band stay filled; a disabled one is an outline in GrayText. */
   .ow-btn--primary, .ow-btn--danger, .ow-qsave .ow-btn--danger:not(:disabled), .ow-band { forced-color-adjust: none; background: ButtonText; color: ButtonFace; border-color: ButtonText; }
   /* The hover fills would come back over the system colours. */
