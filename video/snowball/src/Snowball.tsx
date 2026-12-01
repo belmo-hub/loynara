@@ -106,7 +106,7 @@ export const Snowball = () => {
   const L = layout(width, height);
   const S = L.size;
   const T = L.text;
-  const stage = fade(f, s2, s5 - 5, 15, 15);
+  const stage = fade(f, s2 + 10, s5 - 5, 15, 15); // after the hook has gone
   const heavy: CSSProperties = { fontWeight: weight.heavy, letterSpacing: "-0.025em", lineHeight: 1.12, color: color.ink };
   const muted: CSSProperties = { fontWeight: weight.label, lineHeight: 1.25, color: color.inkMuted };
   const col = (top: number, extra: CSSProperties = {}): CSSProperties => ({ left: T.left, top: T.top + top, width: T.width, ...extra });
@@ -119,9 +119,9 @@ export const Snowball = () => {
 
   const counter = line["counter-label"];
   const counterO = fade(f, counter.at, counter.out);
-  const growth = interpolate(f, [s5 + 6, s5 + 30], [0, 1], { ...clamp, easing: easeInOut });
+  const growth = interpolate(f, [s5 + 12, s5 + 36], [0, 1], { ...clamp, easing: easeInOut });
   const B = L.bars;
-  const barsO = fade(f, s5, s6, 10, 15);
+  const barsO = fade(f, s5 + 10, s6 - 5, 10, 15); // after the stage has gone
   const valueSize = L.portrait ? 132 : 124;
   const bar = (i: number, value: number, fill: string, valueId: string, labelId: string) => {
     const h = (B.maxH * value) / Math.max(t.totalRevenue, t.totalCost);
@@ -136,7 +136,7 @@ export const Snowball = () => {
   };
 
   const tag = fade(f, line.tag.at, line.tag.out);
-  const end = fade(f, s6, t.total + 1, 20);
+  const end = fade(f, s6 + 10, t.total + 1, 20);
 
   return (
     <AbsoluteFill style={{ background: color.bg, fontFamily: font, color: color.ink }}>

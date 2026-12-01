@@ -48,7 +48,7 @@ export function timeline(n = numbers, f = frames) {
   add("m1-sum", `${m} Nachrichten im Monat = ${first.visits} Besuche.`, s3 + (m - 1) * slot, s4 - FADE_OUT);
 
   // Scene 4: one block per month, swapped in place; the last one crossfades into scene 5.
-  add("counter-label", "Extra-Umsatz bisher", s4, s5 - FADE_OUT);
+  add("counter-label", "Extra-Umsatz bisher", s4, s5);
   rows.slice(1).forEach((row, i) => {
     const at = s4 + i * f.monthFrames;
     const out = at + f.monthFrames;
