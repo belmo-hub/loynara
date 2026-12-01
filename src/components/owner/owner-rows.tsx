@@ -65,6 +65,8 @@ export function Confirm({ title, back, action, busyAction, busy, danger = true, 
   useEffect(() => {
     const heading = page.current?.querySelector<HTMLElement>("h1");
     heading?.setAttribute("tabindex", "-1");
+    // Inline (inside a long page, /operator): Safari has no scroll anchoring, so the back link and title come into view first.
+    if (page.current?.classList.contains("ow-qpage--inline")) page.current.scrollIntoView({ block: "start" });
     heading?.focus({ preventScroll: true });
     // Not while a dialog or sheet is open over it: that one takes its own Esc.
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !working.current && !document.querySelector("dialog[open]")) cancel.current(); };

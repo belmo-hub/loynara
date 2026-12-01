@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 // Interessenten on /operator (demo prospects, Design FIX 1 Dec): search first, compact rows, „„<Suche>“ hinzufügen“ on no
 // hit, „Löschen“ only behind the Confirm, focus back on the row, and „Logo erneut abrufen“ keeping the unsaved form.
@@ -17,8 +17,7 @@ test("the founder finds, adds, edits and deletes a shop at 390 px", async ({ pag
   const search = page.getByRole("searchbox", { name: "Geschäft suchen" });
   const fold = page.getByText("Ohne Liste starten");
   expect((await search.boundingBox())!.y).toBeLessThan((await fold.boundingBox())!.y);
-  const heights = await page.locator(".ow-prospect").evaluateAll(rows => rows.slice(0, 10).map(row => row.getBoundingClientRect().height));
-  expect(Math.max(...heights)).toBeLessThanOrEqual(132); // at most: a two-line name, two lines of type and street, the „Logo automatisch“ line
+  await rowsReadable(page);
   expect(await page.locator(".ow-prospect").first().getByRole("button").count()).toBe(2); // the row's text and „Demo starten“
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 
@@ -37,7 +36,7 @@ test("the founder finds, adds, edits and deletes a shop at 390 px", async ({ pag
   await expect(page.getByRole("button", { name: "Interessenten" })).toBeInViewport();
   await page.locator("#op-prospect-edit-name").fill(`${name} neu`);
   await page.getByRole("button", { name: "Löschen" }).click();
-  await expect(page.getByRole("heading", { level: 1, name: `„${name}“ löschen?` })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: `„${name}“ löschen?` })).toBeInViewport();
   await page.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page.locator("#op-prospect-edit-name")).toHaveValue(`${name} neu`);
 
@@ -66,4 +65,29 @@ test("the founder finds, adds, edits and deletes a shop at 390 px", async ({ pag
   await page.locator(".ow-qsave").getByRole("button", { name: "Löschen" }).click();
   await expect(search).toBeFocused();
   await expect(page.getByText("Kein Geschäft gefunden.")).toBeVisible();
+});
+
+/** Every row shows its whole name (at most two lines, nothing clipped) and its street; no sideways scroll. */
+async function rowsReadable(page: Page) {
+  const rows = await page.locator(".ow-prospect").evaluateAll(list => list.slice(0, 10).map(row => {
+    const name = row.querySelector("strong")!, street = row.querySelector(".ow-prospect-street");
+    const lines = (element: Element) => Math.round(element.getBoundingClientRect().height / parseFloat(getComputedStyle(element).lineHeight));
+    return { clipped: name.scrollHeight > name.clientHeight + 1, nameLines: lines(name), streetShown: !street || street.getBoundingClientRect().height > 0, height: row.getBoundingClientRect().height };
+  }));
+  expect(rows.length).toBeGreaterThan(0);
+  for (const row of rows) expect(row).toMatchObject({ clipped: false, streetShown: true });
+  expect(Math.max(...rows.map(row => row.nameLines))).toBeLessThanOrEqual(2);
+  expect(Math.max(...rows.map(row => row.height))).toBeLessThanOrEqual(190); // stacked at 320–360: name, type, street, logo note, button
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+}
+
+test("rows stay readable on a 320 px phone", async ({ page }) => {
+  const email = process.env.OPERATOR_E2E_EMAIL, password = process.env.OPERATOR_E2E_PASSWORD;
+  test.skip(!email || !password || process.env.DEMO_PROSPECTS_E2E !== "true", "needs a demo server with prospects and an operator account");
+  const origin = new URL(test.info().project.use.baseURL!).origin;
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { Origin: origin } })).ok()).toBe(true);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("/operator");
+  await page.getByRole("searchbox", { name: "Geschäft suchen" }).fill("straße");
+  await rowsReadable(page);
 });

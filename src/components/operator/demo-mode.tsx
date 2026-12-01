@@ -17,7 +17,7 @@ import { germanDate, zoneDay } from "@/lib/german-date";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
 import { ProspectEdit, type EditOutcome } from "./prospect-edit";
-import { noHitName, rowDetail } from "./prospect-view";
+import { noHitName, shortType } from "./prospect-view";
 
 export type DemoRunning = { name: string; hoursLeft: number };
 export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null; logoSource?: string | null; brandColor?: string | null };
@@ -241,7 +241,8 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
           <ProspectMark row={row} />
           <span className="ow-prospect-text">
             <strong>{row.name}</strong>
-            <small>{rowDetail(row)}</small>
+            <small>{shortType(row.templateId)}</small>
+            {row.address ? <small className="ow-prospect-street">{row.address}</small> : null}
             {row.logoSource === "website" ? <small>Logo automatisch, bitte prüfen</small> : null}
           </span>
           <span className="ow-sr">, bearbeiten</span>

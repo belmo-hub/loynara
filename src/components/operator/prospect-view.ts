@@ -25,6 +25,6 @@ export function noHitName(query: string, hits: number) {
   return hits === 0 && name.length >= 2 ? name.slice(0, 180) : null;
 }
 
-/** The row's short shop type, first on its second line („Pizzeria · Königsstraße 17“; Design round 2). */
+/** The row's short shop type, on its own line above the street (Design rounds 2 and 3). */
 const SHORT_TYPE: Record<string, string> = { barber: "Friseur", nails: "Nagelstudio", pizzeria: "Pizzeria", cafe: "Café", other: "Laden" };
-export const rowDetail = (row: { templateId: string; address: string | null }) => [SHORT_TYPE[row.templateId] ?? "Laden", row.address].filter(Boolean).join(" · ");
+export const shortType = (templateId: string) => SHORT_TYPE[templateId] ?? "Laden";
