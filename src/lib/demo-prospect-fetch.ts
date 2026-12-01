@@ -17,8 +17,9 @@ import { checkedLogoUpload, MAX_LOGO_BYTES } from "./wallet/logo-process";
 const V4 = new BlockList(), V6 = new BlockList();
 for (const [net, prefix] of [["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12],
   ["192.0.0.0", 24], ["192.168.0.0", 16], ["198.18.0.0", 15], ["224.0.0.0", 4], ["240.0.0.0", 4]] as const) V4.addSubnet(net, prefix, "ipv4");
-// Unspecified, loopback, IPv4-mapped, NAT64, 6to4 and Teredo (both can carry a private IPv4), unique-local, link-local, multicast.
-for (const [net, prefix] of [["::", 128], ["::1", 128], ["::ffff:0:0", 96], ["64:ff9b::", 96], ["2002::", 16], ["2001::", 32], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8]] as const) V6.addSubnet(net, prefix, "ipv6");
+// Unspecified, loopback and IPv4-compatible (::/96), IPv4-mapped, NAT64 (well-known and local-use), 6to4 and Teredo
+// (both can carry a private IPv4), unique-local, link-local, old site-local, multicast.
+for (const [net, prefix] of [["::", 96], ["::ffff:0:0", 96], ["64:ff9b::", 96], ["64:ff9b:1::", 48], ["2002::", 16], ["2001::", 32], ["fc00::", 7], ["fe80::", 10], ["fec0::", 10], ["ff00::", 8]] as const) V6.addSubnet(net, prefix, "ipv6");
 
 export function blockedAddress(address: string) {
   const family = isIP(address);
@@ -91,7 +92,7 @@ const largest = (tag: string) => Math.max(0, ...attribute(tag, "sizes").split(/\
 
 /** The page's logo candidates, in order: apple-touch-icon (largest first), og:image, the largest <link rel="icon">. */
 export function logoCandidates(html: string, page: URL): string[] {
-  const tags = html.match(/<(?:link|meta)\b[^>]*>/gi) ?? [];
+  const tags = html.match(/<(?:link|meta)\b[^<>]*>/gi) ?? [];
   const rel = (tag: string) => attribute(tag, "rel").toLowerCase().split(/\s+/);
   const bySize = (list: string[]) => [...list].sort((a, b) => largest(b) - largest(a)).map(tag => attribute(tag, "href"));
   const touch = bySize(tags.filter(tag => rel(tag).some(token => token.startsWith("apple-touch-icon"))));

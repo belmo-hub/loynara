@@ -14,7 +14,7 @@ The new parts are a prospect list, a fetch step and a search field. The demo its
 | Brief says | Code on `railway-rc` |
 |---|---|
 | `tenants.demo` flag, migration 0050 | There is no `demo` column. The demo is a separate environment (`DEMO_ENVIRONMENT=true`, demo.getloynara.com, own database). A demo shop is recognised by its slug `demo-<uuid>` (`src/lib/demo-environment.ts`). Migration 0050 is "confirmed existing accounts". The next free migration is 0054. |
-| One demo plate | Plate DEMO-1 was moved to production on 28 November as P-001 (Take A Piz) and revoked in the demo. **The demo has no plate today.** See open question 1. |
+| One demo plate | Plate DEMO-1 was moved to production on 28 November as P-001 (a test shop) and revoked in the demo. **The demo has no plate today.** See open question 1. |
 | Void and erase after 24 h | Yes: `endDemos` in the worker voids passes at 24 h and erases the shop from 25 h. |
 | Shop-type templates | Five, in `src/content/shop-templates.json`: `barber`, `nails`, `pizzeria`, `cafe`, `other`. Status "draft". |
 | "Demo starten" | `createDemo` in `src/lib/demo.ts` already takes shop name, template, logo, colour, reward. It creates the shop through `insertShop` and `startProgramme` (the real setup code), moves the operator's owner role to it, links every plate in stock, and books six sample cards as "Demo-Daten". |
@@ -47,7 +47,6 @@ demo_prospects
   city              varchar(120) not null   -- same
   template_id       varchar(20)  not null default 'other'
   template_source   varchar(10)  not null default 'default'   -- 'default' | 'places' | 'csv' | 'manual'
-  google_place_id   text                                       -- may be stored without limit
   logo_data         text                                       -- processed PNG data URL, same form as locations.logo_data
   logo_source       varchar(10)                                -- 'website' | 'upload' | null
   brand_color       varchar(7)                                 -- null = template default
@@ -59,11 +58,9 @@ demo_prospects
   created_by        text not null references "user"(id)
   created_at        timestamptz not null default now()
   unique (lower(name), lower(city))
-
-demo_places_usage
-  month             date pk      -- first of the month
-  calls             integer not null default 0
 ```
+
+Dropped before merge (Reviewer, 1 December): the Places usage table `demo_places_usage` and the `google_place_id` column, because section 18 takes the list from OpenStreetMap and nothing uses them. A later Places step would add them in its own migration.
 
 The table exists in every database (one schema), and is only read or written where `demoEnvironment()` and `DEMO_PROSPECTS_ENABLED=true` both hold. No column on `tenants`. No foreign key to tenants: a prospect is never a tenant.
 
@@ -151,7 +148,7 @@ A prospect is always startable: name and a template are enough for `createDemo`.
 | 60 prospects | $0 (inside the free 1,000). |
 | Worst case under the cap | 300 requests a month: $0. |
 
-**Cap, two layers.** In the app: `demo_places_usage` counts calls per month; at `DEMO_PLACES_MONTHLY_CAP` (default 300) fetching stops and prospects get "skipped". In Google Cloud: a per-day quota on the Places API (New) for the demo key, for example 50 a day; Google's page says a quota is a hard stop and a budget only alerts. The demo gets its own key, separate from production's, so the two caps do not touch the setup search.
+**Cap, two layers.** In the app (not built, see section 3): a usage table would count calls per month; at `DEMO_PLACES_MONTHLY_CAP` (default 300) fetching stops and prospects get "skipped". In Google Cloud: a per-day quota on the Places API (New) for the demo key, for example 50 a day; Google's page says a quota is a hard stop and a budget only alerts. The demo gets its own key, separate from production's, so the two caps do not touch the setup search.
 
 Fetching logos from shop websites costs nothing.
 
@@ -159,7 +156,7 @@ Fetching logos from shop websites costs nothing.
 
 `/operator` answers 404 by design to anyone not logged in or not on `PLATE_OPERATOR_USER_IDS`.
 
-- Production: verified working on 27 November for the youssefbelmokhtar8+1 account.
+- Production: verified working on 27 November for the operator account.
 - Demo: the site is up (health 200), `PLATE_OPERATOR_USER_IDS` is set, and on 28 November the plate tool accepted that operator id. I cannot log in as you there, so the page itself is unverified. The first PR's manual check is you opening demo.getloynara.com/operator. If it is a 404, the likely cause is being logged in with a different account than the one on the list.
 
 ## 12. Feature flag and configuration
@@ -206,7 +203,7 @@ Fetching logos from shop websites costs nothing.
 
 ## 16. Open questions for the founder
 
-1. **The demo plate.** Answered 1 December: there is one chip and it serves the demo shops. It is P-001 in Take A Piz today, so it has to be retired in production and written for the demo again (reader and founder at the Mac). Until then pitches work by QR.
+1. **The demo plate.** Answered 1 December: there is one chip and it serves the demo shops. It is P-001 in a test shop today, so it has to be retired in production and written for the demo again (reader and founder at the Mac). Until then pitches work by QR.
 2. **Model.** Approved 1 December on the condition that everything works as asked: option C (prospect row, shop created on selection).
 3. **Logos (Legal).** May we fetch a shop's logo from its own website and show it only to that shop in a private pitch, deleted after 90 days? I am not a lawyer; this goes to Legal as written.
 4. **Places terms (Legal).** Confirm against the EEA Service Specific Terms: keep the place id, keep our own template choice, keep nothing else.
