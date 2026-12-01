@@ -17,7 +17,7 @@ import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
 
 export type DemoRunning = { name: string; hoursLeft: number };
-export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null };
+export type DemoProspect = { id: string; name: string; city: string; address: string | null; templateId: string; visitOn: string | null; logoSource?: string | null; brandColor?: string | null };
 export type ProspectImport = { status: string; loadedAt: string | Date | null; loadedCount: number | null };
 
 const OFFLINE = "Keine Verbindung. Bitte noch einmal tippen.";
@@ -136,6 +136,14 @@ export function DemoMode({ running: initial, prospects, prospectImport }: { runn
   </Card>;
 }
 
+/** A small logo, or the name's initials on the shop's colour. */
+function ProspectMark({ row }: { row: DemoProspect }) {
+  const colour = row.brandColor ?? SHOP_TEMPLATES.find(t => t.id === row.templateId)?.colours[0];
+  if (row.logoSource) return <Image unoptimized className="ow-prospect-mark" src={`/api/operator/demo-prospects/${row.id}/logo`} width={40} height={40} alt="" style={{ backgroundColor: colour }} />;
+  const initials = row.name.split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] ?? "").join("").toUpperCase();
+  return <span className="ow-prospect-mark" style={{ backgroundColor: colour }} aria-hidden="true">{initials}</span>;
+}
+
 const loading = (state: ProspectImport | null) => state?.status === "queued" || state?.status === "running";
 function importLine(rows: number, state: ProspectImport | null) {
   if (loading(state)) return "Kassel wird geladen. Das dauert etwa eine Minute.";
@@ -204,7 +212,10 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
     {rows.length ? <TextField label="Geschäft suchen" type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" hint="Name oder Straße. Heutige Besuche stehen oben." /> : null}
     {shown.length ? <ul className="ow-rows">
       {shown.map(row => <li key={row.id} className="ow-stack ow-stack--tight">
-        <span><strong>{row.name}</strong>{row.address ? ` · ${row.address}` : ""} · {row.city}</span>
+        <div className="ow-row">
+          <ProspectMark row={row} />
+          <span><strong>{row.name}</strong>{row.address ? ` · ${row.address}` : ""} · {row.city}{row.logoSource === "website" ? <span className="ow-muted"> · Logo automatisch, bitte prüfen</span> : null}</span>
+        </div>
         <span className="ow-muted">{SHOP_TEMPLATES.find(t => t.id === row.templateId)?.label ?? row.templateId}{row.visitOn ? ` · Besuch am ${germanDate(row.visitOn)}` : ""}</span>
         <div className="ow-row">
           <Button variant="secondary" loading={busy === row.id} onClick={() => startDemo(row)}>Demo starten</Button>

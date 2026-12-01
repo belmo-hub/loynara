@@ -1,11 +1,13 @@
 import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { demoProspectImports, demoProspects } from "@/db/schema";
+import { logoColour, websiteLogo, type Transport } from "./demo-prospect-fetch";
 import { fetchKasselShops, type OsmShop } from "./demo-prospect-osm";
 import { demoEnvironment, demoProspectsEnabled } from "./demo-environment";
 import { DomainError } from "./loyalty";
 import { assertPlateOperator } from "./plates";
 import { SHOP_TEMPLATES } from "./shop-templates";
+import { logoBytes } from "./wallet/logo-process";
 
 /**
  * Demo prospects (design 1 Dec 2026): the shops on the operator's visit list, each the saved inputs of „Demo starten“.
@@ -26,7 +28,7 @@ async function guard(actorUserId: string, env: Env) {
   await db.transaction(tx => assertPlateOperator(tx, actorUserId, env));
 }
 
-const ROW = { id: demoProspects.id, name: demoProspects.name, city: demoProspects.city, address: demoProspects.address, templateId: demoProspects.templateId, visitOn: demoProspects.visitOn };
+const ROW = { id: demoProspects.id, name: demoProspects.name, city: demoProspects.city, address: demoProspects.address, templateId: demoProspects.templateId, visitOn: demoProspects.visitOn, logoSource: demoProspects.logoSource, brandColor: demoProspects.brandColor };
 
 export async function listProspects(actorUserId: string, env: Env = process.env) {
   await guard(actorUserId, env);
@@ -47,6 +49,13 @@ export async function addProspect(actorUserId: string, raw: { name?: unknown; ci
   // The only unique key is lower(name), lower(city).
   if (!row) throw INVALID("Dieses Geschäft steht schon in der Liste.");
   return row;
+}
+
+/** The stored logo's PNG bytes for the list's thumbnail, or null. */
+export async function prospectLogo(actorUserId: string, id: string, env: Env = process.env) {
+  await guard(actorUserId, env);
+  const [row] = UUID.test(id) ? await db.select({ logoData: demoProspects.logoData }).from(demoProspects).where(eq(demoProspects.id, id)) : [];
+  return logoBytes(row?.logoData);
 }
 
 export async function deleteProspect(actorUserId: string, id: string, env: Env = process.env) {
@@ -144,4 +153,28 @@ export async function saveShops(shops: readonly OsmShop[], createdBy: string, ci
     }
     return count;
   });
+}
+
+/**
+ * PR B: logo and colour from the shop's own website, one prospect at a time. No website, or a logo set by hand:
+ * 'skipped'. Page unreachable or refused: 'failed'. Page read: 'done', with or without a usable logo. A value
+ * the operator set by hand is never overwritten (the *_source columns), also when the fetch runs again.
+ */
+export async function fetchProspectLogo(id: string, transport?: Transport) {
+  const [row] = await db.select({ website: demoProspects.website, logoSource: demoProspects.logoSource, colorSource: demoProspects.colorSource }).from(demoProspects).where(eq(demoProspects.id, id));
+  if (!row) return null;
+  const set = async (values: Partial<typeof demoProspects.$inferInsert>) => { await db.update(demoProspects).set(values).where(eq(demoProspects.id, id)); return values.fetchStatus; };
+  if (!row.website || row.logoSource === "manual") return set({ fetchStatus: "skipped" });
+  let logo: string | null;
+  try { logo = await websiteLogo(row.website, transport); } catch { return set({ fetchStatus: "failed" }); }
+  const colour = logo && row.colorSource !== "manual" ? await logoColour(logo) : null;
+  return set({ fetchStatus: "done", logoData: logo, logoSource: logo ? "website" : null, ...(row.colorSource === "manual" ? {} : { brandColor: colour, colorSource: colour ? "logo" : null }) });
+}
+
+/** Worker, demo environment with the flag: rows without a website are marked at once; then one prospect with a website. */
+export async function fetchNextLogo(env: Env = process.env, transport?: Transport) {
+  if (!demoProspectsEnabled(env)) return null;
+  await db.update(demoProspects).set({ fetchStatus: "skipped" }).where(and(eq(demoProspects.fetchStatus, "pending"), sql`${demoProspects.website} IS NULL`));
+  const [next] = await db.select({ id: demoProspects.id }).from(demoProspects).where(eq(demoProspects.fetchStatus, "pending")).orderBy(asc(demoProspects.visitOn), asc(demoProspects.createdAt)).limit(1);
+  return next ? fetchProspectLogo(next.id, transport) : null;
 }

@@ -14,6 +14,7 @@ import { POST as demoRoute } from "@/app/api/operator/demo/route";
 import { GET as listRoute, POST as addRoute } from "@/app/api/operator/demo-prospects/route";
 import { DELETE as deleteRoute } from "@/app/api/operator/demo-prospects/[id]/route";
 import { GET as importStatusRoute, POST as importRoute } from "@/app/api/operator/demo-prospects/import/route";
+import { GET as logoRoute } from "@/app/api/operator/demo-prospects/[id]/logo/route";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Dedicated synthetic database required");
 
@@ -48,7 +49,7 @@ describe("Demo prospects (design 1 Dec 2026, PR 1)", () => {
     const prospect = await added.json();
     expect(prospect).toMatchObject({ name: "Pizzeria Roma", city: "Kassel", templateId: "pizzeria", visitOn: "2026-12-03" });
     await pool.query("UPDATE demo_prospects SET brand_color = '#123456' WHERE id = $1", [prospect.id]);
-    expect(await (await list()).json()).toEqual([prospect]);
+    expect(await (await list()).json()).toEqual([{ ...prospect, brandColor: "#123456" }]);
 
     const started = await startDemo(prospect.id);
     expect(await started.json()).toEqual({ name: "Pizzeria Roma", hoursLeft: 24 });
@@ -226,5 +227,25 @@ describe("„Kassel laden“ (scope change 1 Dec 2026: all Kassel shops from Ope
     await pool.query("UPDATE demo_prospect_imports SET status = 'running', started_at = now()");
     expect(await (await queue()).json()).toMatchObject({ status: "running" });
     expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toBeNull();
+  });
+});
+
+describe("Logo thumbnail (PR B)", () => {
+  it("serves the stored logo to the operator only, and 404 without one", async () => {
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+    const prospect = await addProspect(operator, { name: "Salon Aziz", city: "Kassel" });
+    const logo = (id: string) => logoRoute(request(`/api/operator/demo-prospects/${id}/logo`, "GET"), { params: Promise.resolve({ id }) });
+    expect((await logo(prospect.id)).status).toBe(404);
+    await pool.query("UPDATE demo_prospects SET logo_data = $2, logo_source = 'website' WHERE id = $1", [prospect.id, `data:image/png;base64,${png}`]);
+    const served = await logo(prospect.id);
+    expect(served.headers.get("content-type")).toBe("image/png");
+    expect(Buffer.from(await served.arrayBuffer()).toString("base64")).toBe(png);
+    expect((await (await list()).json())[0]).toMatchObject({ logoSource: "website" });
+    expect((await logo("not-a-uuid")).status).toBe(404);
+    session.userId = await user();
+    expect((await logo(prospect.id)).status).toBe(404);
+    session.userId = operator;
+    process.env.DEMO_PROSPECTS_ENABLED = "false";
+    expect((await logo(prospect.id)).status).toBe(404);
   });
 });

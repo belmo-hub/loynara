@@ -37,6 +37,8 @@ let demosEndedAt = 0;
 let prospectsPrunedAt = 0;
 let prospectImportCheckedAt = 0;
 let prospectImport: Promise<void> | null = null;
+let logoFetchedAt = 0;
+let logoFetch: Promise<void> | null = null;
 let placesRefreshedAt = 0;
 let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
@@ -509,6 +511,13 @@ async function main() {
         }, error => {
           if (!shutdown.signal.aborted) console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
         }).finally(() => { prospectImport = null; });
+      }
+      // Demo prospects, PR B: logo and colour from one shop's website every 20 seconds, one request chain at a time, beside the jobs.
+      if (demoEnvironment() && !logoFetch && Date.now() - logoFetchedAt >= 20_000) {
+        logoFetchedAt = Date.now();
+        logoFetch = import("../src/lib/demo-prospects").then(({ fetchNextLogo }) => fetchNextLogo()).then(() => undefined, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect logo fetch failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { logoFetch = null; });
       }
       let processed = 0;
       const counts: Record<string, number> = {};
