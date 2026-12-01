@@ -13,7 +13,7 @@ if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Ded
 
 const png = (width: number, height: number, hex: string) => sharp({ create: { width, height, channels: 3, background: hex } }).png().toBuffer();
 const page = (head: string) => `<!doctype html><html><head>${head}</head><body>Shop</body></html>`;
-type Route = { status?: number; type?: string; body?: string | Buffer; location?: string; chunks?: number };
+type Route = { status?: number; type?: string; body?: string | Buffer; location?: string; chunks?: number; hang?: true };
 let routes: Record<string, Route> = {};
 let server: http.Server;
 let port = 0;
@@ -40,13 +40,14 @@ beforeAll(async () => {
     const route = routes[`${request.headers.host?.split(":")[0]}${request.url}`];
     if (!route) { response.writeHead(404).end(); return; }
     response.writeHead(route.status ?? 200, { ...(route.type ? { "Content-Type": route.type } : {}), ...(route.location ? { Location: route.location } : {}) });
+    if (route.hang) { response.write("<!doctype html>"); return; } // a slow drip that never ends
     if (route.chunks) { for (let i = 0; i < route.chunks; i++) response.write(Buffer.alloc(512_000)); response.end(); return; }
     response.end(route.body ?? "");
   });
   await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
   port = (server.address() as AddressInfo).port;
 });
-afterAll(async () => { server.close(); await pool.end(); });
+afterAll(async () => { server.closeAllConnections(); server.close(); await pool.end(); });
 
 let operator: string;
 const ENV = { DEMO_ENVIRONMENT: "true", DEMO_PROSPECTS_ENABLED: "true" };
@@ -84,6 +85,7 @@ beforeEach(async () => {
     "cdn.test/pdf": { type: "application/pdf", body: "%PDF" },
     "cdn.test/to-private": { status: 302, location: "https://intranet.test/" },
     "cdn.test/to-literal": { status: 301, location: "http://169.254.169.254/latest/meta-data/" },
+    "cdn.test/slow": { type: "text/html", hang: true },
     "cdn.test/hop1": { status: 302, location: "/hop2" },
     "cdn.test/hop2": { status: 302, location: "https://shop.test/" },
     "cdn.test/loop1": { status: 302, location: "/loop2" },
@@ -95,7 +97,7 @@ beforeEach(async () => {
 
 describe("Address guard", () => {
   it.each(["127.0.0.1", "10.1.2.3", "172.16.0.1", "172.31.255.255", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "224.0.0.1", "255.255.255.255",
-    "::", "::1", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:4136:e378::1", "not-an-address"])("refuses %s", address => {
+    "::", "::1", "::127.0.0.1", "::a00:1", "64:ff9b:1::a00:1", "fec0::1", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1", "::ffff:127.0.0.1", "::ffff:8.8.8.8", "64:ff9b::a00:1", "2002:a00:1::", "2001:0:4136:e378::1", "not-an-address"])("refuses %s", address => {
     expect(blockedAddress(address)).toBe(true);
   });
   it.each(["8.8.8.8", "93.184.216.34", "172.32.0.1", "2a00:1450:4001:80b::200e"])("allows %s", address => expect(blockedAddress(address)).toBe(false));
@@ -133,10 +135,26 @@ describe("Logo from the shop's website", () => {
   });
 
   it("refuses private addresses, redirects to them, more than 2 redirects, unreachable hosts and non-pages", async () => {
-    for (const site of ["https://intranet.test/", "https://dual.test/", "https://v6local.test/", "https://cdn.test/to-private", "https://cdn.test/to-literal", "https://cdn.test/loop1", "https://nowhere.test/", "https://dead.test/", "https://cdn.test/pdf"]) {
+    await expect(websiteLogo("https://cdn.test/to-literal", transport)).rejects.toMatchObject({ code: "EADDRNOTALLOWED" });
+    await expect(websiteLogo("https://cdn.test/to-private", transport)).rejects.toMatchObject({ code: "EADDRNOTALLOWED" });
+    for (const site of ["https://intranet.test/", "https://dual.test/", "https://v6local.test/", "https://cdn.test/loop1", "https://nowhere.test/", "https://dead.test/", "https://cdn.test/pdf"]) {
       await expect(websiteLogo(site, transport), site).rejects.toThrow();
     }
     expect(await websiteLogo("https://cdn.test/hop1", transport)).toMatch(/^data:image\/png/); // 2 redirects are fine
+  });
+
+  it("gives up on a page that never finishes after 5 seconds", async () => {
+    const started = Date.now();
+    await expect(websiteLogo("https://cdn.test/slow", transport)).rejects.toThrow();
+    expect(Date.now() - started).toBeGreaterThanOrEqual(4900);
+    expect(Date.now() - started).toBeLessThan(7000);
+  }, 10_000);
+
+  it("reads the tags of a 2 MB hostile page in well under a second", () => {
+    const html = "<link ".repeat(Math.ceil(2_000_000 / 6));
+    const started = performance.now();
+    expect(logoCandidates(html, new URL("https://shop.test/"))).toEqual([]);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 
   it("keeps a colour only when white text on it reaches 4.5", async () => {
