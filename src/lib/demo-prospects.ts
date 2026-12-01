@@ -52,7 +52,7 @@ export async function addProspect(actorUserId: string, raw: { name?: unknown; ci
   return row;
 }
 
-const EDIT = { ...ROW, website: demoProspects.website, rewardTitle: demoProspects.rewardTitle, rewardCost: demoProspects.rewardCost, colorSource: demoProspects.colorSource, fetchStatus: demoProspects.fetchStatus };
+const EDIT = { ...ROW, website: demoProspects.website, rewardTitle: demoProspects.rewardTitle, rewardCost: demoProspects.rewardCost, colorSource: demoProspects.colorSource, fetchStatus: demoProspects.fetchStatus, osmId: demoProspects.osmId };
 
 /** One prospect for the edit view (PR C). */
 export async function getProspect(actorUserId: string, id: string, env: Env = process.env) {

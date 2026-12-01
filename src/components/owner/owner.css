@@ -526,6 +526,14 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-logo-thumb { width: 112px; height: 35px; padding: 6px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; }
 /* Demo prospects: a row's logo or initials (operator, demo environment). */
 .ow-prospect-mark { width: 40px; height: 40px; flex: none; display: grid; place-items: center; padding: 4px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; color: var(--color-on-board); font-size: var(--text-14); font-weight: var(--weight-strong); }
+/* Demo prospects: one compact row per shop at 390 px (Design FIX 1 Dec); the text opens „Bearbeiten“, the button starts the demo. */
+.ow-prospects { display: grid; margin: 0; padding: 0; list-style: none; }
+.ow-prospect { display: flex; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--color-line); }
+.ow-prospect-open { flex: 1; min-width: 0; min-height: var(--target); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ow-prospect-text { display: grid; min-width: 0; }
+.ow-prospect-text strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* One line each (beats the owner-wide `text-wrap: pretty`): the full street and type are in the edit view; a long name keeps two lines. */
+.ow-prospect .ow-prospect-text small { color: var(--color-ink-muted); font-size: var(--text-14); text-wrap: nowrap; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .ow-mobile-switch { display: none; margin-bottom: var(--space-4); }
 .ow-readonly { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-fill); font-size: var(--text-14); }
 .ow-readonly dl { margin: 0; }
