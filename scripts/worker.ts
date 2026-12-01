@@ -35,6 +35,7 @@ let googleClassesSyncedAt = 0;
 let erasureCheckedAt = 0;
 let demosEndedAt = 0;
 let prospectsPrunedAt = 0;
+let prospectImportCheckedAt = 0;
 let placesRefreshedAt = 0;
 let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
@@ -495,6 +496,18 @@ async function main() {
         } catch (error) {
           if (shutdown.signal.aborted) return;
           console.error(`Prospect deletion failed (${error instanceof Error ? error.name : "error"}); retrying tomorrow`);
+        }
+      }
+      // „Kassel laden“ (demo prospects, scope change 1 Dec 2026): a queued OpenStreetMap import, checked every 10 seconds.
+      if (demoEnvironment() && Date.now() - prospectImportCheckedAt >= 10_000) {
+        prospectImportCheckedAt = Date.now();
+        try {
+          const { runQueuedImport } = await import("../src/lib/demo-prospects");
+          const result = await runQueuedImport();
+          if (result) console.log(result.status === "done" ? `Demo: ${result.count} shop(s) loaded from OpenStreetMap` : "Demo: OpenStreetMap import failed");
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
         }
       }
       let processed = 0;

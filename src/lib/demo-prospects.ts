@@ -1,6 +1,7 @@
-import { asc, eq, lt } from "drizzle-orm";
+import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { demoProspects } from "@/db/schema";
+import { demoProspectImports, demoProspects } from "@/db/schema";
+import { fetchKasselShops, type OsmShop } from "./demo-prospect-osm";
 import { demoEnvironment, demoProspectsEnabled } from "./demo-environment";
 import { DomainError } from "./loyalty";
 import { assertPlateOperator } from "./plates";
@@ -25,10 +26,11 @@ async function guard(actorUserId: string, env: Env) {
   await db.transaction(tx => assertPlateOperator(tx, actorUserId, env));
 }
 
+const ROW = { id: demoProspects.id, name: demoProspects.name, city: demoProspects.city, address: demoProspects.address, templateId: demoProspects.templateId, visitOn: demoProspects.visitOn };
+
 export async function listProspects(actorUserId: string, env: Env = process.env) {
   await guard(actorUserId, env);
-  return db.select({ id: demoProspects.id, name: demoProspects.name, city: demoProspects.city, templateId: demoProspects.templateId, visitOn: demoProspects.visitOn })
-    .from(demoProspects).orderBy(asc(demoProspects.visitOn), asc(demoProspects.name));
+  return db.select(ROW).from(demoProspects).orderBy(asc(demoProspects.name));
 }
 
 export async function addProspect(actorUserId: string, raw: { name?: unknown; city?: unknown; templateId?: unknown; visitOn?: unknown }, env: Env = process.env) {
@@ -41,7 +43,7 @@ export async function addProspect(actorUserId: string, raw: { name?: unknown; ci
   const visitOn = raw.visitOn === undefined || raw.visitOn === "" ? null : raw.visitOn;
   if (visitOn !== null && !isDay(visitOn)) throw INVALID("Bitte gib ein gültiges Datum ein.");
   const [row] = await db.insert(demoProspects).values({ name, city, createdBy: actorUserId, visitOn: visitOn as string | null, ...(templateId ? { templateId: templateId as string, templateSource: "manual" } : {}) })
-    .onConflictDoNothing().returning({ id: demoProspects.id, name: demoProspects.name, city: demoProspects.city, templateId: demoProspects.templateId, visitOn: demoProspects.visitOn });
+    .onConflictDoNothing().returning(ROW);
   // The only unique key is lower(name), lower(city).
   if (!row) throw INVALID("Dieses Geschäft steht schon in der Liste.");
   return row;
@@ -66,4 +68,80 @@ export async function prospectDemoInput(actorUserId: string, id: unknown, env: E
 export async function deleteOldProspects(env: Env = process.env, now = new Date()) {
   if (!demoEnvironment(env)) return 0;
   return (await db.delete(demoProspects).where(lt(demoProspects.createdAt, new Date(now.getTime() - 90 * DAY))).returning({ id: demoProspects.id })).length;
+}
+
+/** „Kassel laden“ (scope change 1 Dec 2026): one import per city, run by the demo worker. */
+export const IMPORT_CITY = "Kassel";
+const STATUS = { status: demoProspectImports.status, loadedAt: demoProspectImports.loadedAt, loadedCount: demoProspectImports.loadedCount };
+
+export async function importStatus(actorUserId: string, env: Env = process.env) {
+  await guard(actorUserId, env);
+  const [row] = await db.select(STATUS).from(demoProspectImports).where(eq(demoProspectImports.city, IMPORT_CITY));
+  return row ?? null;
+}
+
+/** Queues the import; a second tap while one is queued or running changes nothing. */
+export async function queueImport(actorUserId: string, env: Env = process.env) {
+  await guard(actorUserId, env);
+  await db.insert(demoProspectImports).values({ city: IMPORT_CITY, status: "queued", requestedBy: actorUserId })
+    .onConflictDoUpdate({ target: demoProspectImports.city, set: { status: "queued", requestedBy: actorUserId, requestedAt: sql`now()` }, setWhere: sql`${demoProspectImports.status} NOT IN ('queued', 'running')` });
+  return importStatus(actorUserId, env);
+}
+
+/** Worker, demo environment with the flag: claims the queued import (or one stuck running for 10 minutes) and runs it. */
+export async function runQueuedImport(env: Env = process.env, fetchShops: () => Promise<OsmShop[]> = fetchKasselShops) {
+  if (!demoProspectsEnabled(env)) return null;
+  const imports = demoProspectImports;
+  const [job] = await db.update(imports).set({ status: "running", startedAt: sql`now()` })
+    .where(or(eq(imports.status, "queued"), and(eq(imports.status, "running"), lt(imports.startedAt, sql`now() - interval '10 minutes'`)))).returning();
+  if (!job) return null;
+  try {
+    // Fetched in full before anything is written: a failed or partial answer leaves the list as it was.
+    const count = await saveShops(await fetchShops(), job.requestedBy, job.city);
+    await db.update(imports).set({ status: "done", loadedAt: sql`now()`, loadedCount: count, lastError: null }).where(eq(imports.city, job.city));
+    return { status: "done" as const, count };
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : "error").slice(0, 200);
+    await db.update(imports).set({ status: "failed", lastError: reason }).where(eq(imports.city, job.city));
+    return { status: "failed" as const, reason };
+  }
+}
+
+/**
+ * Upsert by osm_id, in one transaction. Never overwrites the operator: a row with source 'manual' keeps its name,
+ * address and website (only empty ones are filled), and a template chosen by hand stays. A manual row of the same
+ * name is linked to the map instead of doubled; a second branch of the same name is skipped (one row per name and city).
+ */
+export async function saveShops(shops: readonly OsmShop[], createdBy: string, city = IMPORT_CITY) {
+  return db.transaction(async tx => {
+    const existing = await tx.select({ id: demoProspects.id, osmId: demoProspects.osmId, name: demoProspects.name, source: demoProspects.source, templateSource: demoProspects.templateSource, address: demoProspects.address, website: demoProspects.website })
+      .from(demoProspects).where(sql`lower(${demoProspects.city}) = lower(${city})`);
+    type Row = (typeof existing)[number];
+    const byOsm = new Map(existing.filter(row => row.osmId).map(row => [row.osmId!, row]));
+    const byName = new Map<string, Row>(existing.map(row => [row.name.toLowerCase(), row]));
+    let count = 0;
+    for (const shop of [...shops].sort((a, b) => a.osmId.localeCompare(b.osmId))) {
+      const key = shop.name.toLowerCase(), named = byName.get(key);
+      const row = byOsm.get(shop.osmId) ?? (named && !named.osmId ? named : undefined);
+      if (!row) {
+        if (named) continue;
+        const [added] = await tx.insert(demoProspects).values({ name: shop.name, city, address: shop.address, website: shop.website, osmId: shop.osmId, source: "osm", templateId: shop.templateId, templateSource: "osm", createdBy })
+          .onConflictDoNothing().returning({ id: demoProspects.id });
+        if (!added) continue;
+        const saved = { id: added.id, osmId: shop.osmId, name: shop.name, source: "osm", templateSource: "osm", address: shop.address, website: shop.website };
+        byOsm.set(shop.osmId, saved); byName.set(key, saved); count++;
+        continue;
+      }
+      const fromMap = row.source === "osm";
+      const rename = fromMap && shop.name !== row.name && (!named || named === row);
+      await tx.update(demoProspects).set({
+        osmId: shop.osmId,
+        ...(fromMap ? { address: shop.address, website: shop.website, ...(rename ? { name: shop.name } : {}) } : { address: row.address ?? shop.address, website: row.website ?? shop.website }),
+        ...(row.templateSource === "default" || row.templateSource === "osm" ? { templateId: shop.templateId, templateSource: "osm" } : {}),
+      }).where(eq(demoProspects.id, row.id));
+      if (rename) { byName.delete(row.name.toLowerCase()); row.name = shop.name; byName.set(key, row); }
+      byOsm.set(shop.osmId, row); count++;
+    }
+    return count;
+  });
 }
