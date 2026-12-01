@@ -196,12 +196,35 @@ describe("„Kassel laden“ (scope change 1 Dec 2026: all Kassel shops from Ope
     expect(await both()).toEqual([404, 404]);
     session.userId = operator;
     expect((await importRoute(new Request(`${ORIGIN}/api/operator/demo-prospects/import`, { method: "POST", headers: { Origin: "https://elsewhere.test" } }))).status).toBe(404);
+    expect((await queue()).status).toBe(200); // queued while on, so the worker below has something to leave alone
     for (const off of [{ DEMO_PROSPECTS_ENABLED: "false" }, { DEMO_ENVIRONMENT: "false" }, { PRODUCTION_ENVIRONMENT: "loynara-production" }]) {
       Object.assign(process.env, off);
       expect(await both(), JSON.stringify(off)).toEqual([404, 404]);
       expect(await runQueuedImport(process.env, async () => [shop(1, "Café Müller")])).toBeNull();
       Object.assign(process.env, { DEMO_ENVIRONMENT: "true", DEMO_PROSPECTS_ENABLED: "true" }); delete process.env.PRODUCTION_ENVIRONMENT;
     }
-    expect((await pool.query("SELECT count(*)::int AS n FROM demo_prospect_imports")).rows[0].n).toBe(0);
+    expect((await pool.query("SELECT status FROM demo_prospect_imports")).rows).toEqual([{ status: "queued" }]);
+    expect(await rows()).toEqual([]);
+  });
+
+  it("an OSM rename onto another row's name keeps the old name instead of failing the import", async () => {
+    expect(await load([shop(1, "Café A"), shop(2, "Café B")])).toEqual({ status: "done", count: 2 });
+    expect(await load([shop(1, "Café B"), shop(2, "Café B")])).toEqual({ status: "done", count: 2 });
+    expect((await rows()).map(row => [row.osm_id, row.name])).toEqual([["node/1", "Café A"], ["node/2", "Café B"]]);
+  });
+
+  it("an import left running by a restart is claimed again after 10 minutes, not before", async () => {
+    expect((await queue()).status).toBe(200);
+    await pool.query("UPDATE demo_prospect_imports SET status = 'running', started_at = now() - interval '9 minutes'");
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toBeNull();
+    await pool.query("UPDATE demo_prospect_imports SET started_at = now() - interval '11 minutes'");
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toEqual({ status: "done", count: 1 });
+  });
+
+  it("a tap while an import runs does not queue a second one", async () => {
+    expect((await queue()).status).toBe(200);
+    await pool.query("UPDATE demo_prospect_imports SET status = 'running', started_at = now()");
+    expect(await (await queue()).json()).toMatchObject({ status: "running" });
+    expect(await runQueuedImport(process.env, async () => [shop(1, "Café A")])).toBeNull();
   });
 });
