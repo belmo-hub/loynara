@@ -276,6 +276,20 @@ describe("„Bearbeiten“ (PR C)", () => {
     expect(await started.json()).toEqual({ name: "Pizzeria Roma Kassel", hoursLeft: 24 });
   });
 
+  it("a name-only edit keeps the name through the next import; a new website queues the logo fetch again", async () => {
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 1", website: "https://roma.example/", templateId: "pizzeria" }], operator);
+    const [{ id }] = (await pool.query("SELECT id FROM demo_prospects")).rows;
+    expect((await patch(id, { name: "Roma am Markt" })).status).toBe(200);
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 2", website: "https://roma.example/", templateId: "pizzeria" }], operator);
+    expect(await sources(id)).toMatchObject({ name: "Roma am Markt", source: "manual", template_id: "pizzeria", template_source: "osm" });
+
+    await pool.query("UPDATE demo_prospects SET fetch_status = 'done' WHERE id = $1", [id]);
+    expect((await patch(id, { rewardCost: 5 })).status).toBe(200);
+    expect((await sources(id)).fetch_status).toBe("done");
+    expect((await patch(id, { website: "https://roma-neu.example/" })).status).toBe(200);
+    expect(await sources(id)).toMatchObject({ website: "https://roma-neu.example/", fetch_status: "pending" });
+  });
+
   it("refuses bad input and changes nothing", async () => {
     const prospect = await addProspect(operator, { name: "Salon Aziz", city: "Kassel" });
     await addProspect(operator, { name: "Café Müller", city: "Kassel" });

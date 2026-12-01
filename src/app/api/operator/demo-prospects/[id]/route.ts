@@ -25,6 +25,7 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/operator/d
   try {
     if (!demoProspectsEnabled()) return notFound();
     requireSameOrigin(request);
+    await enforcePeerLimit(request, "operator_prospect_peer", 60, 15 * 60);
     const user = await sessionUser(request);
     // Before the limiter and the body: a non-operator learns nothing from a 400 or a 429.
     await db.transaction(tx => assertPlateOperator(tx, user.id, process.env));

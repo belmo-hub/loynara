@@ -7,6 +7,7 @@ import { BrowserCardPreview } from "@/components/owner/card-preview";
 import { swatchName } from "@/components/owner/swatches";
 import { Button } from "@/components/ui/button";
 import { TextField } from "@/components/ui/field";
+import { useFormCheck } from "@/components/ui/form-check";
 import { Select } from "@/components/ui/select";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import type { DemoProspect } from "./demo-mode";
@@ -25,7 +26,9 @@ async function pickedLogo(file: File) {
   const canvas = Object.assign(document.createElement("canvas"), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
   canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
   const blob = await new Promise<Blob | null>(resolve => canvas.toBlob(resolve, "image/jpeg", 0.85));
-  return imageToDataUrl(new File([blob!], "logo.jpg", { type: "image/jpeg" }));
+  // toBlob gives null when the phone runs out of memory for the canvas.
+  if (!blob) throw new Error("Dieses Foto ist zu groß. Mach ein neues mit weniger Abstand oder wähle ein kleineres Bild.");
+  return imageToDataUrl(new File([blob], "logo.jpg", { type: "image/jpeg" }));
 }
 
 /** „Bearbeiten“ for one prospect (demo prospects, PR C). Saves only what changed; each saved value is the operator's. */
@@ -34,6 +37,7 @@ export function ProspectEdit({ id, done }: { id: string; done: (row: DemoProspec
   const [draft, setDraft] = useState<Draft | null>(null);
   const [logoData, setLogoData] = useState<string | undefined>();
   const [busy, setBusy] = useState<string | null>(null);
+  const fields = useFormCheck({ "op-prospect-edit-name": "Bitte gib den Namen des Geschäfts ein." });
   const [error, setError] = useState("");
   const [logoVersion, setLogoVersion] = useState(0);
 
@@ -58,6 +62,7 @@ export function ProspectEdit({ id, done }: { id: string; done: (row: DemoProspec
   };
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!fields.check(event.currentTarget)) return;
     const before = draftOf(record!);
     const changed = Object.fromEntries((Object.keys(draft!) as (keyof Draft)[]).filter(key => draft![key] !== before[key])
       .map(key => [key, key === "rewardCost" && /^\d+$/.test(draft!.rewardCost.trim()) ? Number(draft!.rewardCost) : draft![key].trim()]));
@@ -72,11 +77,11 @@ export function ProspectEdit({ id, done }: { id: string; done: (row: DemoProspec
   const logoSrc = logoData ?? (record.logoSource ? `/api/operator/demo-prospects/${id}/logo?v=${logoVersion}` : null);
   const colour = draft.brandColor || template.colours[0];
 
-  return <form onSubmit={save} noValidate className="ow-group ow-stack" aria-labelledby="op-prospect-edit">
+  return <form onSubmit={save} onInput={fields.onInput} noValidate className="ow-group ow-stack" aria-labelledby="op-prospect-edit">
     <h3 id="op-prospect-edit" className="ow-label">{record.name} bearbeiten</h3>
     <BrowserCardPreview businessName={draft.name} locationName="" brandColor={colour} programType={template.programType} rewardTitle={draft.rewardTitle || template.rewardTitle} rewardCost={Number(draft.rewardCost) || template.cost} balance={3} showCode={false} />
     <p className="ow-hint">Vorschau ohne Logo. Das Logo zeigt die Demo selbst.</p>
-    <TextField label="Name des Geschäfts" value={draft.name} onChange={event => edit({ name: event.target.value })} required minLength={2} maxLength={180} autoComplete="off" />
+    <TextField id="op-prospect-edit-name" error={fields.error("op-prospect-edit-name")} label="Name des Geschäfts" value={draft.name} onChange={event => edit({ name: event.target.value })} required minLength={2} maxLength={180} autoComplete="off" />
     <Select label="Art des Geschäfts" value={draft.templateId} onChange={event => edit({ templateId: event.target.value })}>
       {SHOP_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
     </Select>
