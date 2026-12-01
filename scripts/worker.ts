@@ -36,6 +36,7 @@ let erasureCheckedAt = 0;
 let demosEndedAt = 0;
 let prospectsPrunedAt = 0;
 let prospectImportCheckedAt = 0;
+let prospectImport: Promise<void> | null = null;
 let placesRefreshedAt = 0;
 let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
@@ -499,16 +500,15 @@ async function main() {
         }
       }
       // „Kassel laden“ (demo prospects, scope change 1 Dec 2026): a queued OpenStreetMap import, checked every 10 seconds.
-      if (demoEnvironment() && Date.now() - prospectImportCheckedAt >= 10_000) {
+      // In the background, one at a time: the query can take two minutes and must not hold up the demo's stamping jobs.
+      // A run cut off by a shutdown is claimed again after 10 minutes.
+      if (demoEnvironment() && !prospectImport && Date.now() - prospectImportCheckedAt >= 10_000) {
         prospectImportCheckedAt = Date.now();
-        try {
-          const { runQueuedImport } = await import("../src/lib/demo-prospects");
-          const result = await runQueuedImport();
+        prospectImport = import("../src/lib/demo-prospects").then(({ runQueuedImport }) => runQueuedImport()).then(result => {
           if (result) console.log(result.status === "done" ? `Demo: ${result.count} shop(s) loaded from OpenStreetMap` : "Demo: OpenStreetMap import failed");
-        } catch (error) {
-          if (shutdown.signal.aborted) return;
-          console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
-        }
+        }, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { prospectImport = null; });
       }
       let processed = 0;
       const counts: Record<string, number> = {};
