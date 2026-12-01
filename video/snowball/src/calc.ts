@@ -1,6 +1,6 @@
-import type { numbers as defaults } from "./config";
+import type { base } from "./config";
 
-export type Numbers = typeof defaults;
+export type Numbers = typeof base;
 
 export type Month = { month: number; cardholders: number; visits: number; revenue: number; cumulative: number };
 

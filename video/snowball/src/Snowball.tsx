@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { AbsoluteFill, cancelRender, continueRender, delayRender, interpolate, staticFile, useCurrentFrame, useVideoConfig } from "remotion";
 import { eur } from "./calc";
-import { frames, numbers } from "./config";
+import { frames, variants, type VariantId } from "./config";
 import { color, easeInOut, easeOut, font, layout, weight, type Layout } from "./look";
 import { Ball, BrandMark, CardObject, LockPanel, ShopIcon } from "./parts";
 import { FADE_IN, FADE_OUT, ROLL, WALK, timeline } from "./timing";
@@ -15,9 +15,6 @@ new FontFace("Manrope", `url(${staticFile("manrope-latin.woff2")}) format("woff2
   })
   .catch(cancelRender);
 
-const t = timeline();
-const { s2, s3, s4, s5, s6 } = t.starts;
-const line = Object.fromEntries(t.lines.map(l => [l.id, l]));
 const clamp = { extrapolateLeft: "clamp", extrapolateRight: "clamp" } as const;
 
 /** 0 → 1 over [at, at+inF], 1 → 0 over [out, out+outF]. */
@@ -27,80 +24,92 @@ const fade = (f: number, at: number, out: number, inF = FADE_IN, outF = FADE_OUT
 const shift = (f: number, at: number, out: number) =>
   interpolate(f, [at, at + FADE_IN], [24, 0], { ...clamp, easing: easeOut }) - interpolate(f, [out, out + FADE_OUT], [0, 24], clamp);
 
-const Text = ({ id, f, style }: { id: string; f: number; style: CSSProperties }) => {
-  const l = line[id];
-  const o = fade(f, l.at, l.out);
-  if (o <= 0) return null;
-  return <div style={{ position: "absolute", opacity: o, transform: `translateY(${shift(f, l.at, l.out)}px)`, textWrap: "balance", ...style }}>{l.text}</div>;
-};
+/** Everything that depends on the variant: its timeline, which dots walk in, and the counter. */
+function prepare(id: VariantId) {
+  const numbers = variants[id].numbers;
+  const t = timeline(variants[id]);
+  const { s2, s3, s4, s5, s6 } = t.starts;
+  const line = Object.fromEntries(t.lines.map(l => [l.id, l]));
 
-// Dots: one per cardholder of the last month, placed on a sunflower spiral so every month adds an outer ring.
-const lastRow = t.rows[t.rows.length - 1];
-const golden = Math.PI * (3 - Math.sqrt(5));
-const dotPos = (i: number, L: Layout) => {
-  const { cx, cy, r, rIn } = L.field;
-  const rr = Math.sqrt(rIn * rIn + ((r * r - rIn * rIn) * (i + 0.5)) / lastRow.cardholders);
-  return { x: cx + rr * Math.cos(i * golden - Math.PI / 2), y: cy + rr * Math.sin(i * golden - Math.PI / 2) };
-};
-const monthStart = (month: number) => (month === 1 ? s2 + 12 : s4 + (month - 2) * frames.monthFrames);
-const dotArrives = (i: number) => monthStart(Math.floor(i / numbers.newPerMonth) + 1) + (i % numbers.newPerMonth);
+  const Text = ({ id, f, style }: { id: string; f: number; style: CSSProperties }) => {
+    const l = line[id];
+    const o = fade(f, l.at, l.out);
+    if (o <= 0) return null;
+    return <div style={{ position: "absolute", opacity: o, transform: `translateY(${shift(f, l.at, l.out)}px)`, textWrap: "balance", ...style }}>{l.text}</div>;
+  };
 
-// Which dots walk in for each message: spread evenly over the cardholders of that month.
-const trips = new Map<number, number[]>();
-for (const v of t.visits) {
-  const holders = t.rows[v.month - 1].cardholders;
-  for (let j = 0; j < v.count; j++) {
-    const i = (Math.floor((j * holders) / v.count) + v.message * Math.floor(holders / (2 * v.count)) + v.month * 7) % holders;
-    trips.set(i, [...(trips.get(i) ?? []), v.at]);
-  }
-}
-const revenueAt = (f: number) =>
-  t.visits.reduce((sum, v) => sum + v.count * numbers.receiptEur * interpolate(f, [v.at + WALK - 4, v.at + WALK - 4 + ROLL], [0, 1], { ...clamp, easing: easeOut }), 0);
+  // Dots: one per cardholder of the last month, placed on a sunflower spiral so every month adds an outer ring.
+  const lastRow = t.rows[t.rows.length - 1];
+  const golden = Math.PI * (3 - Math.sqrt(5));
+  const dotPos = (i: number, L: Layout) => {
+    const { cx, cy, r, rIn } = L.field;
+    const rr = Math.sqrt(rIn * rIn + ((r * r - rIn * rIn) * (i + 0.5)) / lastRow.cardholders);
+    return { x: cx + rr * Math.cos(i * golden - Math.PI / 2), y: cy + rr * Math.sin(i * golden - Math.PI / 2) };
+  };
+  const monthStart = (month: number) => (month === 1 ? s2 + 12 : s4 + (month - 2) * frames.monthFrames);
+  const dotArrives = (i: number) => monthStart(Math.floor(i / numbers.newPerMonth) + 1) + (i % numbers.newPerMonth);
 
-const Dots = ({ f, L, o }: { f: number; L: Layout; o: number }) => {
-  const { cx, cy, dot } = L.field;
-  const out = [];
-  for (let i = 0; i < lastRow.cardholders; i++) {
-    const a = dotArrives(i);
-    if (f < a) continue;
-    const home = dotPos(i, L);
-    let x = home.x, y = home.y, scale = interpolate(f, [a, a + 14], [0.3, 1], { ...clamp, easing: easeOut }), alpha = interpolate(f, [a, a + 10], [0, 1], clamp), fill = color.inkFaint;
-    const start = (trips.get(i) ?? []).find(s => f >= s && f < s + WALK + 26);
-    if (start !== undefined) {
-      const p = f - start;
-      fill = p < WALK ? color.stamp : color.inkFaint;
-      const m = interpolate(p, [8, WALK], [0, 1], { ...clamp, easing: easeInOut });
-      x = home.x + (cx - home.x) * m;
-      y = home.y + (cy - home.y) * m;
-      scale = interpolate(p, [0, 8, WALK], [1, 1.3, 0.7], clamp);
-      alpha = interpolate(p, [WALK - 8, WALK, WALK + 12, WALK + 26], [1, 0, 0, 1], clamp);
+  // Which dots walk in for each message: spread evenly over the cardholders of that month.
+  const trips = new Map<number, number[]>();
+  for (const v of t.visits) {
+    const holders = t.rows[v.month - 1].cardholders;
+    for (let j = 0; j < v.count; j++) {
+      const i = (Math.floor((j * holders) / v.count) + v.message * Math.floor(holders / (2 * v.count)) + v.month * 7) % holders;
+      trips.set(i, [...(trips.get(i) ?? []), v.at]);
     }
-    out.push(<div key={i} style={{ position: "absolute", left: x - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: "50%", background: fill, opacity: alpha, transform: `scale(${scale})` }} />);
   }
-  return <div style={{ position: "absolute", inset: 0, opacity: o }}>{out}</div>;
-};
+  const revenueAt = (f: number) =>
+    t.visits.reduce((sum, v) => sum + v.count * numbers.receiptEur * interpolate(f, [v.at + WALK - 4, v.at + WALK - 4 + ROLL], [0, 1], { ...clamp, easing: easeOut }), 0);
 
-const Snowball3 = ({ f, L }: { f: number; L: Layout }) => {
-  const o = fade(f, s4 - 5, s5 - 5, 15, 15);
-  if (o <= 0) return null;
-  const base = L.portrait ? 34 : 32;
-  const radius = (c: number) => base * Math.sqrt(c / t.rows[0].cardholders);
-  const keys = t.rows.slice(1).flatMap(row => [monthStart(row.month), monthStart(row.month) + 30]);
-  const radii = t.rows.slice(1).flatMap(row => [radius(row.cardholders - numbers.newPerMonth), radius(row.cardholders)]);
-  const r = interpolate(f, keys, radii, { ...clamp, easing: easeInOut });
-  const { x0, x1, y } = L.track;
-  const x = interpolate(f, [s4, s5], [x0 + base, x1 - radius(lastRow.cardholders)], { ...clamp, easing: easeInOut });
-  return (
-    <div style={{ position: "absolute", inset: 0, opacity: o }}>
-      <div style={{ position: "absolute", left: x0 - 20, width: x1 - x0 + 40, top: y, height: 4, borderRadius: 2, background: color.line }} />
-      <div style={{ position: "absolute", left: x - r, top: y - 2 * r }}>
-        <Ball r={r} turn={((x - x0) / base) * 57.3} />
+  const Dots = ({ f, L, o }: { f: number; L: Layout; o: number }) => {
+    const { cx, cy, dot } = L.field;
+    const out = [];
+    for (let i = 0; i < lastRow.cardholders; i++) {
+      const a = dotArrives(i);
+      if (f < a) continue;
+      const home = dotPos(i, L);
+      let x = home.x, y = home.y, scale = interpolate(f, [a, a + 14], [0.3, 1], { ...clamp, easing: easeOut }), alpha = interpolate(f, [a, a + 10], [0, 1], clamp), fill = color.inkFaint;
+      const start = (trips.get(i) ?? []).find(s => f >= s && f < s + WALK + 26);
+      if (start !== undefined) {
+        const p = f - start;
+        fill = p < WALK ? color.stamp : color.inkFaint;
+        const m = interpolate(p, [8, WALK], [0, 1], { ...clamp, easing: easeInOut });
+        x = home.x + (cx - home.x) * m;
+        y = home.y + (cy - home.y) * m;
+        scale = interpolate(p, [0, 8, WALK], [1, 1.3, 0.7], clamp);
+        alpha = interpolate(p, [WALK - 8, WALK, WALK + 12, WALK + 26], [1, 0, 0, 1], clamp);
+      }
+      out.push(<div key={i} style={{ position: "absolute", left: x - dot / 2, top: y - dot / 2, width: dot, height: dot, borderRadius: "50%", background: fill, opacity: alpha, transform: `scale(${scale})` }} />);
+    }
+    return <div style={{ position: "absolute", inset: 0, opacity: o }}>{out}</div>;
+  };
+
+  const Snowball3 = ({ f, L }: { f: number; L: Layout }) => {
+    const o = fade(f, s4 - 5, s5 - 5, 15, 15);
+    if (o <= 0) return null;
+    const base = L.portrait ? 34 : 32;
+    const radius = (c: number) => base * Math.sqrt(c / t.rows[0].cardholders);
+    const keys = t.rows.slice(1).flatMap(row => [monthStart(row.month), monthStart(row.month) + 30]);
+    const radii = t.rows.slice(1).flatMap(row => [radius(row.cardholders - numbers.newPerMonth), radius(row.cardholders)]);
+    const r = interpolate(f, keys, radii, { ...clamp, easing: easeInOut });
+    const { x0, x1, y } = L.track;
+    const x = interpolate(f, [s4, s5], [x0 + base, x1 - radius(lastRow.cardholders)], { ...clamp, easing: easeInOut });
+    return (
+      <div style={{ position: "absolute", inset: 0, opacity: o }}>
+        <div style={{ position: "absolute", left: x0 - 20, width: x1 - x0 + 40, top: y, height: 4, borderRadius: 2, background: color.line }} />
+        <div style={{ position: "absolute", left: x - r, top: y - 2 * r }}>
+          <Ball r={r} turn={((x - x0) / base) * 57.3} />
+        </div>
       </div>
-    </div>
-  );
-};
+    );
+  };
+  return { t, line, Text, Dots, Snowball3, revenueAt, s2, s3, s4, s5, s6 };
+}
+const prepared = new Map<VariantId, ReturnType<typeof prepare>>();
+const forVariant = (id: VariantId) => prepared.get(id) ?? prepared.set(id, prepare(id)).get(id)!;
 
-export const Snowball = () => {
+export const Snowball = ({ variant }: { variant: VariantId }) => {
+  const { t, line, Text, Dots, Snowball3, revenueAt, s2, s3, s4, s5, s6 } = forVariant(variant);
   const f = useCurrentFrame();
   const { width, height } = useVideoConfig();
   const L = layout(width, height);
@@ -129,7 +138,7 @@ export const Snowball = () => {
     return (
       <>
         <div style={{ position: "absolute", left: B.centers[i] - B.w / 2, width: B.w, top, height: B.base - top, borderRadius: "24px 24px 0 0", background: fill }} />
-        <Text id={valueId} f={f} style={{ ...heavy, fontSize: valueSize, fontVariantNumeric: "tabular-nums", left: B.centers[i] - B.caption / 2, width: B.caption, textAlign: "center", top: B.base - h - valueSize * 1.25 }} />
+        <Text id={valueId} f={f} style={{ ...heavy, fontSize: valueSize, fontVariantNumeric: "tabular-nums", whiteSpace: "nowrap", left: B.centers[i] - B.caption, width: B.caption * 2, textAlign: "center", top: B.base - h - valueSize * 1.25 }} />
         <Text id={labelId} f={f} style={{ ...muted, fontSize: S.small, left: B.centers[i] - B.caption / 2, width: B.caption, textAlign: "center", top: B.base + 28 }} />
       </>
     );

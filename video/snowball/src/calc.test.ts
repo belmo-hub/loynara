@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calc, eur, visitsPerMessage } from "./calc";
-import { fps, frames, numbers, offers, reading } from "./config";
-import { FADE_IN, ROLL, WALK, timeline, words } from "./timing";
+import { base as numbers, fps, frames, reading, variants, type VariantId } from "./config";
+import { FADE_IN, ROLL, WALK, timeline, words, type Timeline } from "./timing";
 
 describe("the example calculation", () => {
   it("gives the brief's numbers with the default inputs", () => {
@@ -31,6 +31,48 @@ describe("the example calculation", () => {
   });
 });
 
+describe("the shop-type variants", () => {
+  // Worked out by hand: visits over 6 months are 4+8+…+24 = 84 with two messages, 2+4+…+12 = 42 with one.
+  const expected: Record<VariantId, { visits: number; revenue: number; firstMonth: string }> = {
+    allgemein: { visits: 84, revenue: 672, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
+    pizzeria: { visits: 84, revenue: 1008, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
+    friseur: { visits: 42, revenue: 1050, firstMonth: "1 Nachricht im Monat = 2 Besuche." },
+    nagelstudio: { visits: 42, revenue: 1680, firstMonth: "1 Nachricht im Monat = 2 Besuche." },
+    cafe: { visits: 84, revenue: 504, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
+  };
+
+  for (const id of Object.keys(variants) as VariantId[]) {
+    it(`${id}: totals, costs and the month-1 lines`, () => {
+      const v = variants[id];
+      const r = calc(v.numbers);
+      expect(r.rows.reduce((sum, m) => sum + m.visits, 0)).toBe(expected[id].visits);
+      expect(r.totalRevenue).toBe(expected[id].revenue);
+      expect(r.totalCost).toBe(294);
+      const t = timeline(v);
+      const text = Object.fromEntries(t.lines.map(l => [l.id, l.text]));
+      expect(text["m1-share"]).toBe("2 von 20 kommen pro Nachricht zurück.");
+      expect(text["m1-sum"]).toBe(expected[id].firstMonth);
+      expect(text["bar-revenue-value"]).toBe(eur(expected[id].revenue));
+      expect(text.assumption).toBe(`Beispiel: ${eur(v.numbers.receiptEur)} pro Besuch, ${eur(49)} im Monat.`);
+      expect(t.notes.filter(n => n.id.startsWith("note-1-"))).toHaveLength(v.numbers.messagesPerMonth);
+    });
+  }
+
+  it("writes four-digit sums with the German thousands dot", () => {
+    expect(eur(calc(variants.nagelstudio.numbers).totalRevenue)).toBe("1.680\u00a0€"); // no-break space, as eur() writes it
+  });
+
+  it("sends only the variant's own shop type, never the same offer twice in a row", () => {
+    for (const id of ["pizzeria", "friseur", "nagelstudio", "cafe"] as const) {
+      const notes = timeline(variants[id]).notes;
+      for (const n of notes) expect(n.sender).toBe(variants[id].shopName);
+      notes.slice(1).forEach((n, i) => expect(n.text, id).not.toBe(notes[i].text));
+    }
+  });
+});
+
+const everyVariant = (Object.keys(variants) as VariantId[]).map(id => [id, timeline(variants[id])] as [VariantId, Timeline]);
+
 describe("the video", () => {
   const t = timeline();
 
@@ -39,7 +81,7 @@ describe("the video", () => {
     expect(t.total / fps).toBeLessThanOrEqual(45);
   });
 
-  it("keeps every text on screen long enough to read", () => {
+  it.each(everyVariant)("%s keeps every text on screen long enough to read", (_, t) => {
     for (const line of [...t.lines, ...t.notes]) {
       const seconds = (line.out - line.at - FADE_IN) / fps;
       expect(seconds, `${line.id}: ${line.text}`).toBeGreaterThanOrEqual(reading.baseSeconds + reading.perWordSeconds * words(line.text));
@@ -55,20 +97,20 @@ describe("the video", () => {
     expect(text["bar-cost-value"]).toBe("294 €");
   });
 
-  it("uses a different shop type for every message shown", () => {
+  it("uses a different shop type for every message of the mixed video", () => {
     const senders = t.notes.map(n => n.sender);
     expect(new Set(senders).size).toBe(senders.length);
   });
 
-  it("never shouts", () => {
-    for (const text of [...t.lines.map(l => l.text), ...offers.map(o => o.text)]) expect(text).not.toContain("!");
+  it.each(everyVariant)("%s never shouts", (id, t) => {
+    for (const text of [...t.lines.map(l => l.text), ...variants[id].offers.map(o => o.text)]) expect(text).not.toContain("!");
   });
 
-  it("lights up as many customers as the calculation counts", () => {
+  it.each(everyVariant)("%s lights up as many customers as the calculation counts", (_, t) => {
     for (const row of t.rows) expect(t.visits.filter(v => v.month === row.month).reduce((sum, v) => sum + v.count, 0)).toBe(row.visits);
   });
 
-  it("settles the revenue counter before each month ends", () => {
+  it.each(everyVariant)("%s settles the revenue counter before each month ends", (_, t) => {
     for (const v of t.visits) expect(v.at + WALK + ROLL, `month ${v.month}`).toBeLessThanOrEqual(t.starts.s4 + (v.month - 1) * frames.monthFrames);
   });
 

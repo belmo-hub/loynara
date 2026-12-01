@@ -1,7 +1,9 @@
 #!/bin/sh
-# Renders both formats into $OUT (default: ./out). MP4s stay out of git.
+# Renders every variant in both formats into $OUT (default: ./out). MP4s stay out of git.
+# Optional argument: only compositions whose id contains it, e.g. `sh render.sh pizzeria` or `sh render.sh 9x16`.
 set -e
 OUT="${OUT:-out}"
 mkdir -p "$OUT"
-npx remotion render src/index.ts Snowball-9x16 "$OUT/loynara-snowball-9x16.mp4"
-npx remotion render src/index.ts Snowball-16x9 "$OUT/loynara-snowball-16x9.mp4"
+for id in $(npx remotion compositions src/index.ts -q); do
+  case "$id" in *"${1:-}"*) npx remotion render src/index.ts "$id" "$OUT/loynara-snowball-${id#Snowball-}.mp4" ;; esac
+done

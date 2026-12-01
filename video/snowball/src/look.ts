@@ -32,9 +32,9 @@ export function layout(width: number, height: number) {
   return portrait
     ? {
         portrait,
-        tag: { left: 72, top: 56 } as { left?: number; right?: number; top: number },
-        zone: { cx: 540, top: 140, w: 840 },
-        field: { cx: 540, cy: 850, r: 280, rIn: 205, dot: 22 },
+        tag: { left: 72, top: 36 } as { left?: number; right?: number; top: number },
+        zone: { cx: 540, top: 164, w: 840 },
+        field: { cx: 540, cy: 868, r: 280, rIn: 205, dot: 22 },
         shop: { w: 320, h: 196 },
         track: { x0: 150, x1: 930, y: 1230 },
         text: { left: 80, top: 1300, width: 920 },

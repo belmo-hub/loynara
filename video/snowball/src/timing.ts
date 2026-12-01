@@ -1,5 +1,5 @@
 import { calc, eur, visitsPerMessage } from "./calc";
-import { frames, numbers, offers, shopName } from "./config";
+import { frames, variants, type Variant } from "./config";
 
 export const FADE_IN = 14;
 export const FADE_OUT = 10;
@@ -12,7 +12,8 @@ export type Line = { id: string; text: string; at: number; out: number };
 /** A message going out: `count` customers light up at `at` and walk back in. */
 export type Visit = { at: number; month: number; message: number; count: number };
 
-export function timeline(n = numbers, f = frames) {
+export function timeline(v: Variant = variants.allgemein, f = frames) {
+  const { numbers: n, offers, shopName } = v;
   const result = calc(n);
   const { rows } = result;
   const m = n.messagesPerMonth;
@@ -45,7 +46,8 @@ export function timeline(n = numbers, f = frames) {
     visits.push({ at: s3 + k * slot + 30, month: 1, message: k, count: split1[k] });
   }
   add("m1-share", `${split1[0]} von ${first.cardholders} kommen pro Nachricht zurück.`, s3 + 20, s4 - FADE_OUT);
-  add("m1-sum", `${m} Nachrichten im Monat = ${first.visits} Besuche.`, s3 + (m - 1) * slot, s4 - FADE_OUT);
+  // With one message the sum follows the share line a moment later instead of the second notification.
+  add("m1-sum", `${count(m, "Nachricht", "Nachrichten")} im Monat = ${count(first.visits, "Besuch", "Besuche")}.`, s3 + Math.max((m - 1) * slot, 60), s4 - FADE_OUT);
 
   // Scene 4: one block per month, swapped in place; the last one crossfades into scene 5.
   add("counter-label", "Extra-Umsatz bisher", s4, s5);
@@ -75,6 +77,8 @@ export function timeline(n = numbers, f = frames) {
 }
 
 export type Timeline = ReturnType<typeof timeline>;
+
+const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** Words a reader has to read: tokens with at least one letter or digit. */
 export const words = (text: string) => text.split(/\s+/).filter(t => /[\p{L}\p{N}]/u.test(t)).length;

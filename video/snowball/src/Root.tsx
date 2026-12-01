@@ -1,13 +1,20 @@
 import { Composition } from "remotion";
-import { fps } from "./config";
+import { fps, variants, type VariantId } from "./config";
 import { Snowball } from "./Snowball";
 import { timeline } from "./timing";
 
-const { total } = timeline();
+const formats = [
+  { name: "9x16", width: 1080, height: 1920 },
+  { name: "16x9", width: 1920, height: 1080 },
+];
 
+/** One composition per variant and format, all from the same scenes: Snowball-<variant>-<format>. */
 export const Root = () => (
   <>
-    <Composition id="Snowball-9x16" component={Snowball} durationInFrames={total} fps={fps} width={1080} height={1920} />
-    <Composition id="Snowball-16x9" component={Snowball} durationInFrames={total} fps={fps} width={1920} height={1080} />
+    {(Object.keys(variants) as VariantId[]).flatMap(id =>
+      formats.map(fm => (
+        <Composition key={`${id}-${fm.name}`} id={`Snowball-${id}-${fm.name}`} component={Snowball} defaultProps={{ variant: id }} durationInFrames={timeline(variants[id]).total} fps={fps} width={fm.width} height={fm.height} />
+      )),
+    )}
   </>
 );
