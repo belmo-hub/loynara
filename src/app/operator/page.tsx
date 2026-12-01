@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { OperatorClient } from "@/components/operator/operator-client";
 import { auth } from "@/lib/auth";
 import { demoStatus } from "@/lib/demo";
-import { demoEnvironment } from "@/lib/demo-environment";
+import { demoEnvironment, demoProspectsEnabled } from "@/lib/demo-environment";
+import { listProspects } from "@/lib/demo-prospects";
 import { DomainError } from "@/lib/loyalty";
 import { operatorOverview } from "@/lib/operator";
 import { surfaceHidden } from "@/lib/pilot-surfaces";
@@ -19,6 +20,6 @@ export default async function OperatorPage() {
   const data = await operatorOverview(session.user.id).catch(error => { if (error instanceof DomainError && error.code === "FORBIDDEN") return null; throw error; });
   if (!data) notFound();
   // Demo-Modus only in the demo environment (design v3); elsewhere the section does not exist.
-  const demo = demoEnvironment() ? { running: await demoStatus() } : undefined;
+  const demo = demoEnvironment() ? { running: await demoStatus(), prospects: demoProspectsEnabled() ? await listProspects(session.user.id) : undefined } : undefined;
   return <div className="owner-app ly-theme-auto"><OperatorClient {...data} demo={demo} placeSearch={!surfaceHidden("shopSearch")} /></div>;
 }

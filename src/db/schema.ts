@@ -1230,3 +1230,34 @@ export const passkeys = pgTable("passkey", {
   createdAt: timestamp("createdAt", { withTimezone: true }),
   aaguid: text("aaguid"),
 }, (t) => [index("passkey_userId_idx").on(t.userId)]);
+
+/**
+ * Demo environment only (demo prospects design, 1 Dec 2026): the saved inputs of „Demo starten“ for a shop on the
+ * operator's visit list. A prospect is never a tenant; selecting one runs createDemo with these values. Name and city
+ * are the operator's own input, never Google's. The creator foreign key is added by hand in the migration (the auth
+ * tables live in drizzle/auth.sql). Deleted after 90 days by the worker.
+ */
+export const demoProspects = pgTable("demo_prospects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 180 }).notNull(),
+  city: varchar("city", { length: 120 }).notNull(),
+  templateId: varchar("template_id", { length: 20 }).notNull().default("other"),
+  templateSource: varchar("template_source", { length: 10 }).notNull().default("default"),
+  googlePlaceId: text("google_place_id"),
+  logoData: text("logo_data"),
+  logoSource: varchar("logo_source", { length: 10 }),
+  brandColor: varchar("brand_color", { length: 7 }),
+  colorSource: varchar("color_source", { length: 10 }),
+  rewardTitle: varchar("reward_title", { length: 180 }),
+  rewardCost: integer("reward_cost"),
+  visitOn: date("visit_on"),
+  fetchStatus: varchar("fetch_status", { length: 12 }).notNull().default("pending"),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+}, (t) => [uniqueIndex("demo_prospects_name_city_uq").on(sql`lower(${t.name})`, sql`lower(${t.city})`)]);
+
+/** Places calls per month in the demo environment, for the monthly cap (first of the month). */
+export const demoPlacesUsage = pgTable("demo_places_usage", {
+  month: date("month").primaryKey(),
+  calls: integer("calls").notNull().default(0),
+});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { productionConfigIssues } from "../../scripts/config-check";
-import { demoConfigIssues, demoEnvironment, visitSources } from "./demo-environment";
+import { demoConfigIssues, demoEnvironment, demoProspectsEnabled, visitSources } from "./demo-environment";
 import { hiddenSurfaces } from "./pilot-surfaces";
 
 const safe = { DEMO_ENVIRONMENT: "true", BILLING_FIXTURE_MODE: "true" };
@@ -44,6 +44,18 @@ describe("demo environment (design v3)", () => {
     expect(productionConfigIssues({ DEMO_ENVIRONMENT: "yes" } as unknown as NodeJS.ProcessEnv)).toEqual(["DEMO_ENVIRONMENT must be exactly true or false"]);
     expect(productionConfigIssues({ NODE_ENV: "production", DEMO_ENVIRONMENT: "false" } as NodeJS.ProcessEnv)).toEqual(productionConfigIssues({ NODE_ENV: "production" } as NodeJS.ProcessEnv));
     expect(productionConfigIssues({ NODE_ENV: "production", DEMO_ENVIRONMENT: "false" } as NodeJS.ProcessEnv)).toEqual(expect.arrayContaining([expect.stringMatching(/Production environment identity/)]));
+  });
+
+  it("the prospect list is on only with DEMO_PROSPECTS_ENABLED exactly true in the demo environment; production refuses the flag", () => {
+    expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: "true" })).toBe(true);
+    for (const value of [undefined, "", "false", "TRUE", "1"]) expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: value }), String(value)).toBe(false);
+    expect(demoProspectsEnabled({ DEMO_PROSPECTS_ENABLED: "true" })).toBe(false);
+    expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: "true", PRODUCTION_ENVIRONMENT: "loynara-production" })).toBe(false);
+    expect(demoConfigIssues({ ...safe, DEMO_PROSPECTS_ENABLED: "true" })).toEqual([]);
+    expect(demoConfigIssues({ ...safe, DEMO_PROSPECTS_ENABLED: "yes" })).toEqual(["DEMO_PROSPECTS_ENABLED must be exactly true or false"]);
+    const production = { NODE_ENV: "production" } as NodeJS.ProcessEnv;
+    expect(productionConfigIssues({ ...production, DEMO_PROSPECTS_ENABLED: "true" })).toEqual([...productionConfigIssues(production), "DEMO_PROSPECTS_ENABLED is allowed only in the demo environment"]);
+    expect(productionConfigIssues({ ...production, DEMO_PROSPECTS_ENABLED: "false" })).toEqual(productionConfigIssues(production));
   });
 
   it("an empty DEMO_ENVIRONMENT refuses to start (fails safe) and is not a demo", () => {

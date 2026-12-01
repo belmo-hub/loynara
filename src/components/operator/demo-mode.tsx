@@ -3,23 +3,27 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useReducer, useRef, useState, type FormEvent } from "react";
-import { ClientApiError, imageToDataUrl, newRequestId, postJson } from "@/components/client-api";
+import { apiJson, ClientApiError, imageToDataUrl, newRequestId, postJson } from "@/components/client-api";
 import { FieldError } from "@/components/owner/question-form";
 import { swatchName } from "@/components/owner/swatches";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { TextField } from "@/components/ui/field";
 import { useFormCheck } from "@/components/ui/form-check";
+import { Select } from "@/components/ui/select";
+import { germanDate } from "@/lib/programme-end-date";
 import { SHOP_TEMPLATES } from "@/lib/shop-templates";
 import { costProblem, demoForm, initialDemoForm } from "./demo-form";
 
 export type DemoRunning = { name: string; hoursLeft: number };
+export type DemoProspect = { id: string; name: string; city: string; templateId: string; visitOn: string | null };
 
 const OFFLINE = "Keine Verbindung. Bitte noch einmal tippen.";
 const NBSP = " ";
 const runningText = (running: DemoRunning) => `Demo läuft: ${running.name}, noch ${running.hoursLeft}${NBSP}Std.`;
 
 /** Demo-Modus on /operator, demo environment only (design v3 and section 6). One column, built for the phone. */
-export function DemoMode({ running: initial }: { running: DemoRunning | null }) {
+export function DemoMode({ running: initial, prospects }: { running: DemoRunning | null; prospects?: DemoProspect[] }) {
   const router = useRouter();
   const [running, setRunning] = useState(initial);
   const [formOpen, setFormOpen] = useState(!initial);
@@ -47,6 +51,12 @@ export function DemoMode({ running: initial }: { running: DemoRunning | null }) 
     requestAnimationFrame(() => (document.querySelector<HTMLElement>('#op-demo-types [aria-pressed="true"]') ?? document.getElementById("op-demo-name"))?.focus());
   };
 
+  function started(result: DemoRunning) {
+    setRunning(result); setFormOpen(false); setAnnounced(runningText(result));
+    requestAnimationFrame(() => { statusLine.current?.focus(); statusLine.current?.scrollIntoView({ block: "start" }); });
+    router.refresh();
+  }
+
   async function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     // A second tap while a start is on its way, or while the logo is read, does nothing: no second shop.
@@ -60,11 +70,8 @@ export function DemoMode({ running: initial }: { running: DemoRunning | null }) 
     const key = f.key ?? newRequestId();
     dispatch({ type: "send", key });
     try {
-      const result = await postJson<DemoRunning>("/api/operator/demo", { key, templateId: f.templateId, businessName: f.name.trim(), logoData: f.logoData, brandColor: f.colour, rewardTitle: f.reward.trim(), rewardCost: Number(f.cost) });
+      started(await postJson<DemoRunning>("/api/operator/demo", { key, templateId: f.templateId, businessName: f.name.trim(), logoData: f.logoData, brandColor: f.colour, rewardTitle: f.reward.trim(), rewardCost: Number(f.cost) }));
       dispatch({ type: "started" }); logoPick.current++;
-      setRunning(result); setFormOpen(false); setAnnounced(runningText(result));
-      requestAnimationFrame(() => { statusLine.current?.focus(); statusLine.current?.scrollIntoView({ block: "start" }); });
-      router.refresh();
     } catch (cause) {
       dispatch({ type: "failed" });
       setError(cause instanceof ClientApiError && cause.status !== 0 ? cause.message : OFFLINE);
@@ -122,6 +129,68 @@ export function DemoMode({ running: initial }: { running: DemoRunning | null }) 
         {error ? <p className="ow-error" role="alert">{error}</p> : null}
         <Button type="submit" variant={running ? "secondary" : "primary"} block loading={busy}>{running ? "Neu starten" : "Demo starten"}</Button>
       </form> : null}
+      {prospects ? <Prospects initial={prospects} started={started} /> : null}
     </div>
   </Card>;
+}
+
+/** „Interessenten“ (demo prospects design, PR 1): the shops on the visit list; „Demo starten“ runs the demo with a row's saved values. */
+function Prospects({ initial, started }: { initial: DemoProspect[]; started: (result: DemoRunning) => void }) {
+  const [rows, setRows] = useState(initial);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState("");
+  // A retry after a lost answer sends the same key, so it finds the demo the first try made instead of a second one.
+  const pending = useRef<{ id: string; key: string } | null>(null);
+  const fields = useFormCheck({ "op-prospect-name": "Bitte gib den Namen des Geschäfts ein.", "op-prospect-city": "Bitte gib den Ort ein." });
+  const failed = (cause: unknown) => setError(cause instanceof ClientApiError && cause.status !== 0 ? cause.message : OFFLINE);
+
+  async function run(id: string, act: () => Promise<void>) {
+    if (busy) return;
+    setBusy(id); setError("");
+    try { await act(); } catch (cause) { failed(cause); } finally { setBusy(null); }
+  }
+  const startDemo = (row: DemoProspect) => run(row.id, async () => {
+    if (pending.current?.id !== row.id) pending.current = { id: row.id, key: newRequestId() };
+    started(await postJson<DemoRunning>("/api/operator/demo", { key: pending.current.key, prospectId: row.id }));
+    pending.current = null;
+  });
+  const remove = (row: DemoProspect) => run(row.id, async () => {
+    await apiJson(`/api/operator/demo-prospects/${row.id}`, { method: "DELETE" });
+    setRows(list => list.filter(r => r.id !== row.id));
+  });
+  function add(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!fields.check(event.currentTarget)) return;
+    const element = event.currentTarget, form = new FormData(element);
+    const value = (key: string) => String(form.get(key) ?? "").trim();
+    void run("add", async () => {
+      const row = await postJson<DemoProspect>("/api/operator/demo-prospects", { name: value("name"), city: value("city"), templateId: value("templateId"), visitOn: value("visitOn") });
+      setRows(list => [...list, row]); element.reset();
+    });
+  }
+
+  return <section className="ow-group ow-stack" aria-labelledby="op-prospects">
+    <h3 id="op-prospects" className="ow-label">Interessenten</h3>
+    {rows.length ? <ul className="ow-rows">
+      {rows.map(row => <li key={row.id} className="ow-stack ow-stack--tight">
+        <span><strong>{row.name}</strong> · {row.city}</span>
+        <span className="ow-muted">{SHOP_TEMPLATES.find(t => t.id === row.templateId)?.label ?? row.templateId}{row.visitOn ? ` · Besuch am ${germanDate(row.visitOn)}` : ""}</span>
+        <div className="ow-row">
+          <Button variant="secondary" loading={busy === row.id} onClick={() => startDemo(row)}>Demo starten</Button>
+          <Button variant="quiet" disabled={busy === row.id} onClick={() => remove(row)} aria-label={`${row.name} löschen`}>Löschen</Button>
+        </div>
+      </li>)}
+    </ul> : <p className="ow-muted">Noch keine Interessenten.</p>}
+    {error ? <p className="ow-error" role="alert">{error}</p> : null}
+    <form onSubmit={add} onInput={fields.onInput} noValidate className="ow-stack" aria-label="Interessent hinzufügen">
+      <TextField id="op-prospect-name" error={fields.error("op-prospect-name")} label="Name des Geschäfts" name="name" required minLength={2} maxLength={180} autoComplete="off" />
+      <TextField id="op-prospect-city" error={fields.error("op-prospect-city")} label="Ort" name="city" required minLength={2} maxLength={120} autoComplete="off" />
+      <Select label="Art des Geschäfts (optional)" name="templateId" defaultValue="">
+        <option value="">Später wählen</option>
+        {SHOP_TEMPLATES.map(t => <option key={t.id} value={t.id}>{t.label}</option>)}
+      </Select>
+      <TextField label="Besuch am (optional)" name="visitOn" type="date" />
+      <Button type="submit" variant="secondary" block loading={busy === "add"}>Hinzufügen</Button>
+    </form>
+  </section>;
 }
