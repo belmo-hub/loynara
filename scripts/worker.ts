@@ -34,6 +34,7 @@ let rateLimitsPrunedAt = 0;
 let googleClassesSyncedAt = 0;
 let erasureCheckedAt = 0;
 let demosEndedAt = 0;
+let prospectsPrunedAt = 0;
 let placesRefreshedAt = 0;
 let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
@@ -482,6 +483,18 @@ async function main() {
         } catch (error) {
           if (shutdown.signal.aborted) return;
           console.error(`Demo end failed (${error instanceof Error ? error.name : "error"}); retrying in an hour`);
+        }
+      }
+      // Demo prospects design: a prospect added more than 90 days ago is deleted, daily, demo environment only.
+      if (demoEnvironment() && Date.now() - prospectsPrunedAt >= 24 * 60 * 60_000) {
+        prospectsPrunedAt = Date.now();
+        try {
+          const { deleteOldProspects } = await import("../src/lib/demo-prospects");
+          const deleted = await deleteOldProspects();
+          if (deleted) console.log(`Demo: ${deleted} prospect(s) older than 90 days deleted`);
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          console.error(`Prospect deletion failed (${error instanceof Error ? error.name : "error"}); retrying tomorrow`);
         }
       }
       let processed = 0;

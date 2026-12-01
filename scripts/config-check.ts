@@ -137,6 +137,7 @@ export function productionConfigIssues(env: NodeJS.ProcessEnv, { demo = env.DEMO
   if (erasureDelayDays(env) === null) issues.push("SHOP_ERASURE_DELAY_DAYS must be a whole number of days from 7 to 3650");
   if (!demo && env.BILLING_FIXTURE_MODE === "true") issues.push("Local billing fixture is forbidden in production");
   if (env.DEMO_SEED_ALLOWED === "true" || env.DEMO_MODE === "true") issues.push("Demo seed/settings are forbidden in production");
+  if (!demo && env.DEMO_PROSPECTS_ENABLED !== undefined && env.DEMO_PROSPECTS_ENABLED !== "false") issues.push("DEMO_PROSPECTS_ENABLED is allowed only in the demo environment");
   if (env.LOOPLOCAL_PREVIEW_SEED === "true") issues.push("Preview seeding is forbidden in production");
   if (env.LOOPLOCAL_DEVICE_TEST_SEED === "true") issues.push("Device-test seeding is forbidden in production");
   issues.push(...walletConfigIssues(env, approved));
