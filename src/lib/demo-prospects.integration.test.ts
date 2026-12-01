@@ -8,11 +8,12 @@ const session = vi.hoisted(() => ({ userId: null as string | null }));
 vi.mock("@/lib/auth", () => ({ auth: { api: { getSession: async () => session.userId ? { user: { id: session.userId } } : null } } }));
 
 import { activeDemo } from "./demo";
-import { addProspect, deleteOldProspects, runQueuedImport } from "./demo-prospects";
+import sharp from "sharp";
+import { addProspect, deleteOldProspects, fetchProspectLogo, runQueuedImport, saveShops, updateProspect } from "./demo-prospects";
 import type { OsmShop } from "./demo-prospect-osm";
 import { POST as demoRoute } from "@/app/api/operator/demo/route";
 import { GET as listRoute, POST as addRoute } from "@/app/api/operator/demo-prospects/route";
-import { DELETE as deleteRoute } from "@/app/api/operator/demo-prospects/[id]/route";
+import { DELETE as deleteRoute, GET as getRoute, PATCH as patchRoute } from "@/app/api/operator/demo-prospects/[id]/route";
 import { GET as importStatusRoute, POST as importRoute } from "@/app/api/operator/demo-prospects/import/route";
 import { GET as logoRoute } from "@/app/api/operator/demo-prospects/[id]/logo/route";
 
@@ -247,5 +248,85 @@ describe("Logo thumbnail (PR B)", () => {
     session.userId = operator;
     process.env.DEMO_PROSPECTS_ENABLED = "false";
     expect((await logo(prospect.id)).status).toBe(404);
+  });
+});
+
+describe("„Bearbeiten“ (PR C)", () => {
+  const patch = (id: string, body: unknown) => patchRoute(request(`/api/operator/demo-prospects/${id}`, "PATCH", body), { params: Promise.resolve({ id }) });
+  const get = (id: string) => getRoute(request(`/api/operator/demo-prospects/${id}`, "GET"), { params: Promise.resolve({ id }) });
+  const sources = async (id: string) => (await pool.query("SELECT name, template_id, template_source, brand_color, color_source, reward_title, reward_cost, visit_on::text, website, source, logo_source, fetch_status, logo_data IS NOT NULL AS has_logo FROM demo_prospects WHERE id = $1", [id])).rows[0];
+  const offline = { resolve: async () => { throw Object.assign(new Error("not found"), { code: "ENOTFOUND" }); }, request: (() => { throw new Error("no request"); }) as never };
+
+  it("saves only the fields sent, marks them as the operator's, and a re-import or fetch leaves them alone", async () => {
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 1", website: null, templateId: "pizzeria" }], operator);
+    const [{ id }] = (await pool.query("SELECT id FROM demo_prospects")).rows;
+    const saved = await patch(id, { name: "Pizzeria Roma Kassel", templateId: "cafe", brandColor: "#1f4a3a", rewardTitle: "Espresso gratis", rewardCost: 8, visitOn: "2026-12-03", website: "roma.example.de" });
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ name: "Pizzeria Roma Kassel", templateId: "cafe", brandColor: "#1F4A3A", rewardTitle: "Espresso gratis", rewardCost: 8, visitOn: "2026-12-03", website: "https://roma.example.de/", address: "Markt 1" });
+    expect(await sources(id)).toMatchObject({ template_source: "manual", color_source: "manual", source: "manual", fetch_status: "pending" });
+
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 1", website: "https://osm.example/", templateId: "pizzeria" }], operator);
+    expect(await sources(id)).toMatchObject({ name: "Pizzeria Roma Kassel", template_id: "cafe", website: "https://roma.example.de/" });
+    expect(await (await get(id)).json()).toMatchObject({ name: "Pizzeria Roma Kassel", rewardCost: 8, colorSource: "manual" });
+
+    // Only the reward sent: the rest stays; empty goes back to the template's default.
+    expect((await patch(id, { rewardTitle: "", rewardCost: null, brandColor: null })).status).toBe(200);
+    expect(await sources(id)).toMatchObject({ name: "Pizzeria Roma Kassel", reward_title: null, reward_cost: null, brand_color: null, color_source: "manual", visit_on: "2026-12-03" });
+    const started = await startDemo(id);
+    expect(await started.json()).toEqual({ name: "Pizzeria Roma Kassel", hoursLeft: 24 });
+  });
+
+  it("a name-only edit keeps the name through the next import; a new website queues the logo fetch again", async () => {
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 1", website: "https://roma.example/", templateId: "pizzeria" }], operator);
+    const [{ id }] = (await pool.query("SELECT id FROM demo_prospects")).rows;
+    expect((await patch(id, { name: "Roma am Markt" })).status).toBe(200);
+    await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 2", website: "https://roma.example/", templateId: "pizzeria" }], operator);
+    expect(await sources(id)).toMatchObject({ name: "Roma am Markt", source: "manual", template_id: "pizzeria", template_source: "osm" });
+
+    await pool.query("UPDATE demo_prospects SET fetch_status = 'done' WHERE id = $1", [id]);
+    expect((await patch(id, { rewardCost: 5 })).status).toBe(200);
+    expect((await sources(id)).fetch_status).toBe("done");
+    expect((await patch(id, { website: "https://roma-neu.example/" })).status).toBe(200);
+    expect(await sources(id)).toMatchObject({ website: "https://roma-neu.example/", fetch_status: "pending" });
+  });
+
+  it("refuses bad input and changes nothing", async () => {
+    const prospect = await addProspect(operator, { name: "Salon Aziz", city: "Kassel" });
+    await addProspect(operator, { name: "Café Müller", city: "Kassel" });
+    const before = await sources(prospect.id);
+    for (const body of [{ name: "A" }, { templateId: "zoo" }, { brandColor: "red" }, { brandColor: "#12345" }, { rewardTitle: "x" }, { rewardCost: 0 }, { rewardCost: 1.5 }, { rewardCost: "abc" }, { rewardCost: 100_001 },
+      { visitOn: "2026-02-30" }, { website: "ftp://salon.example" }, { website: "localhost" }, { website: "https://10.0.0.1/" }, { logoData: "data:image/png;base64,AAAA" }, { logoData: 5 }]) {
+      const response = await patch(prospect.id, body);
+      expect(response.status, JSON.stringify(body)).toBe(400);
+    }
+    const clash = await patch(prospect.id, { name: "café müller" });
+    expect(await clash.json()).toMatchObject({ error: "Dieses Geschäft steht schon in der Liste." });
+    expect(await sources(prospect.id)).toEqual(before);
+    expect((await patch(randomUUID(), { name: "Neu" })).status).toBe(404);
+  });
+
+  it("a logo from the camera is the operator's: the fetch keeps it, „Logo erneut abrufen“ replaces it", async () => {
+    const prospect = await addProspect(operator, { name: "Salon Aziz", city: "Kassel" });
+    const photo = (await sharp({ create: { width: 400, height: 300, channels: 3, background: "#2B4A66" } }).jpeg().toBuffer()).toString("base64");
+    expect((await patch(prospect.id, { logoData: `data:image/jpeg;base64,${photo}`, website: "https://salon.example/" })).status).toBe(200);
+    expect(await sources(prospect.id)).toMatchObject({ logo_source: "manual", has_logo: true, fetch_status: "pending" });
+    expect(await fetchProspectLogo(prospect.id, offline)).toBe("skipped");
+    expect(await sources(prospect.id)).toMatchObject({ logo_source: "manual", has_logo: true });
+    expect(await updateProspect(operator, prospect.id, { refetch: true }, process.env, offline)).toMatchObject({ logoSource: null, fetchStatus: "failed" });
+    expect(await sources(prospect.id)).toMatchObject({ has_logo: false });
+  });
+
+  it("GET and PATCH answer 404 to a non-operator, with the flag off and from another origin", async () => {
+    const prospect = await addProspect(operator, { name: "Salon Aziz", city: "Kassel" });
+    const both = async () => [(await get(prospect.id)).status, (await patch(prospect.id, { name: "Neu Name" })).status];
+    session.userId = await user();
+    expect(await both()).toEqual([404, 404]);
+    session.userId = null;
+    expect(await both()).toEqual([404, 404]);
+    session.userId = operator;
+    expect((await patchRoute(new Request(`${ORIGIN}/x`, { method: "PATCH", headers: { "Content-Type": "application/json", Origin: "https://elsewhere.test" }, body: "{}" }), { params: Promise.resolve({ id: prospect.id }) })).status).toBe(404);
+    process.env.DEMO_PROSPECTS_ENABLED = "false";
+    expect(await both()).toEqual([404, 404]);
+    expect((await pool.query("SELECT name FROM demo_prospects")).rows).toEqual([{ name: "Salon Aziz" }]);
   });
 });

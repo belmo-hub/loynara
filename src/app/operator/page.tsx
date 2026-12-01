@@ -21,5 +21,5 @@ export default async function OperatorPage() {
   if (!data) notFound();
   // Demo-Modus only in the demo environment (design v3); elsewhere the section does not exist.
   const demo = demoEnvironment() ? { running: await demoStatus(), ...(demoProspectsEnabled() ? { prospects: await listProspects(session.user.id), prospectImport: await importStatus(session.user.id) } : {}) } : undefined;
-  return <div className="owner-app ly-theme-auto"><OperatorClient {...data} demo={demo} placeSearch={!surfaceHidden("shopSearch")} /></div>;
+  return <div className="owner-app ly-theme-auto op-shell"><OperatorClient {...data} demo={demo} placeSearch={!surfaceHidden("shopSearch")} /></div>;
 }

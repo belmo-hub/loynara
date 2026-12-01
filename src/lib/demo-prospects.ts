@@ -1,13 +1,14 @@
 import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { demoProspectImports, demoProspects } from "@/db/schema";
-import { logoColour, websiteLogo, type Transport } from "./demo-prospect-fetch";
+import { httpsUrl, logoColour, websiteLogo, type Transport } from "./demo-prospect-fetch";
 import { fetchKasselShops, type OsmShop } from "./demo-prospect-osm";
 import { demoEnvironment, demoProspectsEnabled } from "./demo-environment";
 import { DomainError } from "./loyalty";
 import { assertPlateOperator } from "./plates";
 import { SHOP_TEMPLATES } from "./shop-templates";
-import { logoBytes } from "./wallet/logo-process";
+import { REWARD_COST_MAX } from "./points";
+import { checkedLogoUpload, logoBytes } from "./wallet/logo-process";
 
 /**
  * Demo prospects (design 1 Dec 2026): the shops on the operator's visit list, each the saved inputs of „Demo starten“.
@@ -49,6 +50,84 @@ export async function addProspect(actorUserId: string, raw: { name?: unknown; ci
   // The only unique key is lower(name), lower(city).
   if (!row) throw INVALID("Dieses Geschäft steht schon in der Liste.");
   return row;
+}
+
+const EDIT = { ...ROW, website: demoProspects.website, rewardTitle: demoProspects.rewardTitle, rewardCost: demoProspects.rewardCost, colorSource: demoProspects.colorSource, fetchStatus: demoProspects.fetchStatus, osmId: demoProspects.osmId };
+
+/** One prospect for the edit view (PR C). */
+export async function getProspect(actorUserId: string, id: string, env: Env = process.env) {
+  await guard(actorUserId, env);
+  const [row] = UUID.test(id) ? await db.select(EDIT).from(demoProspects).where(eq(demoProspects.id, id)) : [];
+  if (!row) throw GONE();
+  return row;
+}
+
+type Edit = Partial<Record<"name" | "templateId" | "brandColor" | "rewardTitle" | "rewardCost" | "visitOn" | "website" | "logoData" | "refetch", unknown>>;
+const given = (raw: Edit, key: keyof Edit) => raw[key] !== undefined;
+const cleared = (value: unknown) => value === null || value === "";
+
+/**
+ * „Bearbeiten“ (PR C): only the fields sent change, and each one sent counts as the operator's (its *_source becomes
+ * 'manual'), so a later import or fetch leaves it alone. null or "" goes back to the template's default. A new website
+ * queues the fetch again in the worker; „Logo erneut abrufen“ (refetch) fetches at once and replaces a manual logo.
+ */
+export async function updateProspect(actorUserId: string, id: string, raw: Edit, env: Env = process.env, transport?: Transport) {
+  await guard(actorUserId, env);
+  if (!UUID.test(id)) throw GONE();
+  const set: Partial<typeof demoProspects.$inferInsert> = {};
+  if (given(raw, "name")) {
+    const name = text(raw.name);
+    if (name.length < 2 || name.length > 180) throw INVALID("Bitte gib den Namen des Geschäfts ein.");
+    Object.assign(set, { name, source: "manual" });
+  }
+  if (given(raw, "templateId")) {
+    if (!SHOP_TEMPLATES.some(t => t.id === raw.templateId)) throw INVALID("Bitte wähle die Art des Geschäfts.");
+    Object.assign(set, { templateId: raw.templateId as string, templateSource: "manual" });
+  }
+  if (given(raw, "brandColor")) {
+    if (!cleared(raw.brandColor) && (typeof raw.brandColor !== "string" || !/^#[0-9a-fA-F]{6}$/.test(raw.brandColor))) throw INVALID("Bitte wähle eine Farbe.");
+    Object.assign(set, { brandColor: cleared(raw.brandColor) ? null : (raw.brandColor as string).toUpperCase(), colorSource: "manual" });
+  }
+  if (given(raw, "rewardTitle")) {
+    const title = text(raw.rewardTitle);
+    if (title && (title.length < 2 || title.length > 180)) throw INVALID("Bitte gib die Prämie ein.");
+    set.rewardTitle = title || null;
+  }
+  if (given(raw, "rewardCost")) {
+    if (!cleared(raw.rewardCost) && (!Number.isInteger(raw.rewardCost) || (raw.rewardCost as number) < 1 || (raw.rewardCost as number) > REWARD_COST_MAX)) throw INVALID(`Gib eine ganze Zahl von 1 bis ${REWARD_COST_MAX.toLocaleString("de-DE")} ein.`);
+    set.rewardCost = cleared(raw.rewardCost) ? null : raw.rewardCost as number;
+  }
+  if (given(raw, "visitOn")) {
+    if (!cleared(raw.visitOn) && !isDay(raw.visitOn)) throw INVALID("Bitte gib ein gültiges Datum ein.");
+    set.visitOn = cleared(raw.visitOn) ? null : raw.visitOn as string;
+  }
+  if (given(raw, "website")) {
+    let website: string | null = null;
+    if (!cleared(raw.website)) {
+      const value = text(raw.website);
+      try { website = httpsUrl(/^https?:\/\//i.test(value) ? value : `https://${value}`).href; } catch { website = null; }
+      if (!website || website.length > 500 || !new URL(website).hostname.includes(".")) throw INVALID("Bitte gib eine gültige Website ein, zum Beispiel www.salon-aziz.de.");
+    }
+    Object.assign(set, { website, source: "manual", fetchStatus: "pending" });
+  }
+  if (given(raw, "logoData")) {
+    if (!cleared(raw.logoData) && typeof raw.logoData !== "string") throw INVALID("Dieses Logo können wir nicht verwenden.");
+    Object.assign(set, { logoData: cleared(raw.logoData) ? null : await checkedLogoUpload(raw.logoData as string), logoSource: "manual" });
+  }
+  // „Logo erneut abrufen“: the operator asks for the website's logo, so a manual one gives way; fetched while he waits.
+  if (raw.refetch === true) Object.assign(set, { logoData: null, logoSource: null, fetchStatus: "pending" });
+  if (!Object.keys(set).length) return getProspect(actorUserId, id, env);
+  try {
+    const [row] = await db.update(demoProspects).set(set).where(eq(demoProspects.id, id)).returning(EDIT);
+    if (!row) throw GONE();
+    if (raw.refetch !== true) return row;
+    await fetchProspectLogo(id, transport);
+    return getProspect(actorUserId, id, env);
+  } catch (error) {
+    const cause = error instanceof Error && error.cause ? error.cause : error;
+    if (cause && typeof cause === "object" && "code" in cause && cause.code === "23505") throw INVALID("Dieses Geschäft steht schon in der Liste.");
+    throw error;
+  }
 }
 
 /** The stored logo's PNG bytes for the list's thumbnail, or null. */

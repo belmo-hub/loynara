@@ -526,6 +526,29 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-logo-thumb { width: 112px; height: 35px; padding: 6px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; }
 /* Demo prospects: a row's logo or initials (operator, demo environment). */
 .ow-prospect-mark { width: 40px; height: 40px; flex: none; display: grid; place-items: center; padding: 4px; box-sizing: border-box; border-radius: var(--radius-sm); object-fit: contain; color: var(--color-on-board); font-size: var(--text-14); font-weight: var(--weight-strong); }
+/* Demo prospects: one compact row per shop at 390 px (Design FIX 1 Dec); the text opens „Bearbeiten“, the button starts the demo. */
+.ow-prospects { display: grid; margin: 0; padding: 0; list-style: none; }
+.ow-prospect { display: flex; align-items: center; gap: var(--space-3); border-bottom: 1px solid var(--color-line); }
+.ow-prospect-open { flex: 1; min-width: 0; min-height: var(--target); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.ow-prospect-text { display: grid; min-width: 0; }
+.ow-prospect-text strong { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.ow-prospect .ow-prospect-text small { color: var(--color-ink-muted); font-size: var(--text-14); overflow-wrap: anywhere; }
+/* The street wraps at its spaces and hyphens, never inside a word (Design round 3). */
+.ow-prospect .ow-prospect-text .ow-prospect-street { overflow-wrap: break-word; }
+/* A row stacks when the list is narrow (320–360 px phones) or under large text, where /operator's page is the ow-shell
+   container (it has no owner shell): text full width, „Demo starten“ under it. The tile is decoration and goes. */
+@media (max-width: 1023px) { .op-shell { container: ow-shell / inline-size; } }
+.ow-prospects { container: prospects / inline-size; }
+@container prospects (max-width: 300px) {
+  .ow-prospect { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--space-3); }
+  .ow-prospect > button:last-child { width: 100%; }
+  .ow-prospect .ow-prospect-mark { display: none; }
+}
+@container ow-shell (max-width: 19.5em) {
+  .ow-prospect { flex-direction: column; align-items: stretch; gap: 0; padding-bottom: var(--space-3); }
+  .ow-prospect > button:last-child { width: 100%; }
+  .ow-prospect .ow-prospect-mark { display: none; }
+}
 .ow-mobile-switch { display: none; margin-bottom: var(--space-4); }
 .ow-readonly { padding: var(--space-3) var(--space-4); border-radius: var(--radius-md); background: var(--color-fill); font-size: var(--text-14); }
 .ow-readonly dl { margin: 0; }
@@ -1102,7 +1125,8 @@ div.ow-prog-row:active { transform: none; }
 .ow-page.ow-qsetup { padding-top: var(--space-1); }
 .ow-bare--setup .ow-topbar { background: none; border-bottom: 0; }
 @media (max-width: 640px) { .ow-bare--setup .ow-topbar { padding-inline: var(--space-4); } }
-.ow-bare .ow-qsave { position: static; margin-top: var(--space-3); padding: 0; background: none; }
+.ow-bare .ow-qsave, .ow-qpage--inline .ow-qsave { position: static; margin-top: var(--space-3); padding: 0; background: none; }
+.ow-qpage--inline { scroll-margin-top: var(--space-4); }
 /* A second question inside a step („So entstehen Punkte“) gets a section head on the grey, as on the Programm list. */
 .ow-q .ow-qsub { margin: var(--space-3) 0 0; }
 .ow-qpanel > summary { font-weight: var(--weight-strong); }

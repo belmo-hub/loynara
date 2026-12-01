@@ -57,13 +57,16 @@ export function Band({ icon: Icon, title, sub, href, onClick }: { icon: LucideIc
 
 /** A confirmation as a screen of its own (Programm 28/30): the question, what happens, the action filled and „Abbrechen“ under it. */
 /** Opens with the focus on its heading, as the other owner steps do, and Esc goes back like „Abbrechen“. */
-export function Confirm({ title, back, action, busyAction, busy, danger = true, disabled = false, onConfirm, onCancel, children }: { title: string; back: ReactNode; action: string; busyAction?: string; busy: boolean; danger?: boolean; disabled?: boolean; onConfirm: () => void; onCancel: () => void; children: ReactNode }) {
+/** `inline`: the actions stay in flow under the text, for a page without the owner tab bar (/operator). */
+export function Confirm({ title, back, action, busyAction, busy, danger = true, disabled = false, inline = false, onConfirm, onCancel, children }: { title: string; back: ReactNode; action: string; busyAction?: string; busy: boolean; danger?: boolean; disabled?: boolean; inline?: boolean; onConfirm: () => void; onCancel: () => void; children: ReactNode }) {
   const page = useRef<HTMLDivElement>(null);
   const cancel = useRef(onCancel), working = useRef(busy);
   useEffect(() => { cancel.current = onCancel; working.current = busy; });
   useEffect(() => {
     const heading = page.current?.querySelector<HTMLElement>("h1");
     heading?.setAttribute("tabindex", "-1");
+    // Inline (inside a long page, /operator): Safari has no scroll anchoring, so the back link and title come into view first.
+    if (page.current?.classList.contains("ow-qpage--inline")) page.current.scrollIntoView({ block: "start" });
     heading?.focus({ preventScroll: true });
     // Not while a dialog or sheet is open over it: that one takes its own Esc.
     const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !working.current && !document.querySelector("dialog[open]")) cancel.current(); };
@@ -71,7 +74,7 @@ export function Confirm({ title, back, action, busyAction, busy, danger = true, 
     return () => window.removeEventListener("keydown", escape);
   }, []);
   return (
-    <div ref={page} className="ow-page ow-qpage">
+    <div ref={page} className={`ow-page ow-qpage${inline ? " ow-qpage--inline" : ""}`}>
       <PageTitle back={{ label: back, onClick: onCancel }} title={title} />
       <div className="ow-q">
         {children}
