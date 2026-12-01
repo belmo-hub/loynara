@@ -1938,32 +1938,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.demo_places_usage": {
-      "name": "demo_places_usage",
-      "schema": "",
-      "columns": {
-        "month": {
-          "name": "month",
-          "type": "date",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "calls": {
-          "name": "calls",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.demo_prospects": {
       "name": "demo_prospects",
       "schema": "",
@@ -2000,12 +1974,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'default'"
-        },
-        "google_place_id": {
-          "name": "google_place_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         },
         "logo_data": {
           "name": "logo_data",

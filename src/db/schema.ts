@@ -1243,7 +1243,6 @@ export const demoProspects = pgTable("demo_prospects", {
   city: varchar("city", { length: 120 }).notNull(),
   templateId: varchar("template_id", { length: 20 }).notNull().default("other"),
   templateSource: varchar("template_source", { length: 10 }).notNull().default("default"),
-  googlePlaceId: text("google_place_id"),
   logoData: text("logo_data"),
   logoSource: varchar("logo_source", { length: 10 }),
   brandColor: varchar("brand_color", { length: 7 }),
@@ -1255,9 +1254,3 @@ export const demoProspects = pgTable("demo_prospects", {
   createdBy: text("created_by").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 }, (t) => [uniqueIndex("demo_prospects_name_city_uq").on(sql`lower(${t.name})`, sql`lower(${t.city})`)]);
-
-/** Places calls per month in the demo environment, for the monthly cap (first of the month). */
-export const demoPlacesUsage = pgTable("demo_places_usage", {
-  month: date("month").primaryKey(),
-  calls: integer("calls").notNull().default(0),
-});

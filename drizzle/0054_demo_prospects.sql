@@ -1,15 +1,9 @@
-CREATE TABLE "demo_places_usage" (
-	"month" date PRIMARY KEY NOT NULL,
-	"calls" integer DEFAULT 0 NOT NULL
-);
---> statement-breakpoint
 CREATE TABLE "demo_prospects" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"name" varchar(180) NOT NULL,
 	"city" varchar(120) NOT NULL,
 	"template_id" varchar(20) DEFAULT 'other' NOT NULL,
 	"template_source" varchar(10) DEFAULT 'default' NOT NULL,
-	"google_place_id" text,
 	"logo_data" text,
 	"logo_source" varchar(10),
 	"brand_color" varchar(7),
