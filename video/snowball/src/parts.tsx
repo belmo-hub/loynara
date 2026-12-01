@@ -13,16 +13,16 @@ export const BrandMark = ({ size }: { size: number }) => (
   </div>
 );
 
-/** A neutral shop: green tile, a plain storefront and the words "Ihr Geschäft". */
+/** The shop: green tile, a plain storefront and the variant's shop name (two lines for long names). */
 export const ShopIcon = ({ w, h, name }: { w: number; h: number; name: string }) => (
   <div style={{ width: w, height: h, borderRadius: 36, background: color.action, color: color.onBoard, display: "grid", placeItems: "center", alignContent: "center", gap: 10, boxShadow: "0 24px 40px -28px rgba(15, 45, 33, .6)" }}>
-    <svg width={h * 0.46} height={h * 0.46} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
+    <svg width={h * 0.34} height={h * 0.34} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3.2" strokeLinejoin="round" strokeLinecap="round">
       <path d="M6 18 9 7h30l3 11" />
       <path d="M6 18c0 3 2.5 5 6 5s6-2 6-5c0 3 2.5 5 6 5s6-2 6-5c0 3 2.5 5 6 5s6-2 6-5" />
       <path d="M9 23v18h30V23" />
       <path d="M20 41V30h8v11" />
     </svg>
-    <span style={{ fontSize: 44, fontWeight: weight.strong }}>{name}</span>
+    <span style={{ fontSize: 44, fontWeight: weight.strong, lineHeight: 1.05, textAlign: "center", padding: "0 20px", textWrap: "balance" }}>{name}</span>
   </div>
 );
 
