@@ -3,6 +3,9 @@ import { frames, numbers, offers, shopName } from "./config";
 
 export const FADE_IN = 14;
 export const FADE_OUT = 10;
+/** A returning customer walks into the shop in WALK frames; the counter then rolls for ROLL frames. */
+export const WALK = 38;
+export const ROLL = 18;
 
 /** A text on screen: fades in from `at`, fully visible from at + FADE_IN until `out`, gone at out + FADE_OUT. */
 export type Line = { id: string; text: string; at: number; out: number };
@@ -55,7 +58,7 @@ export function timeline(n = numbers, f = frames) {
     add(`this-${row.month}`, `davon Monat ${row.month}: ${eur(row.revenue)}`, at, out);
     const offer = offerAt(m + i);
     notes.push({ id: `note-${row.month}`, sender: offer.sender, text: offer.text, at, out: at + f.monthFrames });
-    visitsPerMessage(row.visits, m).forEach((count, k) => visits.push({ at: at + 15 + k * 35, month: row.month, message: k, count }));
+    visitsPerMessage(row.visits, m).forEach((count, k) => visits.push({ at: at + 4 + k * 28, month: row.month, message: k, count }));
   });
 
   add("bar-revenue-value", eur(result.totalRevenue), s5 + 30, s6 - FADE_OUT);

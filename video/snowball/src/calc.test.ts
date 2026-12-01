@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calc, eur, visitsPerMessage } from "./calc";
 import { fps, frames, numbers, offers, reading } from "./config";
-import { FADE_IN, timeline, words } from "./timing";
+import { FADE_IN, ROLL, WALK, timeline, words } from "./timing";
 
 describe("the example calculation", () => {
   it("gives the brief's numbers with the default inputs", () => {
@@ -66,6 +66,10 @@ describe("the video", () => {
 
   it("lights up as many customers as the calculation counts", () => {
     for (const row of t.rows) expect(t.visits.filter(v => v.month === row.month).reduce((sum, v) => sum + v.count, 0)).toBe(row.visits);
+  });
+
+  it("settles the revenue counter before each month ends", () => {
+    for (const v of t.visits) expect(v.at + WALK + ROLL, `month ${v.month}`).toBeLessThanOrEqual(t.starts.s4 + (v.month - 1) * frames.monthFrames);
   });
 
   it("keeps scene 4 one block per month", () => {
