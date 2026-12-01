@@ -80,7 +80,7 @@ export const LockPanel = ({ w, notes, noteSize }: { w: number; notes: Note[]; no
   </div>
 );
 
-/** An off-white ball with a soft ink shadow; two seams show it turning. */
+/** An off-white ball with a soft ink shadow; one seam shows it turning. */
 export const Ball = ({ r, turn }: { r: number; turn: number }) => (
   <svg width={r * 2} height={r * 2} viewBox="-50 -50 100 100" style={{ overflow: "visible", filter: "drop-shadow(0 10px 12px rgba(23,41,31,.22))" }}>
     <defs>
@@ -91,9 +91,7 @@ export const Ball = ({ r, turn }: { r: number; turn: number }) => (
     </defs>
     <circle r="48" fill="url(#snow)" stroke="rgba(23,41,31,.22)" strokeWidth="2" />
     <g transform={`rotate(${turn})`} fill="none" stroke="rgba(23,41,31,.16)" strokeWidth="2.5" strokeLinecap="round">
-      <path d="M-30 -20c10 6 22 7 34 2" />
-      <path d="M-14 26c8-8 20-12 32-10" />
-      <path d="M22 -34c-4 10-3 20 4 28" />
+      <path d="M-44 -12c18 10 30-14 50-2s24 18 34 12" />
     </g>
   </svg>
 );
