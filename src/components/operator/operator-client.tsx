@@ -22,10 +22,11 @@ import { PLANS } from "@/lib/stripe-config";
 import { money } from "@/components/owner/billing-copy";
 import { plateLabelFromScan } from "./plate-scan";
 import { copyText } from "@/components/copy-text";
-import { OwnerIcon } from "@/components/owner/owner-ui";
+import { OwnerIcon, nf } from "@/components/owner/owner-ui";
+import { NumberCard } from "@/components/owner/owner-rows";
 import { handTypedPoint, pickedPoint, pointRequest, ShopSearch, type ShopPlace } from "@/components/owner/shop-search";
 import fieldStyles from "@/components/ui/field.module.css";
-import { DemoMode, type DemoRunning } from "./demo-mode";
+import { DemoMode, type DemoProspect, type DemoRunning, type ProspectImport } from "./demo-mode";
 
 type Row = { bookingEnabled: boolean; latitude: number | null; longitude: number | null; walletTemplate: { templateId: string; source: "table" | "env" } | null; googleClass: { status: string; lastError: string | null } | null; walletMessages: { messages: number; sent: number; removed: number; warn: boolean } | null; tenantId: string; tenant: string; weeklyReport: boolean; locationId: string; location: string; city: string; programId: string; programme: string; status: string; tapMode: string; cards: number; lastAward: Date | string | null; endDate: string | null; confirmed: boolean; requestedDays: number | null; cancellationHistory: { action: string; by: string; at: Date | string; oldEndDate: string | null; newEndDate: string | null }[] };
 type Plate = { plateLabel: string | null; status: string; everTapped: boolean; code: "none" | "open" | "locked" | "used"; alertedAt: Date | string | null; programId: string | null; merchant: string | null; location: string | null; programme: string | null };
@@ -36,9 +37,10 @@ type TemplatePreview = { result: string; from: string | null; to: string; ready:
 type Awaiting = { tenantId: string; tenant: string; location: string; city: string; inviteId: string; email: string; expiresAt: Date | string; status: "pending" | "accepted" | "revoked" | "expired" };
 type Invitation = { tenant: string; email: string; link: string; qr: string; expiresAt: string };
 const INVITE_STATUS = { pending: "Einladung offen", accepted: "Konto angelegt, Einrichtung offen", revoked: "Einladung widerrufen", expired: "Einladung abgelaufen" } as const;
-type Billing = { tenantId: string; tenant: string; status: string; currency: string; started: boolean; cancelling: boolean; lastFreeDay: string | null; ownerName: string | null; ownerEmail: string | null; city: string | null };
+type Billing = { tenantId: string; tenant: string; status: string; currency: string; started: boolean; cancelling: boolean; checkoutFirst: boolean; lastFreeDay: string | null; ownerName: string | null; ownerEmail: string | null; city: string | null };
 type FreeMonth = { tenantId: string; shop: string; locations: string[]; lastFreeDay: string; sent: boolean };
 type Contract = { tenantId: string; tenant: string; ownerEmail: string | null; acceptedAt: string; endDate: string | null; addresses: string[] };
+type Numbers = { shops: number; live: number; freeMonth: number; paying: number; failed: number; open: number; ended: number; newThisWeek: number; monthlyMinor: number };
 type Guarantee = { locationId: string; tenant: string; location: string; customers: number | null; outcome: string | null; credited: boolean; decidedAt: Date | string | null };
 
 const shopText = (shop: Shop) => shop ? `${shop.merchant} · ${shop.location} · ${shop.programme}` : "frei";
@@ -61,7 +63,7 @@ const GUARANTEE_TEXT = (g: Guarantee) => g.outcome === "credit" ? (g.credited ? 
   : g.outcome === "reached" ? "Startgarantie erreicht" : g.outcome === "late" ? "Startgarantie zu spät entschieden, keine Gutschrift" : "Startgarantie entfällt (gekündigt, nicht bezahlt oder Vertrag nach Stichtag)";
 const BILLING_STATUS: Record<string, string> = { manual_pending: "kein Abo", pending_checkout: "Checkout offen", active: "Abo aktiv", past_due: "Zahlung offen", suspended: "Abo ausgesetzt", cancelled: "Abo beendet" };
 
-export function OperatorClient({ rows, plates, awaiting, billing, guarantees, freeMonths, contracts, demo, placeSearch = false }: { placeSearch?: boolean; rows: Row[]; plates: Plate[]; awaiting: Awaiting[]; billing: Billing[]; guarantees: Guarantee[]; freeMonths: FreeMonth[]; contracts: Contract[]; demo?: { running: DemoRunning | null } }) {
+export function OperatorClient({ numbers, rows, plates, awaiting, billing, guarantees, freeMonths, contracts, demo, placeSearch = false }: { placeSearch?: boolean; numbers: Numbers; rows: Row[]; plates: Plate[]; awaiting: Awaiting[]; billing: Billing[]; guarantees: Guarantee[]; freeMonths: FreeMonth[]; contracts: Contract[]; demo?: { running: DemoRunning | null; prospects?: DemoProspect[]; prospectImport?: ProspectImport | null } }) {
   const router = useRouter();
   const [label, setLabel] = useState<string | null>(null);
   const [typed, setTyped] = useState("");
@@ -169,7 +171,7 @@ export function OperatorClient({ rows, plates, awaiting, billing, guarantees, fr
     try { await postJson("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled }); router.refresh(); }
     catch (cause) {
       // Design r2: the AVV refusal belongs on this shop's row, in words, not as „lade die Seite neu“ at the page top.
-      if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Auftragsverarbeitung mit Terminbuchung noch nicht angenommen. Online-Termine bleiben aus." });
+      if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Online-Termine bleiben aus." });
       else setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt.");
     }
     finally { setBusy(false); }
@@ -210,8 +212,22 @@ export function OperatorClient({ rows, plates, awaiting, billing, guarantees, fr
 
   return <main className="ow-page" id="ow-main">
     <PageHeader title="Operator" description="Platten und Geschäfte. Nur für dich sichtbar." />
+    {/* ENG-384: at a glance, how many shops there are and whether they pay. Demo shops and erased shops do not count. */}
+    {/* The five states add up to the total; the figures after them are not parts of it (Design, #376). */}
+    <NumberCard label="Zahlen" className="ow-numcard--wide" value={nf.format(numbers.shops)} unit={numbers.shops === 1 ? "Geschäft" : "Geschäfte"} facts={[
+      ["noch kein Abo", nf.format(numbers.open)],
+      ["im Gratismonat", nf.format(numbers.freeMonth)],
+      ["zahlend", nf.format(numbers.paying)],
+      ["Zahlung fehlgeschlagen oder ausgesetzt", nf.format(numbers.failed)],
+      ["beendet", nf.format(numbers.ended)],
+    ]}>
+      <dl className="ow-numcard-facts">
+        {([["mit laufendem Programm", nf.format(numbers.live)], ["neu in den letzten 7\u00a0Tagen", nf.format(numbers.newThisWeek)], ["pro Monat von zahlenden Geschäften", money(numbers.monthlyMinor, "EUR")]] as const)
+          .map(([term, detail]) => <div key={term}><dt>{term}</dt><dd>{detail}</dd></div>)}
+      </dl>
+    </NumberCard>
     {error && !label ? <p role="alert">{error}</p> : null}
-    {demo ? <DemoMode running={demo.running} /> : null}
+    {demo ? <DemoMode running={demo.running} prospects={demo.prospects} prospectImport={demo.prospectImport} /> : null}
 
     <Card as="section" aria-labelledby="op-new">
       <CardHeader id="op-new" title="Neues Geschäft" description="Legt Geschäft und Standort an und erstellt eine Einladung für die Inhaberin oder den Inhaber. Sie gilt 7 Tage und nur einmal. Das Passwort wählt die Person selbst." />
@@ -253,7 +269,7 @@ export function OperatorClient({ rows, plates, awaiting, billing, guarantees, fr
     </Card> : null}
 
     <Card as="section" aria-labelledby="op-billing">
-      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat. Am Go-live-Tag die Abrechnung starten: Der erste Monat ist kostenlos.`} />
+      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat. Neue Geschäfte, auch von dir angelegte, schließen das Abo vor dem Go-live im Inhaberbereich ab. Ältere Geschäfte: am Go-live-Tag die Abrechnung starten, ihr erster Monat ist kostenlos.`} />
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
         {billing.filter(b => b.currency === "EUR").map(b => <li key={b.tenantId} style={{ display: "grid", gap: 4 }}>
           <span><strong>{b.tenant}</strong> · <Badge tone={b.status === "active" ? "success" : "neutral"}>{BILLING_STATUS[b.status] ?? b.status}</Badge></span>
@@ -262,6 +278,7 @@ export function OperatorClient({ rows, plates, awaiting, billing, guarantees, fr
               ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button variant="danger" loading={busy} onClick={() => void endFreeMonth(b.tenantId)}>Vertrag zum {b.lastFreeDay} beenden, ohne Rechnung</Button><Button variant="quiet" onClick={() => setEndFor(null)}>Zurück</Button></div>
               : <div><Button variant="quiet" onClick={() => setEndFor(b.tenantId)}>Gekündigt im kostenlosen Monat</Button></div>) : null}</div>
             : b.started ? null
+              : b.checkoutFirst ? <span className="ow-muted">Abo noch nicht abgeschlossen: Der Inhaber schließt es vor dem Go-live im Inhaberbereich ab.</span>
               : startFor === b.tenantId
                 ? <form style={{ display: "grid", gap: 8 }} onInput={fields.onInput} noValidate onSubmit={event => { event.preventDefault(); if (fields.check(event.currentTarget)) void startBilling(b.tenantId); }}>
                   <p className="ow-muted">Rechnungsempfänger (wie in der Pilotvereinbarung):</p>

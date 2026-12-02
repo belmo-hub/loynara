@@ -11,6 +11,11 @@ export function demoEnvironment(env: Env = process.env): boolean {
   return env.DEMO_ENVIRONMENT === "true" && !isProductionDeployment(env);
 }
 
+/** The prospect list on /operator (demo prospects design): DEMO_PROSPECTS_ENABLED exactly "true", in the demo environment only. */
+export function demoProspectsEnabled(env: Env = process.env): boolean {
+  return env.DEMO_PROSPECTS_ENABLED === "true" && demoEnvironment(env);
+}
+
 /** A demo shop's slug: the client key of „Demo starten“. A shop from the setup never has it (slugOf(name)-5 characters). */
 export const DEMO_SLUG_SQL = "^demo-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$";
 export const DEMO_SLUG = new RegExp(DEMO_SLUG_SQL);
@@ -46,5 +51,6 @@ export function demoConfigIssues(env: Env): string[] {
   const stripe = Object.keys(env).filter(name => name.startsWith("STRIPE_") && set(name));
   if (stripe.length) issues.push(`Stripe settings are forbidden in the demo environment: ${stripe.sort().join(", ")}`);
   if (env.BILLING_FIXTURE_MODE !== "true") issues.push("The demo environment requires BILLING_FIXTURE_MODE=true");
+  if (env.DEMO_PROSPECTS_ENABLED !== undefined && env.DEMO_PROSPECTS_ENABLED !== "true" && env.DEMO_PROSPECTS_ENABLED !== "false") issues.push("DEMO_PROSPECTS_ENABLED must be exactly true or false");
   return issues;
 }

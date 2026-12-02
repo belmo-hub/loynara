@@ -8,7 +8,7 @@ import GeschaefteDatenschutzPage, { metadata as GeschaefteMetadata } from "./dat
 import { InviteClient } from "@/components/invite-client";
 import VertragsbedingungenPage, { metadata as TermsMetadata } from "./vertragsbedingungen/page";
 import AvvPage, { metadata as AvvMetadata } from "./avv/page";
-import { AVV_FILL_INS, BOOKING_AVV_VERSION, hasOpenMarks, OWNER_AVV } from "@/lib/owner-contract";
+import { AVV_FILL_INS, BOOKING_AVV_VERSION, BOOKING_TERMS_VERSION, hasOpenMarks, NO_FREE_MONTH_TERMS, OWNER_AVV, OWNER_TERMS, SIGNUP_ACCEPTANCE_TEXT_VERSION } from "@/lib/owner-contract";
 import { REBOOK_CONSENT } from "@/lib/booking/rebook-consent-text";
 
 const search = vi.hoisted(() => ({ value: "" }));
@@ -150,7 +150,7 @@ describe("owner sign-up acceptance", () => {
 
   it("states the contract above the button, links the three owner documents in a new tab, and has no checkbox", () => {
     const page = register();
-    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Der erste Monat ist gratis; kündigst du in diesem Monat, kostet es nichts. Danach kostet Loynara 49 € pro Monat und Standort, bis du kündigst. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
+    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Loynara kostet 49 € pro Monat und Standort. Den ersten Monat zahlst du per Lastschrift oder Karte, bevor dein Programm startet, danach jeden Monat, bis du kündigst. Kündigen kannst du mit 14 Tagen Frist zum Ende eines Abrechnungsmonats. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
     expect(page.indexOf("Mit „Konto erstellen“")).toBeLessThan(page.indexOf('type="submit"'));
     expect(page).not.toContain("Es wird keine Zahlung ausgelöst.");
     expect(page).not.toContain('type="checkbox"');
@@ -182,13 +182,31 @@ describe("owner sign-up acceptance", () => {
     const html = open(VertragsbedingungenPage, "true");
     expect(TermsMetadata.title).toBe("Vertragsbedingungen für Geschäfte – Loynara");
     expect(html).toContain("<h1>Vertragsbedingungen für Geschäfte</h1>");
-    expect(html).toContain("Stand: 22. November 2026. Fassung 2026-11-22.");
+    expect(html).toContain(`Stand: ${OWNER_TERMS.stand}. Fassung ${OWNER_TERMS.version}.`);
+    // Every sign-up from this Fassung on is recorded on it, and an older /register text (with the free month) is refused.
+    expect(OWNER_TERMS.version >= NO_FREE_MONTH_TERMS).toBe(true);
+    expect(SIGNUP_ACCEPTANCE_TEXT_VERSION >= NO_FREE_MONTH_TERMS).toBe(true);
+    // Legal (2 Dec): the booking Fassung is later than the no-free-month one, so a shop on that Fassung never passes the booking gate.
+    expect(BOOKING_TERMS_VERSION > NO_FREE_MONTH_TERMS && OWNER_TERMS.version >= BOOKING_TERMS_VERSION).toBe(true);
+    // No free month (Legal, legal-ops/2026-12-02-no-free-month-wording.md, variant B): checkout makes the Starttag;
+    // shops that accepted an older Fassung keep its first-month rules.
+    expect(html).toContain(`<p>(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt. Starttag ist der Tag, an dem der Betrieb im Inhaberbereich das Abo abschließt (§ 3 Abs. 3). Erst danach schaltet der Anbieter das erste Programm frei; tut er das nach dem Starttag, schreibt er dem Betrieb das Entgelt für die Tage dazwischen gut. Jeder Abrechnungsmonat beginnt am Kalendertag des Starttags; hat ein Monat diesen Tag nicht, am letzten Tag des Monats.</p>`);
+    expect(html).toContain(`<p>(3) Der Vertrag läuft auf unbestimmte Zeit. Jede Seite kann mit einer Frist von 14 Tagen zum Ende eines Abrechnungsmonats kündigen. Textform genügt, zum Beispiel eine E-Mail. Nutzt der Betrieb den Dienst nach Vertragsende weiter, verlängert sich der Vertrag dadurch nicht (§ 545 BGB gilt nicht). Die Kündigung aus wichtigem Grund bleibt unberührt.</p>`);
+    expect(html).toContain(`<p>(1) Das Entgelt beträgt 49 € je Standort und Monat, für Standorte mit „Termin + Treue“ (§ 1 Abs. 6) 69 €. Für Standorte, die der Betrieb später hinzunimmt, zahlt er ab ihrem Starttag, im laufenden Abrechnungsmonat anteilig nach Tagen. Eine Einrichtungsgebühr fällt nicht an.</p>`);
+    expect(html).toContain(`<p>(3) Das Entgelt für den ersten Abrechnungsmonat zahlt der Betrieb beim Abschluss des Abos im Inhaberbereich per SEPA-Lastschrift oder Karte über den Zahlungsdienstleister Stripe; dafür erteilt er ein SEPA-Lastschriftmandat oder hinterlegt eine Karte. Danach zieht der Anbieter das Entgelt jeweils zu Beginn des Abrechnungsmonats auf demselben Weg ein und kündigt eine Lastschrift abweichend von der üblichen Frist mindestens zwei Tage vorher an. Die Rechnung erhält der Betrieb per E-Mail.</p>`);
+    expect(html).toContain(`(2) Vor dem Starttag fällt kein Entgelt an. Kündigt der Betrieb vor dem Starttag, endet der Vertrag mit Zugang der Kündigung. Hat der Betrieb „Konto erstellen“ vor dem ${OWNER_TERMS.stand} gewählt, gelten für seinen ersten Abrechnungsmonat weiter die Regeln der Fassung, die er damals angenommen hat.</p>`);
+    expect(html).not.toMatch(/kostenlos|gratis|zweiten Abrechnungsmonat|Programm beenden/);
+    // ENG-339, Legal § 5 (23 Nov): Termin + Treue, word for word.
+    expect(html).toContain("</p><p>(6) Auf Wunsch des Betriebs kann der Anbieter für einzelne Standorte „Termin + Treue“ einschalten. Für diese Standorte kommt die Terminbuchung hinzu: Die Kundschaft bucht Termine über ihre Karte und kann Erinnerungen einschalten, soweit Browser und Gerät Mitteilungen erlauben. Der Betrieb kann telefonisch vereinbarte Termine bei der Karte eintragen und die Online-Buchung für Karten mit nicht wahrgenommenen Terminen pausieren. Diese Funktionen bleiben erhalten, solange der Standort „Termin + Treue“ hat. Zahlungen und Anzahlungen für Termine sind nicht enthalten.</p><h2>§ 2 Start, Laufzeit, Kündigung</h2>");
+    expect(html).toContain("</p><p>(5) „Termin + Treue“ gilt ab dem Tag, an dem der Anbieter es für den Standort einschaltet; für den Rest des laufenden Abrechnungsmonats berechnet er den Unterschied anteilig nach Tagen mit der nächsten Rechnung. Der Betrieb kann in Textform zum Ende des laufenden Abrechnungsmonats zurück zum Entgelt von 49 € wechseln. Ab dann können für den Standort keine neuen Termine gebucht oder eingetragen werden; bereits gebuchte Termine bleiben im Inhaberbereich sichtbar und exportierbar.</p><h2>§ 4 Pflichten des Betriebs</h2>");
     // ENG-323, Legal's T-2 as § 1 (5), right after (4).
     expect(html).toContain(`Wesentliche Änderungen kündigt der Anbieter mindestens zwei Wochen vorher in Textform an.</p><p>(5) Die Lage eines Standorts bestimmt der Betrieb über eine Suche, die Google Maps nutzt, sobald der Anbieter sie anbietet. Für diese Suche gelten die <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Zusätzlichen Nutzungsbedingungen für Google Maps/Google Earth</a> und die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Google</a>.</p>`);
     expect(html).toContain("(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt.");
-    expect(html).toContain("(1) Das Entgelt beträgt 49 € je Standort und Monat.");
+    // Legal § 7: the in-app cancellation is still hidden, so § 2 (3) names only the email.
+    expect(html).toContain("Textform genügt, zum Beispiel eine E-Mail.");
+    expect(html).not.toContain("„Programm beenden“ im Inhaberbereich");
     expect(html).toContain('Der <a href="/avv">Vertrag zur Auftragsverarbeitung</a> (AVV) ist Teil dieses Vertrags');
-    expect(html).toContain("Diese Bedingungen kann der Betrieb auf dieser Seite jederzeit ausdrucken oder speichern.");
+    expect(html).toContain("Diese Bedingungen kann der Betrieb auf dieser Seite jederzeit ausdrucken oder speichern. Frühere Fassungen schickt der Anbieter auf Anfrage.");
     expect(html).not.toMatch(/\{[^}]*\}|Entwurf/);
   });
 
@@ -236,11 +254,11 @@ describe("Loynara Termin legal texts", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
     const section = html.slice(html.indexOf('<h2 id="terminbuchung">'), html.indexOf('<h2 id="geburtstag">'));
     expect(section).toBe(['<h2 id="terminbuchung">Terminbuchung</h2>',
-      "<p><strong>Terminbuchung.</strong> Bietet das Geschäft Online-Termine an, kannst du über deine Karte einen Termin buchen. Dafür speichern wir deinen Namen, freiwillig deine Telefonnummer, die gebuchte Leistung mit Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit sowie den Verlauf des Termins (angefragt, bestätigt, verschoben, abgesagt, erledigt oder nicht erschienen). Das Geschäft sieht Name und Telefonnummer bei seinen Terminen und kann sie exportieren. Rechtsgrundlage ist die Durchführung des Termins (Art. 6 Abs. 1 Buchst. b DSGVO).</p>",
+      "<p><strong>Terminbuchung.</strong> Bietet das Geschäft Online-Termine an, kannst du über deine Karte einen Termin buchen. Vereinbarst du einen Termin am Telefon, kann das Geschäft ihn über deine Kartennummer bei deiner Karte eintragen. Dafür speichern wir deinen Namen, freiwillig deine Telefonnummer, die gebuchte Leistung mit Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit sowie den Verlauf des Termins (angefragt, bestätigt, verschoben, abgesagt, erledigt oder nicht erschienen). Das Geschäft sieht Name und Telefonnummer bei seinen Terminen und kann sie exportieren. Rechtsgrundlage ist die Durchführung des Termins (Art. 6 Abs. 1 Buchst. b DSGVO).</p>",
       "<p><strong>Erinnerungen.</strong> Schaltest du auf deiner Karte Erinnerungen ein, speichern wir die Push-Adresse deines Browsers. Du bekommst dann einen Tag und zwei Stunden vor dem Termin eine Mitteilung, außerdem eine, wenn das Geschäft deinen Termin bestätigt, verschiebt oder absagt. Zwischen 21 und 8 Uhr schicken wir keine Mitteilungen, außer das Geschäft sagt einen Termin vor 8 Uhr ab, verschiebt oder bestätigt ihn. Sie gehen verschlüsselt über den Push-Dienst deines Browsers (zum Beispiel von Apple, Google oder Mozilla). Schaltest du die Erinnerungen aus, löschen wir die Push-Adresse. Rechtsgrundlage ist die Durchführung des Termins (Art. 6 Abs. 1 Buchst. b DSGVO).</p>",
       "<p><strong>Zeit für den nächsten Termin.</strong> Eine Mitteilung, wenn es Zeit für den nächsten Termin wäre, bekommst du nur mit deiner ausdrücklichen Einwilligung: höchstens einmal nach jedem Termin, zwischen 8 und 20 Uhr, und sie zählt zu den höchstens zwei Nachrichten pro Woche. Die Einwilligung wird mit Zeitpunkt und Textversion protokolliert, und du kannst sie jederzeit auf deiner Karte widerrufen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO).</p>",
       "<p><strong>Nicht erschienen.</strong> Das Geschäft sieht, wie oft du in den letzten zwölf Monaten nicht zu einem gebuchten Termin gekommen bist. Hat das Geschäft eine Grenze eingestellt (zum Beispiel drei Mal), pausiert die Online-Buchung für deine Karte danach automatisch; das Geschäft kann sie auch selbst pausieren und wieder freigeben. Anrufen kannst du das Geschäft weiterhin, und Stempel oder Punkte bleiben unberührt. Rechtsgrundlage ist das berechtigte Interesse des Geschäfts, frei gehaltene Termine nicht zu verlieren (Art. 6 Abs. 1 Buchst. f DSGVO).</p>",
-      "<p><strong>Speicherdauer.</strong> Name und Telefonnummer bleiben beim Termin, bis du die Karte schließt oder das Geschäft seinen Vertrag mit Loynara beendet. Schließt du die Karte, löschen wir Name, Telefonnummer und Push-Adresse und sagen offene Termine ab; der Verlauf bleibt ohne Namen bei den Buchungen deiner Karte.</p>",
+      "<p><strong>Speicherdauer.</strong> Name und Telefonnummer löschen wir zwölf Monate nach dem Termin, spätestens wenn du die Karte schließt oder das Geschäft seinen Vertrag mit Loynara beendet. Schließt du die Karte, löschen wir Name, Telefonnummer und Push-Adresse und sagen offene Termine ab; der Verlauf bleibt ohne Namen bei den Buchungen deiner Karte.</p>",
     ].join(""));
   });
 
@@ -257,11 +275,15 @@ describe("Loynara Termin legal texts", () => {
       "; Terminbuchung: Name, freiwillig Telefonnummer, Leistung, Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit, Verlauf des Termins, Zahl nicht wahrgenommener Termine in zwölf Monaten, Pause der Online-Buchung mit Grund; Push-Adresse des Browsers für Erinnerungen; Einwilligung in die Mitteilung zum nächsten Termin mit Zeitpunkt und Textversion; Art und Zeitpunkt versendeter Mitteilungen.</p>",
       "<p><strong>Nicht erhoben:</strong> Anschrift, Geburtsdatum und Zahlungsdaten der Kundschaft; Name und Telefonnummer nur bei einer Terminbuchung.",
       "Push-Abonnement des Kassengeräts (falls genutzt); Anmeldedaten: Passwort nur als Prüfwert, bei Passkeys öffentlicher Schlüssel, Kennung, Zähler und Angaben zum Speicherort; für Termine: Name, Arbeitszeiten und Leistungen, auch für Beschäftigte ohne Zugang.</p>",
-      "Benachrichtigung auf dem Kassengerät, Online-Terminbuchung mit Erinnerungen und Umgang mit nicht wahrgenommenen Terminen.</p>",
+      "Benachrichtigung auf dem Kassengerät, Online-Terminbuchung und Eintragen telefonisch vereinbarter Termine bei der Karte, mit Erinnerungen und Umgang mit nicht wahrgenommenen Terminen.</p>",
       "Push-Dienste der Kassengeräte (Apple, Google, Mozilla) erhalten nur eine verschlüsselte Benachrichtigung ohne Kundendaten. Mitteilungen zu Terminen gehen verschlüsselt über den Push-Dienst des Browsers der Kundin oder des Kunden; diesen Dienst wählt der Browser, nicht der Anbieter.",
     ]) expect(html).toContain(part);
     expect(html).not.toContain("Nicht erhoben:</strong> Name, Telefonnummer");
     expect(OWNER_AVV.version >= BOOKING_AVV_VERSION).toBe(true);
+    // ENG-371 (Legal § 5): the deletion after 12 months is a processing step the instruction names.
+    expect(html).toContain("Kontakt- und Wiederherstellungsdaten entfernt. Name und Telefonnummer aus Terminbuchungen werden zwölf Monate nach dem Termin gelöscht. Buchungen,");
+    // ENG-339: new sign-ups accept the terms Fassung with „Termin + Treue“ (OWNER_TERMS is what /register records).
+    expect(OWNER_TERMS.version >= BOOKING_TERMS_VERSION).toBe(true);
     expect(html).toContain(OWNER_AVV.stand);
   });
 
