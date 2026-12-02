@@ -442,7 +442,8 @@ describe("start guarantee (per location, decided on the month-2 invoice)", () =>
     for (let i = 0; i < 3; i++) await credit(mixed.tenantId, mixed.locationId, regular, inside);
     const reversed = await card(mixed.tenantId, mixed.programId);
     const award = await credit(mixed.tenantId, mixed.locationId, reversed, inside);
-    await pool.query("INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, reversal_of_id) VALUES ($1, $2, $3, -1, 'reversal', 'staff_correction', (SELECT user_id FROM staff_roles WHERE tenant_id = $1 LIMIT 1), gen_random_uuid(), 'g-rev-' || gen_random_uuid(), $4)", [mixed.tenantId, mixed.locationId, reversed, award]);
+    // Dated inside the month: the database's now() passed the window on 2 Dec 2026.
+    await pool.query("INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, reversal_of_id, created_at) VALUES ($1, $2, $3, -1, 'reversal', 'staff_correction', (SELECT user_id FROM staff_roles WHERE tenant_id = $1 LIMIT 1), gen_random_uuid(), 'g-rev-' || gen_random_uuid(), $4, $5)", [mixed.tenantId, mixed.locationId, reversed, award, new Date(inside.getTime() + 3600_000)]);
     await credit(mixed.tenantId, mixed.locationId, await card(mixed.tenantId, mixed.programId), inside, "welcome_bonus");
     await credit(mixed.tenantId, mixed.locationId, await card(mixed.tenantId, mixed.programId), inside, "nfc_tap");
     // A reversal made after the first month cannot pull the location under the threshold: this award keeps counting.
@@ -677,7 +678,6 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
   // With consent: these tests are about Stripe; the consent rule itself is pinned in programme-end's tests.
   const confirm = (s: { operatorId: string }, programId: string, endDate: string, now = NOW, execute = true) => operatorProgramme({ actorUserId: s.operatorId, env: process.env, programId, command: "schedule", endDate, consent: true, execute, now });
   const endCalls = (subscriptionId: string) => stripe.calls.filter(call => call.path === `/subscriptions/${subscriptionId}` && (call.method === "DELETE" || "cancel_at" in call.params || "cancel_at_period_end" in call.params));
-  const PERIOD_END_AT = seconds(PERIOD_END);
   // The shop's billing month renews: Stripe's period moves on one month (the fake's clock, as a renewal would).
   const renew = (fake: FakeSub, to: Date) => { fake.items.data[0].current_period_end = seconds(to); };
   const withdraw = async (s: { ownerId: string; programId: string }, now = NOW) => withdrawCancellation({ actorUserId: s.ownerId, programSlug: (await programme(s.programId)).slug, now });
@@ -803,12 +803,14 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
   });
 
   it("an immediate end bills the running month in full and ends with it, once", async () => {
-    const s = await subscribed();
+    // The end is dated by the database's today, so the running period must end after the real today (PERIOD_END passed on 2 Dec 2026).
+    const periodEndAt = Math.floor(Date.now() / 1000) + 20 * 86_400;
+    const s = await subscribed({ items: { data: [{ id: "si_running", quantity: 1, current_period_end: periodEndAt }] } });
     await operatorProgramme({ actorUserId: s.operatorId, env: process.env, programId: s.programId, command: "end", execute: true });
     expect(endCalls(s.subscriptionId).map(call => call.params)).toEqual([{ cancel_at_period_end: "true" }]);
     expect(await runBillingJob()).toMatchObject({ ends: 0 });
     expect(endCalls(s.subscriptionId)).toHaveLength(1);
-    expect(PERIOD_END_AT).toBe(s.fake().items.data[0].current_period_end);
+    expect(s.fake().items.data[0].current_period_end).toBe(periodEndAt);
   });
 
   describe("inside the free month (#160's rule)", () => {
