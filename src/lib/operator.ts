@@ -25,22 +25,25 @@ type NumberState = "freeMonth" | "paying" | "failed" | "open" | "ended";
  * never a second price table; a non-euro shop has none and adds nothing.
  */
 async function operatorNumbers(tx: Reader) {
-  const { rows } = await tx.execute<{ state: NumberState; currency: string | null; locationCount: number | null; shops: number; live: number; fresh: number }>(sql`
+  const { rows } = await tx.execute<{ state: NumberState; currency: string | null; locationCount: number | null; terminCount: number; shops: number; live: number; fresh: number }>(sql`
     SELECT CASE WHEN s.status IS NULL OR s.status IN ('manual_pending', 'pending_checkout') THEN 'open'
         WHEN s.status = 'cancelled' THEN 'ended'
         -- Billing keeps a suspended shop running: for the founder it is money owed, like a failed payment (CTO, #376).
         WHEN s.status IN ('past_due', 'grace_fixture', 'suspended', 'suspended_fixture') THEN 'failed'
         WHEN s.free_until > now() THEN 'freeMonth' ELSE 'paying' END AS state,
-      s.currency, s.active_location_count AS "locationCount", count(*)::int AS shops,
+      s.currency, s.active_location_count AS "locationCount",
+      -- ENG-382: billed locations with „Termin + Treue“ on, charged the termin price.
+      (SELECT count(*) FROM booking_settings b JOIN billing_location_plans bp ON bp.tenant_id = b.tenant_id AND bp.location_id = b.location_id
+        WHERE b.tenant_id = t.id AND b.enabled)::int AS "terminCount", count(*)::int AS shops,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM programs p WHERE p.tenant_id = t.id AND p.status = 'active'))::int AS live,
       count(*) FILTER (WHERE t.created_at > now() - interval '7 days')::int AS fresh
     FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id = t.id
     WHERE t.slug !~ ${DEMO_SLUG_SQL} AND NOT EXISTS (SELECT 1 FROM shop_erasures e WHERE e.erased_tenant_id = t.id)
-    GROUP BY 1, 2, 3`);
+    GROUP BY 1, 2, 3, 4`);
   const numbers = { shops: 0, live: 0, freeMonth: 0, paying: 0, failed: 0, open: 0, ended: 0, newThisWeek: 0, monthlyMinor: 0 };
   for (const group of rows) {
     numbers.shops += group.shops; numbers.live += group.live; numbers.newThisWeek += group.fresh; numbers[group.state] += group.shops;
-    const charge = group.state === "paying" && group.currency && group.locationCount ? planCharge({ activeLocationCount: group.locationCount, currency: group.currency }) : null;
+    const charge = group.state === "paying" && group.currency && group.locationCount ? planCharge({ activeLocationCount: group.locationCount, currency: group.currency }, group.terminCount) : null;
     numbers.monthlyMinor += (charge?.totalMinor ?? 0) * group.shops;
   }
   return numbers;
