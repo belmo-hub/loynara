@@ -1114,6 +1114,21 @@ describe("checkout before go-live for the Fassung without the free month (founde
     expect((await join(unbilled)).cardToken).toMatch(/^card_/);
   });
 
+  // CTO, 3 Dec (ENG-207): the Abo refusal comes before the card and its Startbonus in the same transaction.
+  it("a shop awaiting its Abo with a Startbonus at sign-up creates no card and no head_start row; once paid the join gets it", async () => {
+    setEnv({ FIRST_TAP_HOOK_ENABLED: "true", HEAD_START_ENABLED: "true" });
+    const fresh = await onFassung(NO_FREE_MONTH_TERMS);
+    await pool.query("UPDATE programs SET welcome_bonus = 1, welcome_bonus_at = 'enrollment' WHERE id = $1", [fresh.programId]);
+    const slug = (await programme(fresh.programId)).slug;
+    const count = async (table: string, extra = "") => (await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE tenant_id = $1${extra}`, [fresh.tenantId])).rows[0].n;
+    await expect(enroll({ slug, acceptedTerms: true })).rejects.toMatchObject({ code: "NOT_AVAILABLE" });
+    expect(await count("memberships")).toBe(0);
+    expect(await count("ledger_entries", " AND source = 'head_start'")).toBe(0);
+    await subscribed({}, fresh);
+    expect((await enroll({ slug, acceptedTerms: true })).cardToken).toMatch(/^card_/);
+    expect(await count("ledger_entries", " AND source = 'head_start'")).toBe(1);
+  });
+
   it("a shop the operator made after the cutoff checks out first, gets no free month at go-live and takes no card before its Abo; one made before is unchanged", async () => {
     const at = new Date("2026-11-10T10:00:00Z");
     stripe.clock.now = at;
