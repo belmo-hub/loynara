@@ -57,7 +57,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
   await expect(outcome).toBeVisible();
   // Design (24 Nov): focus lands on the outcome, not on the page body.
   await expect(outcome).toBeFocused();
-  await expect(page.getByText(`angenommen am`).first()).toContainText(`Fassung vom ${OWNER_TERMS.stand}`);
+  // One date when terms and AVV share it, otherwise both named (Design r2).
+  await expect(page.getByText(`angenommen am`).first()).toContainText(OWNER_TERMS.stand === OWNER_AVV.stand ? `Fassung vom ${OWNER_TERMS.stand}` : `Vertragsbedingungen vom ${OWNER_TERMS.stand}, Auftragsverarbeitung vom ${OWNER_AVV.stand}`);
   await expect(page.getByText(/Vertragsbedingungen und Auftragsverarbeitung · angenommen am /)).toBeVisible();
   expect((await pool.query("SELECT count(*)::int AS n FROM owner_acceptances WHERE user_id = $1 AND path = 'booking' AND avv_version = $2 AND terms_version = $3", [id, OWNER_AVV.version, OWNER_TERMS.version])).rows[0].n).toBe(1);
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth === innerWidth)).toBe(true);
