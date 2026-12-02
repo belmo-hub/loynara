@@ -101,6 +101,11 @@ describe("disabled by default Mailgun EU transactional adapter", () => {
     const message = { to: "holder@example.test", subject: "Verify", body: "Synthetic message", jobId: randomUUID() };
     expect(await mailgunEuProvider(config, request as typeof fetch)!.send(message)).toEqual({ state: "accepted", messageId: "<accepted@example.test>" });
     expect(request).toHaveBeenCalledTimes(1);
+    expect((request.mock.calls[0][1]?.body as FormData).has("html")).toBe(false);
+    // An HTML part travels beside the text part, never instead of it.
+    await mailgunEuProvider(config, request as typeof fetch)!.send({ ...message, html: "<p>Synthetic</p>" });
+    const both = request.mock.calls[1][1]?.body as FormData;
+    expect([both.get("text"), both.get("html")]).toEqual(["Synthetic message", "<p>Synthetic</p>"]);
     expect(await mailgunEuProvider(config, vi.fn(async () => new Response(null, { status: 400 })) as typeof fetch)!.send(message)).toEqual({ state: "permanent_failure" });
     expect(await mailgunEuProvider(config, vi.fn(async () => new Response(null, { status: 503 })) as typeof fetch)!.send(message)).toEqual({ state: "ambiguous" });
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
