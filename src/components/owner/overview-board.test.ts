@@ -409,15 +409,19 @@ describe("wieder da oder neu auf Empfehlung (ENG-095)", () => {
     expect(shown).not.toContain("Umsatz dieser Buchungen");
   });
 
-  it("before the first brought customer: the bonus band while the bonus is off, else nothing; never for the Leitung or beside a failed read", () => {
+  it("before the first brought customer: the bonus band while the bonus is off and cards are away, else nothing; never for the Leitung or beside a failed read", () => {
     const off = () => { state.loads["/api/merchant/analytics/location"] = ok(analytics({ winbackSetting: { enabled: false, days: 30 } })); };
+    const either = (html: string) => html.includes("ow-brought") || html.includes("Vorschlag");
     off();
+    // F1 (Design, decision 36): no card 30+ days gone means nobody to win back, so no suggestion, however long the bonus is off.
+    expect(either(showing([row("loc-1", null)]))).toBe(false);
+    // Cards away while „Als Nächstes“ leads with something else (a ready reward): the suggestion stands as the band.
+    state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2, rewardReady: 1 });
     const band = showing([row("loc-1", null)]);
     // C's „Vorschlag“, the suggestion once on the page (ENG-260): the whole panel is the link.
     expect(band).toMatch(/<a class="[^"]*" href="\/merchant\/program\/winback"><span class="[^"]*"><svg[^]*<\/svg>Vorschlag<svg[^]*<\/svg><\/span><span><b>Willkommen-zurück-Bonus einschalten<\/b><small>Ein kleiner Bonus für Kunden, die länger nicht da waren.<\/small><\/span><\/a>/);
     expect(band.match(/Willkommen-zurück-Bonus einschalten/g)).toHaveLength(1);
     expect(band).not.toContain('<section class="ow-brought"');
-    const either = (html: string) => html.includes("ow-brought") || html.includes("Vorschlag");
     // „Als Nächstes“ already offers the bonus (cards away, bonus off): „Vorschlag“ is left out, the offer stands once.
     state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2 });
     state.loads["/api/merchant/analytics/location"] = ok(analytics({ winback: { enabled: false, inWindow: 0 }, winbackSetting: { enabled: false, days: 30 } }));
