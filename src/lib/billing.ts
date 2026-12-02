@@ -77,10 +77,12 @@ async function reconcileSubscription(tx: Transaction, tenantId: string, at: Date
   return updated;
 }
 
-/** Whether the shop's contract is on a Fassung without the free month, by its first 'register' acceptance (Legal: a later
- *  acceptance never takes an older shop's free month away). No acceptance (an invited owner, a paper contract): false. */
+/** Whether the shop pays by checkout before go-live instead of a free month: by its first 'register' acceptance (Legal: a later
+ *  acceptance never takes an older shop's free month away); without one (a shop the operator made, a paper contract), by the
+ *  Berlin day the shop was created (founder, 2 Dec: „No free month for all“). */
 export const checkoutFirstSql = (tenantId: SQLWrapper | string) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
-  where a.tenant_id = ${tenantId} and a.path = 'register' order by a.accepted_at, a.id limit 1), false)`;
+  where a.tenant_id = ${tenantId} and a.path = 'register' order by a.accepted_at, a.id limit 1),
+  (select (t.created_at at time zone 'Europe/Berlin')::date >= ${NO_FREE_MONTH_TERMS}::date from tenants t where t.id = ${tenantId}), false)`;
 export async function checkoutFirst(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ first: boolean }>(sql`select ${checkoutFirstSql(tenantId)} as first`);
   return row.first === true;

@@ -95,11 +95,15 @@ async function user() {
   await pool.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, false)', [id, "Synthetic billing tester", `${id}@example.test`]);
   return id;
 }
-async function shop() {
+/** Before the no-free-month cutoff by default, so a shop without a 'register' acceptance (an operator-made one) keeps the free
+ *  month whatever today's date is; pass a later day for an operator-made shop on the new terms. */
+const OLD_SHOP = new Date("2026-11-01T10:00:00Z");
+async function shop(created: Date = OLD_SHOP) {
   const ownerId = await user();
   const operatorId = await user();
   setEnv({ PLATE_OPERATOR_USER_IDS: operatorId });
   const merchant = await createMerchant({ userId: ownerId, businessName: "Synthetic Stripe Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic Card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Coffee", rewardCost: 5 });
+  await pool.query("UPDATE tenants SET created_at = $1 WHERE id = $2", [created, merchant.tenantId]);
   return { ...merchant, ownerId, operatorId };
 }
 /** The shop's 'register' acceptance of the given Fassung (Legal, 2 Dec: it decides whether the shop keeps the free month). */
@@ -1022,11 +1026,30 @@ describe("which Fassung a shop is on (no free month, Legal 2 Dec)", () => {
     await accepted(older.tenantId, older.ownerId, NO_FREE_MONTH_TERMS, new Date(Date.now() + 60_000));
     expect(await flags(older)).toEqual({ owner: false, operator: false });
   });
+
+  // Founder, 2 Dec („No free month for all“): a shop the operator made (no 'register' acceptance) follows its creation day.
+  it("checks out first for a shop the operator made from the cutoff day on (Berlin), never before; an acceptance still decides", async () => {
+    const cutoff = `${NO_FREE_MONTH_TERMS}T00:30:00+01:00`, dayBefore = new Date(new Date(cutoff).getTime() - 3_600_000); // 23:30 Berlin the day before
+    const onCutoff = await shop(new Date(cutoff)), before = await shop(dayBefore);
+    expect(await flags(onCutoff)).toEqual({ owner: true, operator: true });
+    expect(await flags(before)).toEqual({ owner: false, operator: false });
+    // Legal (legal-ops/2026-12-02-operator-shops-no-free-month.md): the go-live start follows the same day.
+    const at = new Date("2026-11-10T10:00:00Z"), billing = { name: "Synthetische Inhaberin", line1: "Beispielweg 2", postalCode: "34117", city: "Kassel", email: "rechnung@example.test" };
+    stripe.clock.now = at;
+    setEnv({ PLATE_OPERATOR_USER_IDS: onCutoff.operatorId });
+    await expect(startBilling({ actorUserId: onCutoff.operatorId, env: process.env, tenantId: onCutoff.tenantId, billing, at })).rejects.toMatchObject({ code: "BILLING_STATE" });
+    setEnv({ PLATE_OPERATOR_USER_IDS: before.operatorId });
+    expect(await startBilling({ actorUserId: before.operatorId, env: process.env, tenantId: before.tenantId, billing, at })).toMatchObject({ lastFreeDay: "2026-12-09" });
+    const signedUpEarlier = await shop(new Date(cutoff));
+    await accepted(signedUpEarlier.tenantId, signedUpEarlier.ownerId, "2026-11-22");
+    expect(await flags(signedUpEarlier)).toEqual({ owner: false, operator: false });
+  });
 });
 
 describe("checkout before go-live for the Fassung without the free month (founder, 2 Dec: B)", () => {
   const RECIPIENT = { name: "Synthetische Inhaberin", line1: "Beispielweg 2", postalCode: "34117", city: "Kassel", email: "rechnung@example.test" };
   const onFassung = async (termsVersion: string) => { const s = await shop(); await accepted(s.tenantId, s.ownerId, termsVersion); return s; };
+  const operatorMade = () => shop(new Date(`${NO_FREE_MONTH_TERMS}T12:00:00Z`));
 
   it("opens checkout for a new shop before its go-live; a shop on an older Fassung, signed up but not started, still waits for go-live", async () => {
     const fresh = await onFassung(NO_FREE_MONTH_TERMS);
@@ -1089,5 +1112,23 @@ describe("checkout before go-live for the Fassung without the free month (founde
     setEnv({ LIVE_BILLING_ENABLED: undefined });
     const unbilled = await onFassung(NO_FREE_MONTH_TERMS);
     expect((await join(unbilled)).cardToken).toMatch(/^card_/);
+  });
+
+  it("a shop the operator made after the cutoff checks out first, gets no free month at go-live and takes no card before its Abo; one made before is unchanged", async () => {
+    const at = new Date("2026-11-10T10:00:00Z");
+    stripe.clock.now = at;
+    const fresh = await operatorMade();
+    expect(await getBillingOverview(fresh.ownerId)).toMatchObject({ status: "manual_pending", checkoutOpen: true, checkoutFirst: true });
+    setEnv({ PLATE_OPERATOR_USER_IDS: fresh.operatorId });
+    await expect(startBilling({ actorUserId: fresh.operatorId, env: process.env, tenantId: fresh.tenantId, billing: RECIPIENT, at })).rejects.toMatchObject({ code: "BILLING_STATE" });
+    expect(stripe.calls).toEqual([]);
+    const slug = (await programme(fresh.programId)).slug;
+    await expect(enroll({ slug, acceptedTerms: true })).rejects.toMatchObject({ code: "NOT_AVAILABLE" });
+    const paid = await subscribed({}, fresh);
+    expect((await enroll({ slug: (await programme(paid.programId)).slug, acceptedTerms: true })).cardToken).toMatch(/^card_/);
+    const earlier = await shop();
+    expect(await getBillingOverview(earlier.ownerId)).toMatchObject({ checkoutOpen: false, checkoutFirst: false });
+    setEnv({ PLATE_OPERATOR_USER_IDS: earlier.operatorId });
+    expect(await startBilling({ actorUserId: earlier.operatorId, env: process.env, tenantId: earlier.tenantId, billing: RECIPIENT, at })).toMatchObject({ lastFreeDay: "2026-12-09" });
   });
 });
