@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingStatus, checkoutBandSub, liveStatusSub, money, perMonth } from "./billing-copy";
+import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, perMonth } from "./billing-copy";
 
 const plain = (text: string) => text.replace(/ /g, " ");
 
@@ -50,5 +50,6 @@ describe("checkout band (Legal, 2 Dec)", () => {
     const stripe = "Zahlung, Rechnungen und Kündigung laufen über unseren Zahlungsanbieter Stripe.";
     expect(checkoutBandSub({ status: "cancelled", checkoutFirst: true })).toBe(stripe);
     for (const status of ["manual_pending", "pending_checkout", "cancelled"]) expect(checkoutBandSub({ status, checkoutFirst: false })).toBe(stripe);
+    expect(NOTICE_LINE).toBe("Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.");
   });
 });

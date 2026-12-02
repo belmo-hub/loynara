@@ -8,7 +8,7 @@ import GeschaefteDatenschutzPage, { metadata as GeschaefteMetadata } from "./dat
 import { InviteClient } from "@/components/invite-client";
 import VertragsbedingungenPage, { metadata as TermsMetadata } from "./vertragsbedingungen/page";
 import AvvPage, { metadata as AvvMetadata } from "./avv/page";
-import { AVV_FILL_INS, hasOpenMarks, OWNER_TERMS } from "@/lib/owner-contract";
+import { AVV_FILL_INS, hasOpenMarks, NO_FREE_MONTH_TERMS, OWNER_TERMS, SIGNUP_ACCEPTANCE_TEXT_VERSION } from "@/lib/owner-contract";
 
 const search = vi.hoisted(() => ({ value: "" }));
 // Lets a test show the pages with an open AVV fill-in; otherwise the real check.
@@ -178,6 +178,9 @@ describe("owner sign-up acceptance", () => {
     expect(TermsMetadata.title).toBe("Vertragsbedingungen für Geschäfte – Loynara");
     expect(html).toContain("<h1>Vertragsbedingungen für Geschäfte</h1>");
     expect(html).toContain(`Stand: ${OWNER_TERMS.stand}. Fassung ${OWNER_TERMS.version}.`);
+    // Every sign-up from this Fassung on is recorded on it, and an older /register text (with the free month) is refused.
+    expect(OWNER_TERMS.version >= NO_FREE_MONTH_TERMS).toBe(true);
+    expect(SIGNUP_ACCEPTANCE_TEXT_VERSION >= NO_FREE_MONTH_TERMS).toBe(true);
     // No free month (Legal, legal-ops/2026-12-02-no-free-month-wording.md, variant B): checkout makes the Starttag;
     // shops that accepted an older Fassung keep its first-month rules.
     expect(html).toContain(`<p>(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt. Starttag ist der Tag, an dem der Betrieb im Inhaberbereich das Abo abschließt (§ 3 Abs. 3). Erst danach schaltet der Anbieter das erste Programm frei; tut er das nach dem Starttag, schreibt er dem Betrieb das Entgelt für die Tage dazwischen gut. Jeder Abrechnungsmonat beginnt am Kalendertag des Starttags; hat ein Monat diesen Tag nicht, am letzten Tag des Monats.</p>`);
