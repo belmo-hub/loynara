@@ -3,12 +3,16 @@
 /** The first Fassung without the free month (Legal, 2 Dec 2026): shops whose 'register' acceptance is this or later pay by
  *  checkout before go-live; older Fassungen and paper contracts keep the free month. Placeholder: takes the ship date. */
 export const NO_FREE_MONTH_TERMS = "2026-12-09";
-export const OWNER_TERMS = { version: "2026-12-09", stand: "9. Dezember 2026", href: "/vertragsbedingungen" } as const;
+// Placeholder until the release date (Legal, 2 Dec): one Fassung carries both the no-free-month text and „Termin + Treue“
+// (§ 1 (6), § 3 (1) and (5)); it stays later than NO_FREE_MONTH_TERMS, so a shop on that Fassung never passes the booking gate.
+export const OWNER_TERMS = { version: "2026-12-10", stand: "10. Dezember 2026", href: "/vertragsbedingungen" } as const;
 // Placeholder until the ship date (Legal, 22 Nov): the Fassung with Terminbuchung in Anlage 1 and 3; the founder still approves the text.
 export const OWNER_AVV = { version: "2026-11-29", stand: "29. November 2026", href: "/avv" } as const;
 /** The first AVV Fassung that covers Terminbuchung: the operator's booking switch needs a shop acceptance of it or a later one (B-1). */
 export const BOOKING_AVV_VERSION = "2026-11-29";
-export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-12-09";
+/** The first terms Fassung with „Termin + Treue“; the booking acceptance and the operator's switch need it too (Legal § 5). */
+export const BOOKING_TERMS_VERSION = "2026-12-10";
+export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-12-10";
 /** Sent by /register with the sentence's version; staff coming from an invitation see no sentence and send none. */
 export const SIGNUP_ACCEPTANCE_HEADER = "x-loynara-acceptance";
 
