@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchKasselShops, KASSEL_QUERY, osmShops, OVERPASS_URL, templateFor } from "./demo-prospect-osm";
+import { fetchKasselShops, KASSEL_QUERY, osmShops, OVERPASS_URLS, templateFor } from "./demo-prospect-osm";
 import { findProspects } from "./demo-prospect-search";
 import { SHOP_TEMPLATES } from "./shop-templates";
 
@@ -56,7 +56,7 @@ describe("Overpass answer", () => {
     expect(() => osmShops({ elements: [element(1, { name: "Teil", shop: "bakery" })], remark: "runtime error: Query timed out in \"query\" at line 1 after 56 seconds." })).toThrow(/incomplete/);
   });
 
-  it("asks Overpass once for the city of Kassel and retries once", async () => {
+  it("asks Overpass for the city of Kassel and falls back to the mirror", async () => {
     expect(KASSEL_QUERY).toContain('["admin_level"="6"]["name"="Kassel"]');
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("busy", { status: 504 }))
@@ -64,12 +64,13 @@ describe("Overpass answer", () => {
     expect(await fetchKasselShops(fetcher, 0)).toEqual([{ osmId: "node/9", name: "Eiscafé", address: null, website: null, templateId: "cafe" }]);
     expect(fetcher).toHaveBeenCalledTimes(2);
     const [url, init] = fetcher.mock.calls[0];
-    expect(url).toBe(OVERPASS_URL);
+    expect(url).toBe(OVERPASS_URLS[0]);
+    expect(fetcher.mock.calls[1][0]).toBe(OVERPASS_URLS[1]);
     expect(String(init?.body)).toContain("data=");
     expect(init?.signal).toBeInstanceOf(AbortSignal);
   });
 
-  it("fails after the retry", async () => {
+  it("fails when every server fails", async () => {
     const fetcher = vi.fn<typeof fetch>().mockRejectedValue(new TypeError("fetch failed"));
     await expect(fetchKasselShops(fetcher, 0)).rejects.toThrow("fetch failed");
     expect(fetcher).toHaveBeenCalledTimes(2);

@@ -56,10 +56,10 @@ export function DemoMode({ running: initial, prospects, prospectImport }: { runn
     requestAnimationFrame(() => (document.querySelector<HTMLElement>('#op-demo-types [aria-pressed="true"]') ?? document.getElementById("op-demo-name"))?.focus());
   };
 
+  // The pitch goes on in the shop's own app: the plate is already on its programme.
   function started(result: DemoRunning) {
     setRunning(result); setFormOpen(false); setAnnounced(runningText(result));
-    requestAnimationFrame(() => { statusLine.current?.focus(); statusLine.current?.scrollIntoView({ block: "start" }); });
-    router.refresh();
+    router.push("/merchant");
   }
 
   async function start(event: FormEvent<HTMLFormElement>) {
@@ -234,7 +234,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
   if (editing) return <ProspectEdit id={editing.id} name={editing.name} done={finished} />;
   return <section className="ow-group ow-stack" aria-labelledby="op-prospects">
     <h3 id="op-prospects" className="ow-label">Interessenten</h3>
-    {rows.length ? <TextField id="op-prospect-search" label="Geschäft suchen" type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" hint="Name oder Straße. Heutige Besuche stehen oben." /> : null}
+    <TextField id="op-prospect-search" label="Geschäft suchen" type="search" value={query} onChange={event => setQuery(event.target.value)} autoComplete="off" enterKeyHint="search" hint="Name oder Straße. Heutige Besuche stehen oben." />
     {shown.length ? <ul className="ow-prospects">
       {shown.map(row => <li key={row.id} className="ow-prospect">
         <button type="button" id={rowId(row.id)} className="ow-prospect-open" onClick={() => setEditing(row)}>

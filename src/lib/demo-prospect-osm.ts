@@ -3,7 +3,8 @@
  * be stored with attribution („© OpenStreetMap-Mitwirkende“ under the list); Google's Places policy forbids saving names
  * and addresses, so the list does not come from Places.
  */
-export const OVERPASS_URL = "https://overpass-api.de/api/interpreter";
+/** The main public server first, then a mirror: on 2 Dec the main one answered 502 while the mirror served Kassel. */
+export const OVERPASS_URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
 export const USER_AGENT = "Loynara-Demo/1.0";
 
 const SHOPS = "hairdresser|beauty|cosmetics|massage|tattoo|bakery|pastry|confectionery|chocolate|ice_cream|coffee|tea|deli|butcher|greengrocer|beverages|wine|kiosk|convenience|tobacco|florist|clothes|shoes|gift|jewelry";
@@ -58,16 +59,16 @@ export function osmShops(body: unknown): OsmShop[] {
   return shops;
 }
 
-/** One query, 60 s, one retry after a pause (the public server often answers 502/504 when busy). */
+/** One query, 60 s per server; on a failure (often 502/504 when busy) it tries the next server after a pause. */
 export async function fetchKasselShops(fetcher: typeof fetch = fetch, retryDelayMs = 10_000): Promise<OsmShop[]> {
-  for (let attempt = 1; ; attempt++) {
+  for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetcher(OVERPASS_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
+      const response = await fetcher(OVERPASS_URLS[attempt], { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", "User-Agent": USER_AGENT },
         body: new URLSearchParams({ data: KASSEL_QUERY }), signal: AbortSignal.timeout(60_000) });
       if (!response.ok) throw new Error(`Overpass answered ${response.status}`);
       return osmShops(await response.json());
     } catch (error) {
-      if (attempt >= 2) throw error;
+      if (attempt + 1 >= OVERPASS_URLS.length) throw error;
       await new Promise(resolve => setTimeout(resolve, retryDelayMs));
     }
   }
