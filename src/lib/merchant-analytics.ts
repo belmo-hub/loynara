@@ -67,11 +67,16 @@ const checkoutCte = () => `
       )
   )`;
 
+/** Ergebnisse waits for real data (founder 24 Oct, Product 7 Nov): the whole business 14 days in and 20 confirmed bookings. */
+export const RESULTS_GATE = { days: 14, bookings: 20 } as const;
+/** `opensOn`: the Berlin day the 14 days are over (null without a programme); `bookings`: confirmed, over all time. */
+export type ResultsGate = { open: boolean; bookings: number; needed: number; days: number; opensOn: string | null };
+
 export async function getMerchantAnalytics(
   actorUserId: string,
   options: { windowDays: AnalyticsWindowDays; asOf?: Date },
   snapshot?: PoolClient,
-): Promise<MerchantAnalytics> {
+): Promise<MerchantAnalytics & { gate: ResultsGate }> {
   if (options.windowDays !== 30 && options.windowDays !== 90) {
     throw new DomainError("INVALID_WINDOW", "Choose a 30 or 90 day window");
   }
@@ -91,8 +96,18 @@ export async function getMerchantAnalytics(
       `SELECT (((($1::timestamptz AT TIME ZONE '${BERLIN}')::date - $2::int)::timestamp) AT TIME ZONE '${BERLIN}') AS "from"`,
       [asOf, options.windowDays - 1],
     )).rows;
-    return readAnalytics(client, owner.tenantId, from, asOf, options.windowDays);
+    return { ...await readAnalytics(client, owner.tenantId, from, asOf, options.windowDays), gate: await resultsGate(client, owner.tenantId, asOf) };
   });
+}
+
+async function resultsGate(client: PoolClient, tenantId: string, asOf: Date): Promise<ResultsGate> {
+  const [row] = (await client.query<{ bookings: number; opensOn: string | null; due: boolean }>(`${checkoutCte()}
+    SELECT (SELECT count(*) FROM (SELECT DISTINCT membership_id, request_id FROM accepted_awards) requests)::int AS bookings,
+      (start.day + ${RESULTS_GATE.days})::text AS "opensOn",
+      coalesce(($3::timestamptz AT TIME ZONE '${BERLIN}')::date >= start.day + ${RESULTS_GATE.days}, false) AS due
+    FROM (SELECT (min(effective_at) AT TIME ZONE '${BERLIN}')::date AS day FROM programs WHERE tenant_id = $1) start
+  `, [tenantId, new Date(0), asOf])).rows;
+  return { open: row.due && row.bookings >= RESULTS_GATE.bookings, bookings: row.bookings, needed: RESULTS_GATE.bookings, days: RESULTS_GATE.days, opensOn: row.opensOn };
 }
 
 /** The same figures for an exact [from, to) window, e.g. a Berlin calendar week. Callers check access themselves. */

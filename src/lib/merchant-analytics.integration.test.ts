@@ -70,6 +70,30 @@ describe("owner-only merchant analytics", () => {
     expect(JSON.stringify(report)).not.toContain(first.scanCode);
   });
 
+  it("opens Ergebnisse once the business is 14 days in and has 20 confirmed bookings, counted over all time (sales review 13)", async () => {
+    const ownerId = await user();
+    const shop = await merchant(ownerId, "Synthetic Gate");
+    const other = await merchant(await user(), "Synthetic Gate Other");
+    const card = await enroll({ slug: shop.programSlug, acceptedTerms: true });
+    const foreign = await enroll({ slug: other.programSlug, acceptedTerms: true });
+    const book = (membershipId: string, userId = ownerId, locationId = shop.locationId) => award({ userId, locationId, membershipId, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() });
+    for (let i = 0; i < 19; i++) await book(card.id);
+    const undone = await book(card.id);
+    await reverseEntry({ userId: ownerId, locationId: shop.locationId, entryId: undone.entryId, reason: "Synthetic correction", idempotencyKey: randomUUID(), requestId: randomUUID() });
+    const [{ ownerB }] = (await pool.query(`SELECT user_id AS "ownerB" FROM staff_roles WHERE tenant_id = $1 AND role = 'owner'`, [other.tenantId])).rows;
+    for (let i = 0; i < 5; i++) await book(foreign.id, ownerB, other.locationId);
+    const later = new Date(Date.now() + 15 * 86_400_000);
+    // 19 counted (the corrected one is not), the other shop's bookings are not ours: still closed after 15 days.
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 30, asOf: later })).gate).toMatchObject({ open: false, bookings: 19, needed: 20, days: 14 });
+    await book(card.id);
+    const now = await getMerchantAnalytics(ownerId, { windowDays: 30, asOf: new Date(Date.now() + 1000) });
+    expect(now.gate).toMatchObject({ open: false, bookings: 20 });
+    expect(now.gate.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 30, asOf: later })).gate).toMatchObject({ open: true, bookings: 20 });
+    // Bookings older than the 90-day window still count.
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 90, asOf: new Date(Date.now() + 120 * 86_400_000) })).gate).toMatchObject({ open: true, bookings: 20 });
+  });
+
   it("applies the selected rolling window and tenant scope and denies non-owners or revoked owners", async () => {
     const ownerA = await user();
     const ownerB = await user();

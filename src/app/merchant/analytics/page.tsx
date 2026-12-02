@@ -10,7 +10,7 @@ import { ALL_LOCATIONS_NOTE } from "@/components/owner/period-bar";
 import { SpendCard } from "@/components/owner/spend-card";
 import { useLoad, type Loadable } from "@/components/owner/use-load";
 import { Rows, RowSection, type ValueRow } from "@/components/owner/value-rows";
-import type { AnalyticsWindowDays, MerchantAnalytics } from "@/lib/merchant-analytics";
+import type { AnalyticsWindowDays, MerchantAnalytics, ResultsGate } from "@/lib/merchant-analytics";
 import { bookingsText } from "@/lib/overview-day";
 import { retentionCustomerHref } from "@/lib/retention-links";
 import type { RetentionSummary } from "@/lib/retention";
@@ -33,12 +33,14 @@ export default function MerchantAnalyticsPage() {
   const [windowDays, setWindowDays] = useState<AnalyticsWindowDays>(30);
   // Bars grow on the screen's first paint only: after a period pick they stand at once (DESIGN.md, Bars grow).
   const [switched, setSwitched] = useState(false);
-  const [report, reload] = useLoad<MerchantAnalytics>(me?.role === "owner" ? `/api/merchant/analytics?window=${windowDays}` : null);
+  const [report, reload] = useLoad<MerchantAnalytics & { gate: ResultsGate }>(me?.role === "owner" ? `/api/merchant/analytics?window=${windowDays}` : null);
   const [retention, reloadRetention] = useLoad<RetentionSummary>(me?.role === "owner" ? "/api/merchant/retention?days=30" : null);
   if (!me) return null;
   const head = <PageHead back={<BackToActions />} title="Ergebnisse" lead={locations.length > 1 ? ALL_LOCATIONS_NOTE : undefined} actions={me?.hiddenSurfaces?.includes("revenue") ? <DemoDataChip /> : undefined} />;
   if (me.role !== "owner") return <div className="ow-page">{head}<Notice>Nur die Inhaberin oder der Inhaber kann die Ergebnisse sehen.</Notice></div>;
   const r = report.state === "ok" ? report.data : null;
+  // Sales review 13 (founder, 3 Dec): until the business has real data, one card says when the figures come instead of zeros.
+  if (r && !r.gate.open) return <div className="ow-page ow-results ow-column">{head}<GateCard gate={r.gate} /></div>;
   // The read's bars are Monday weeks. The cut first week would read as a drop, so it stays out; the week still running
   // is shown as not final („bis heute“), so the bars hold today's bookings like the number above them.
   const full = (week: Week) => Date.parse(week.to) - Date.parse(week.from) >= FULL_WEEK_MS;
@@ -70,7 +72,7 @@ export default function MerchantAnalyticsPage() {
           <Rows rows={[
             { key: "active", icon: Users, title: "Aktive Karten aktuell", sub: "Alle Karten, die nicht geschlossen sind", value: nf.format(r.currentActiveCards) },
             { key: "new", icon: Plus, title: "Neue Karten", sub: "Im Zeitraum angemeldet.", value: nf.format(r.newCards) },
-            { key: "repeat", icon: RefreshCw, title: "Wiederkehrende Karten", sub: r.participatingCards > 0 ? `${Math.round(r.repeatCards / r.participatingCards * 100)} % der Karten mit Buchung` : "Karten mit 2+ Buchungen im Zeitraum", value: nf.format(r.repeatCards) },
+            { key: "repeat", icon: RefreshCw, title: "Wiederkehrende Karten", sub: r.participatingCards > 0 ? `von ${nf.format(r.participatingCards)} ${r.participatingCards === 1 ? "Karte" : "Karten"} mit Buchung` : "Karten mit 2+ Buchungen im Zeitraum", value: nf.format(r.repeatCards) },
             { key: "redeemed", icon: Gift, title: "Einlösungen", value: nf.format(r.rewards.redemptions) },
           ]} />
         </RowSection>
@@ -156,5 +158,18 @@ function Weeks({ weeks, running, switched }: { weeks: Week[]; running?: Week; sw
         );
       })}
     </div>
+  );
+}
+
+/** The gate's card (Marketing N5/E3, 6 Nov): what opens Ergebnisse and how far the shop is, or the day once only time is left. */
+function GateCard({ gate }: { gate: ResultsGate }) {
+  const waitingForDays = gate.bookings >= gate.needed && gate.opensOn;
+  return (
+    <Board label="Ergebnisse">
+      <p className="ow-gate-title">{waitingForDays
+        ? `Ergebnisse erscheinen am ${date(`${gate.opensOn}T12:00:00Z`, "long", { timeZone: "Europe/Berlin" })}.`
+        : `Ergebnisse erscheinen, sobald dein Laden ${gate.days} Tage dabei ist und ${gate.needed} bestätigte Buchungen hat.`}</p>
+      {!waitingForDays && <p className="ow-board-sub">{nf.format(gate.bookings)} von {gate.needed} Buchungen</p>}
+    </Board>
   );
 }

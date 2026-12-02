@@ -15,6 +15,7 @@ const data = vi.hoisted(() => {
     locationActivity: [{ locationId: "l1", ...row("Kassel", 1, 1) }, { locationId: "l2", ...row("Mitte", 2, 2) }],
     staffActivity: [{ userId: "u1", ...row("Aylin", 1, 1) }, { userId: "u2", ...row("Ben", 2, 2) }],
     series: [week(0, 9), week(1, 11), week(2, 13), week(3, 15), week(4, 30, 2)], countingRule: "Gezählt werden bestätigte Buchungen.", limits: { availableWindowsDays: [30, 90], bucketDays: 7, topRewardTitles: 5 },
+    gate: { open: true, bookings: 40, needed: 20, days: 14, opensOn: "2026-10-01" as string | null },
   };
   const retention = { inactiveDays: 30, locationId: null, openCards: 12, recent: 5, drifting: 5, driftingWeekAgo: 4, never: 0, neverAfterWeek: 0, rewardReady: 1, nearReward: 3, nearRewardMaxRemaining: 1, nearRewardId: null, programCount: 1 };
   return { report, retention, week };
@@ -93,5 +94,33 @@ describe("Ergebnisse as Wegweiser rows (ENG-122b)", () => {
       expect(html).toContain("Im Zeitraum wurde keine Prämie eingelöst.");
       expect(html).toContain("Keine Buchungen in diesem Zeitraum. Wähle oben einen längeren Zeitraum.");
     } finally { data.report.staffActivity = staff; }
+  });
+});
+
+describe("Ergebnisse waits for real data (sales review 13)", () => {
+  const closed = (gate: Partial<typeof data.report.gate>) => {
+    const open = data.report.gate;
+    data.report.gate = { ...open, open: false, ...gate };
+    try { return render(); } finally { data.report.gate = open; }
+  };
+
+  it("shows one card with the progress instead of the zeros while the gate is closed", () => {
+    const html = closed({ bookings: 7 });
+    expect(html).toContain("Ergebnisse erscheinen, sobald dein Laden 14 Tage dabei ist und 20 bestätigte Buchungen hat.");
+    expect(html).toContain("7 von 20 Buchungen");
+    expect(html).not.toContain("Wiederkehrende Karten");
+    expect(html).not.toContain("ow-strip-day");
+  });
+
+  it("names the day once the bookings are there and only the 14 days are still running", () => {
+    const html = closed({ bookings: 23, opensOn: "2026-12-04" });
+    expect(html).toContain("Ergebnisse erscheinen am 4.\u00a0Dezember.");
+    expect(html).not.toContain("23 von 20");
+  });
+
+  it("counts returning cards out of the cards with a booking, never as a percentage (psych audit F11)", () => {
+    const html = render();
+    expect(rowOf(html, "Wiederkehrende Karten")).toContain("von 2 Karten mit Buchung");
+    expect(html).not.toMatch(/\d+ % der Karten/);
   });
 });
