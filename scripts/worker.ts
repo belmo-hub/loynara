@@ -35,6 +35,11 @@ let rateLimitsPrunedAt = 0;
 let googleClassesSyncedAt = 0;
 let erasureCheckedAt = 0;
 let demosEndedAt = 0;
+let prospectsPrunedAt = 0;
+let prospectImportCheckedAt = 0;
+let prospectImport: Promise<void> | null = null;
+let logoFetchedAt = 0;
+let logoFetch: Promise<void> | null = null;
 let placesRefreshedAt = 0;
 let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
@@ -512,6 +517,36 @@ async function main() {
           if (shutdown.signal.aborted) return;
           console.error(`Demo end failed (${error instanceof Error ? error.name : "error"}); retrying in an hour`);
         }
+      }
+      // Demo prospects design: a prospect added more than 90 days ago is deleted, daily, demo environment only.
+      if (demoEnvironment() && Date.now() - prospectsPrunedAt >= 24 * 60 * 60_000) {
+        prospectsPrunedAt = Date.now();
+        try {
+          const { deleteOldProspects } = await import("../src/lib/demo-prospects");
+          const deleted = await deleteOldProspects();
+          if (deleted) console.log(`Demo: ${deleted} prospect(s) older than 90 days deleted`);
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          console.error(`Prospect deletion failed (${error instanceof Error ? error.name : "error"}); retrying tomorrow`);
+        }
+      }
+      // „Kassel laden“ (demo prospects, scope change 1 Dec 2026): a queued OpenStreetMap import, checked every 10 seconds.
+      // In the background, one at a time: the query can take two minutes and must not hold up the demo's stamping jobs.
+      // A run cut off by a shutdown is claimed again after 10 minutes.
+      if (demoEnvironment() && !prospectImport && Date.now() - prospectImportCheckedAt >= 10_000) {
+        prospectImportCheckedAt = Date.now();
+        prospectImport = import("../src/lib/demo-prospects").then(({ runQueuedImport }) => runQueuedImport()).then(result => {
+          if (result) console.log(result.status === "done" ? `Demo: ${result.count} shop(s) loaded from OpenStreetMap` : "Demo: OpenStreetMap import failed");
+        }, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { prospectImport = null; });
+      }
+      // Demo prospects, PR B: logo and colour from one shop every 3 seconds (each a different site), one request chain at a time, beside the jobs.
+      if (demoEnvironment() && !logoFetch && Date.now() - logoFetchedAt >= 3_000) {
+        logoFetchedAt = Date.now();
+        logoFetch = import("../src/lib/demo-prospects").then(({ fetchNextLogo }) => fetchNextLogo()).then(() => undefined, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect logo fetch failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { logoFetch = null; });
       }
       let processed = 0;
       const counts: Record<string, number> = {};
