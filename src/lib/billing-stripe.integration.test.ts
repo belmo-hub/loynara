@@ -685,6 +685,19 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(held(stripe.subs.get(subscriptionId)!)).toEqual([["price_termin000001", 1], ["price_list00000001", 1]]);
   });
 
+  it("a two-location shop going all Termin + Treue drops the list item; a past_due shop is synced too", async () => {
+    const s = await subscribed();
+    const second = await createAdditionalLocation(s.ownerId, SECOND);
+    expect((await runBillingJob()).quantities).toBe(1);
+    await db.update(subscriptions).set({ status: "past_due" }).where(eq(subscriptions.tenantId, s.tenantId));
+    await booking(s.tenantId, s.locationId, true);
+    await booking(s.tenantId, second.locationId, true);
+    expect((await runBillingJob()).quantities).toBe(1);
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "2", proration_behavior: "create_prorations" });
+    expect(held(s.fake())).toEqual([["price_termin000001", 2]]);
+    expect((await runBillingJob()).quantities).toBe(0);
+  });
+
   it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
     const s = await subscribed();
     await db.update(subscriptions).set({ freeUntil: new Date(Date.now() + 10 * 86_400_000) }).where(eq(subscriptions.tenantId, s.tenantId));
