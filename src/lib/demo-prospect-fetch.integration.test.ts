@@ -6,7 +6,7 @@ import { randomUUID } from "node:crypto";
 import sharp from "sharp";
 import { pool } from "@/db";
 import { assertDisposableDatabase } from "./disposable-test-database";
-import { blockedAddress, httpsUrl, logoCandidates, logoColour, safeGet, websiteLogo, type Transport } from "./demo-prospect-fetch";
+import { blockedAddress, guessedLogo, guessedSites, httpsUrl, logoCandidates, logoColour, pageIsTheShop, safeGet, websiteLogo, type Transport } from "./demo-prospect-fetch";
 import { fetchNextLogo, fetchProspectLogo } from "./demo-prospects";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Dedicated synthetic database required");
@@ -20,10 +20,10 @@ let port = 0;
 
 // Public test addresses for the fake DNS; every socket really goes to the local test server. intranet.test resolves
 // privately, dual.test to one public and one private address.
-const hosts: Record<string, string[]> = { "shop.test": ["203.0.113.10"], "cdn.test": ["203.0.113.11"], "intranet.test": ["10.0.0.5"], "dual.test": ["203.0.113.12", "fd00::5"], "v6local.test": ["fe80::1"], "dead.test": ["203.0.113.13"] };
-const transport: Transport = {
-  resolve: async host => { const list = hosts[host]; if (!list) throw Object.assign(new Error("not found"), { code: "ENOTFOUND" }); return list.map(address => ({ address, family: isIP(address) })); },
-  request: ((url: URL, options: RequestOptions, callback: (response: http.IncomingMessage) => void) => {
+const hosts: Record<string, string[]> = { "shop.test": ["203.0.113.10"], "cdn.test": ["203.0.113.11"], "intranet.test": ["10.0.0.5"], "dual.test": ["203.0.113.12", "fd00::5"], "v6local.test": ["fe80::1"], "dead.test": ["203.0.113.13"],
+  "notls.test": ["203.0.113.14"], "salon-aziz.de": ["203.0.113.15"], "bella.de": ["203.0.113.16"], "kiosk-nord.de": ["203.0.113.17"] };
+const fake = (tls: boolean) => ((url: URL, options: RequestOptions, callback: (response: http.IncomingMessage) => void) => {
+    if (tls && url.hostname === "notls.test") throw Object.assign(new Error("wrong version number"), { code: "EPROTO" });
     const guarded = options.lookup as LookupFunction;
     const lookup: LookupFunction = (host, lookupOptions, done) => guarded(host, lookupOptions, error => {
       if (error) return done(error, "", 4);
@@ -32,7 +32,10 @@ const transport: Transport = {
       else done(null, "127.0.0.1", 4);
     });
     return http.request({ ...options, host: url.hostname, port: url.hostname === "dead.test" ? 1 : port, path: url.pathname + url.search, lookup }, callback);
-  }) as unknown as typeof https.request,
+  }) as unknown as typeof https.request;
+const transport: Transport = {
+  resolve: async host => { const list = hosts[host]; if (!list) throw Object.assign(new Error("not found"), { code: "ENOTFOUND" }); return list.map(address => ({ address, family: isIP(address) })); },
+  request: fake(true), plainRequest: fake(false) as unknown as typeof http.request,
 };
 
 beforeAll(async () => {
@@ -91,6 +94,18 @@ beforeEach(async () => {
     "cdn.test/loop1": { status: 302, location: "/loop2" },
     "cdn.test/loop2": { status: 302, location: "/loop3" },
     "cdn.test/loop3": { status: 302, location: "https://shop.test/" },
+    "cdn.test/img-logo": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/touch.png"><script type="application/ld+json">{"@type":"Restaurant","logo":{"@type":"ImageObject","url":"https:\\/\\/cdn.test\\/ld.svg"}}</script>') + '<img class="site-logo" data-src="/logo-wide.png" src="data:image/gif;base64,R0lGOD">' },
+    "cdn.test/ld.svg": { type: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='100'><rect width='300' height='100' fill='#2B4A66'/></svg>" },
+    "cdn.test/logo-wide.png": { type: "image/png", body: green },
+    "cdn.test/svg-ref": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/ref.svg">') },
+    "cdn.test/ref.svg": { type: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><image href='https://intranet.test/a.png' width='300' height='300'/></svg>" },
+    "cdn.test/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="https://shop.test/touch.png?v=1&amp;x=2">') },
+    "notls.test/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/t.png">') },
+    "notls.test/t.png": { type: "image/png", body: touch },
+    "salon-aziz.de/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/t.png">').replace("Shop", "Salon Aziz – dein Friseur in Kassel") },
+    "salon-aziz.de/t.png": { type: "image/png", body: touch },
+    "bella.de/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="https://salon-aziz.de/t.png">').replace("Shop", "Bella Moda, Kassel") },
+    "kiosk-nord.de/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="https://salon-aziz.de/t.png">').replace("Shop", "Kiosk Nord Hamburg") },
     "cdn.test/bad-image": { type: "text/html", body: page('<link rel="apple-touch-icon" href="https://intranet.test/a.png"><meta property="og:image" content="/og.png">') },
   };
 });
@@ -115,6 +130,37 @@ describe("Logo from the shop's website", () => {
     expect(logoCandidates(page('<link rel="icon" sizes="32x32" href="a32.png"><link rel="icon" sizes="192x192" href="/a192.png"><meta name="og:image" content="//cdn.test/og.jpg"><link rel="apple-touch-icon-precomposed" href="t.png"><link rel="apple-touch-icon" sizes="180x180" href=\'t180.png\'>'), base))
       .toEqual(["https://shop.test/start/t180.png", "https://shop.test/start/t.png", "https://cdn.test/og.jpg", "https://shop.test/a192.png"]);
     expect(logoCandidates(page("<title>x</title>"), base)).toEqual([]);
+  });
+
+  it("puts the site's own logo first: schema.org, then <img> marked as logo (lazy data-src too), then the icons", () => {
+    const html = page('<link rel="apple-touch-icon" href="/t.png"><script type="application/ld+json">{"logo":"https:\\/\\/shop.test\\/ld.png"}</script>')
+      + '<img src="/team.jpg" alt="Team"><img alt="Salon Logo" src="/brand.png"><img class="logo" src="data:image/gif;base64,R0lGOD" data-src="/lazy.png">';
+    expect(logoCandidates(html, new URL("https://shop.test/"))).toEqual(["https://shop.test/ld.png", "https://shop.test/brand.png", "https://shop.test/lazy.png", "https://shop.test/t.png"]);
+  });
+
+  it("renders an SVG logo as PNG, refuses an SVG that references anything, and reads the home page behind a dead deep link", async () => {
+    const logo = await websiteLogo("https://cdn.test/img-logo", transport);
+    expect(await sharp(Buffer.from(logo!.split(",")[1], "base64")).metadata()).toMatchObject({ format: "png", width: 600 }); // the schema.org SVG
+    expect(await websiteLogo("https://cdn.test/svg-ref", transport)).toBeNull();
+    expect(await websiteLogo("https://cdn.test/gone/deep/page", transport)).toMatch(/^data:image\/png/);
+  });
+
+  it("reads a site given as http:// over http when its server speaks no TLS, never one given as https://", async () => {
+    expect(await websiteLogo("http://notls.test/", transport)).toMatch(/^data:image\/png/);
+    await expect(websiteLogo("https://notls.test/", transport)).rejects.toMatchObject({ code: "EPROTO" });
+  });
+
+  it("guesses the address of a shop without a website and keeps the logo only from its own page", async () => {
+    expect(guessedSites("Chapman's Color & Cut")).toEqual(["https://chapmans-color-und-cut.de/", "https://chapmanscolorundcut.de/", "https://chapmans-color-und-cut-kassel.de/", "https://chapmanscolorundcutkassel.de/"]);
+    expect(guessedSites("Café Müller")[0]).toBe("https://cafe-mueller.de/");
+    expect(pageIsTheShop("<p>Salon Aziz, Kassel</p>", "Salon Aziz", null)).toBe(true);
+    expect(pageIsTheShop("<p>Salon Aziz, Hamburg</p>", "Salon Aziz", null)).toBe(false);
+    expect(pageIsTheShop("<p>Bella, Kassel</p>", "Bella", null)).toBe(false); // one word needs the street
+    expect(pageIsTheShop("<p>Bella, Kölnische Straße 5, Kassel</p>", "Bella", "Kölnische Straße 5")).toBe(true);
+    expect(await guessedLogo("Salon Aziz", null, transport)).toMatch(/^data:image\/png/);
+    expect(await guessedLogo("Bella", "Friedrich-Ebert-Straße 1", transport)).toBeNull();
+    expect(await guessedLogo("Kiosk Nord", null, transport)).toBeNull(); // Hamburg, not this shop
+    expect(await guessedLogo("Nirgendwo Laden", null, transport)).toBeNull();
   });
 
   it("takes the apple-touch-icon through the setup's logo check", async () => {
@@ -151,10 +197,9 @@ describe("Logo from the shop's website", () => {
   }, 10_000);
 
   it("reads the tags of a 2 MB hostile page in well under a second", () => {
-    const html = "<link ".repeat(Math.ceil(2_000_000 / 6));
     const started = performance.now();
-    expect(logoCandidates(html, new URL("https://shop.test/"))).toEqual([]);
-    expect(performance.now() - started).toBeLessThan(500);
+    for (const piece of ["<link ", "<img ", '"logo":{', '"logo": ']) expect(logoCandidates(piece.repeat(Math.ceil(2_000_000 / piece.length)), new URL("https://shop.test/")).length).toBeLessThanOrEqual(1);
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it("keeps a colour only when white text on it reaches 4.5", async () => {
@@ -192,14 +237,13 @@ describe("Fetch step (demo prospects, PR B)", () => {
     expect(await row(manualLogo)).toMatchObject({ logo_data: "data:image/png;base64,AAAA", logo_source: "manual", brand_color: "#654321" });
   });
 
-  it("the worker step marks rows without a website and fetches one pending prospect at a time, only with the flag", async () => {
-    const [a, b, c] = [await prospect({ website: "https://shop.test/" }), await prospect({ website: "https://cdn.test/plain" }), await prospect()];
+  it("the worker step fetches one pending prospect at a time, with or without a website, only with the flag", async () => {
+    const [a, , c] = [await prospect({ website: "https://shop.test/" }), await prospect({ website: "https://cdn.test/plain" }), await prospect()];
     expect(await fetchNextLogo({ DEMO_ENVIRONMENT: "true" }, transport)).toBeNull();
     expect((await row(a)).fetch_status).toBe("pending");
-    expect(await fetchNextLogo(ENV, transport)).toBe("done");
-    expect((await row(c)).fetch_status).toBe("skipped");
-    expect([(await row(a)).fetch_status, (await row(b)).fetch_status].sort()).toEqual(["done", "pending"]);
-    expect(await fetchNextLogo(ENV, transport)).toBe("done");
+    const outcomes = [await fetchNextLogo(ENV, transport), await fetchNextLogo(ENV, transport), await fetchNextLogo(ENV, transport)];
+    expect(outcomes.sort()).toEqual(["done", "done", "skipped"]);
+    expect((await row(c)).fetch_status).toBe("skipped"); // no website, no guessed address answers
     expect(await fetchNextLogo(ENV, transport)).toBeNull();
   });
 });

@@ -512,8 +512,8 @@ async function main() {
           if (!shutdown.signal.aborted) console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
         }).finally(() => { prospectImport = null; });
       }
-      // Demo prospects, PR B: logo and colour from one shop's website every 20 seconds, one request chain at a time, beside the jobs.
-      if (demoEnvironment() && !logoFetch && Date.now() - logoFetchedAt >= 20_000) {
+      // Demo prospects, PR B: logo and colour from one shop every 3 seconds (each a different site), one request chain at a time, beside the jobs.
+      if (demoEnvironment() && !logoFetch && Date.now() - logoFetchedAt >= 3_000) {
         logoFetchedAt = Date.now();
         logoFetch = import("../src/lib/demo-prospects").then(({ fetchNextLogo }) => fetchNextLogo()).then(() => undefined, error => {
           if (!shutdown.signal.aborted) console.error(`Prospect logo fetch failed (${error instanceof Error ? error.name : "error"})`);

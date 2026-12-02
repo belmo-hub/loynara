@@ -1,7 +1,7 @@
 import { and, asc, eq, lt, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { demoProspectImports, demoProspects } from "@/db/schema";
-import { httpsUrl, logoColour, websiteLogo, type Transport } from "./demo-prospect-fetch";
+import { guessedLogo, httpsUrl, logoColour, websiteLogo, type Transport } from "./demo-prospect-fetch";
 import { fetchKasselShops, type OsmShop } from "./demo-prospect-osm";
 import { demoEnvironment, demoProspectsEnabled } from "./demo-environment";
 import { DomainError } from "./loyalty";
@@ -238,25 +238,30 @@ export async function saveShops(shops: readonly OsmShop[], createdBy: string, ci
 }
 
 /**
- * PR B: logo and colour from the shop's own website, one prospect at a time. No website, or a logo set by hand:
- * 'skipped'. Page unreachable or refused: 'failed'. Page read: 'done', with or without a usable logo. A value
+ * PR B: logo and colour from the shop's own website, one prospect at a time. No website in the map: the likely
+ * addresses of its name are tried (founder, 2 Dec), 'done' with a logo found there, else 'skipped'. A logo set by
+ * hand: 'skipped'. Page unreachable or refused: 'failed'. Page read: 'done', with or without a usable logo. A value
  * the operator set by hand is never overwritten (the *_source columns), also when the fetch runs again.
  */
 export async function fetchProspectLogo(id: string, transport?: Transport) {
-  const [row] = await db.select({ website: demoProspects.website, logoSource: demoProspects.logoSource, colorSource: demoProspects.colorSource }).from(demoProspects).where(eq(demoProspects.id, id));
+  const [row] = await db.select({ name: demoProspects.name, address: demoProspects.address, website: demoProspects.website, logoSource: demoProspects.logoSource, colorSource: demoProspects.colorSource }).from(demoProspects).where(eq(demoProspects.id, id));
   if (!row) return null;
   const set = async (values: Partial<typeof demoProspects.$inferInsert>) => { await db.update(demoProspects).set(values).where(eq(demoProspects.id, id)); return values.fetchStatus; };
-  if (!row.website || row.logoSource === "manual") return set({ fetchStatus: "skipped" });
+  if (row.logoSource === "manual") return set({ fetchStatus: "skipped" });
   let logo: string | null;
-  try { logo = await websiteLogo(row.website, transport); } catch { return set({ fetchStatus: "failed" }); }
+  if (!row.website) {
+    logo = await guessedLogo(row.name, row.address, transport);
+    if (!logo) return set({ fetchStatus: "skipped" });
+  } else {
+    try { logo = await websiteLogo(row.website, transport); } catch { return set({ fetchStatus: "failed" }); }
+  }
   const colour = logo && row.colorSource !== "manual" ? await logoColour(logo) : null;
   return set({ fetchStatus: "done", logoData: logo, logoSource: logo ? "website" : null, ...(row.colorSource === "manual" ? {} : { brandColor: colour, colorSource: colour ? "logo" : null }) });
 }
 
-/** Worker, demo environment with the flag: rows without a website are marked at once; then one prospect with a website. */
+/** Worker, demo environment with the flag: one pending prospect, with or without a website. */
 export async function fetchNextLogo(env: Env = process.env, transport?: Transport) {
   if (!demoProspectsEnabled(env)) return null;
-  await db.update(demoProspects).set({ fetchStatus: "skipped" }).where(and(eq(demoProspects.fetchStatus, "pending"), sql`${demoProspects.website} IS NULL`));
   const [next] = await db.select({ id: demoProspects.id }).from(demoProspects).where(eq(demoProspects.fetchStatus, "pending")).orderBy(asc(demoProspects.visitOn), asc(demoProspects.createdAt)).limit(1);
   return next ? fetchProspectLogo(next.id, transport) : null;
 }

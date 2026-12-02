@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import type { IncomingMessage } from "node:http";
+import http, { type IncomingMessage } from "node:http";
 import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import sharp from "sharp";
@@ -27,8 +27,9 @@ export function blockedAddress(address: string) {
 }
 
 export type Resolve = (host: string) => Promise<{ address: string; family: number }[]>;
-export type Transport = { resolve: Resolve; request: typeof https.request };
-const system: Transport = { resolve: host => lookup(host, { all: true, verbatim: true }), request: https.request };
+/** plainRequest: http:// for a shop whose server speaks no TLS (founder, 2 Dec: too many logos missing); same address guard. */
+export type Transport = { resolve: Resolve; request: typeof https.request; plainRequest?: typeof http.request };
+const system: Transport = { resolve: host => lookup(host, { all: true, verbatim: true }), request: https.request, plainRequest: http.request };
 const refused = () => Object.assign(new Error("Address not allowed"), { code: "EADDRNOTALLOWED" });
 
 /** Node's socket lookup, refusing a host when any of its addresses is not public. */
@@ -43,21 +44,24 @@ function guardedLookup(resolve: Resolve): LookupFunction {
 }
 
 /** http:// becomes https://; anything else that is not https on the default port, or carries a login, is refused. */
-export function httpsUrl(value: string, base?: URL) {
+export function httpsUrl(value: string, base?: URL, plain = false) {
   const url = new URL(value, base);
-  if (url.protocol === "http:") { url.protocol = "https:"; if (url.port === "80") url.port = ""; }
-  if (url.protocol !== "https:" || url.port || url.username || url.password) throw new Error("Not an https address");
+  if (url.protocol === "http:" && !plain) { url.protocol = "https:"; if (url.port === "80") url.port = ""; }
+  if (!(url.protocol === "https:" || (plain && url.protocol === "http:")) || url.port || url.username || url.password) throw new Error("Not an https address");
   // Node connects to an address literal without a lookup, so it is checked here.
   const host = url.hostname.replace(/^\[|\]$/g, "");
   if (isIP(host) && blockedAddress(host)) throw refused();
   return url;
 }
 
-export async function safeGet(start: string, accepts: (type: string) => boolean, transport: Transport = system, signal = AbortSignal.timeout(5000)) {
-  let url = httpsUrl(start);
+/** plain: also http:// (and redirects to it), only where https already failed for that shop. */
+export async function safeGet(start: string, accepts: (type: string) => boolean, transport: Transport = system, signal = AbortSignal.timeout(5000), plain = false) {
+  let url = httpsUrl(start, undefined, plain);
   for (let redirects = 0; ; redirects++) {
+    const send = url.protocol === "http:" ? transport.plainRequest : transport.request;
+    if (!send) throw new Error("Not an https address");
     const response = await new Promise<IncomingMessage>((resolve, reject) => {
-      const request = transport.request(url, { headers: { "User-Agent": USER_AGENT, Accept: "text/html,image/*;q=0.9" }, lookup: guardedLookup(transport.resolve), signal }, resolve);
+      const request = send(url, { headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml,image/*;q=0.9,*/*;q=0.8", "Accept-Language": "de-DE,de;q=0.9" }, lookup: guardedLookup(transport.resolve), signal }, resolve);
       request.on("error", reject);
       request.end();
     });
@@ -65,7 +69,7 @@ export async function safeGet(start: string, accepts: (type: string) => boolean,
     if ([301, 302, 303, 307, 308].includes(response.statusCode ?? 0) && location) {
       response.resume();
       if (redirects >= 2) throw new Error("Too many redirects");
-      url = httpsUrl(location, url);
+      url = httpsUrl(location, url, plain);
       continue;
     }
     const type = (response.headers["content-type"] ?? "").split(";")[0].trim().toLowerCase();
@@ -90,7 +94,18 @@ const attribute = (tag: string, name: string) => {
 };
 const largest = (tag: string) => Math.max(0, ...attribute(tag, "sizes").split(/\s+/).map(size => Number(size.split(/x/i)[0]) || 0));
 
-/** The page's logo candidates, in order: apple-touch-icon (largest first), og:image, the largest <link rel="icon">. */
+/** The logo the site names itself in schema.org data („"logo": "…"“ or „"logo": {"url": "…"}“). */
+const schemaLogos = (html: string) => [...html.matchAll(/"logo"\s*:\s*(?:\{[^{}]*?"(?:url|contentUrl)"\s*:\s*)?"([^"]+)"/gi)].map(match => match[1].replace(/\\\//g, "/"));
+
+/** <img> tags that call themselves the logo (src, alt, class or id), in page order; lazy loaders keep the file in data-src. */
+const logoImages = (html: string) => (html.match(/<img\b[^<>]*>/gi) ?? [])
+  .filter(tag => /logo/i.test(`${attribute(tag, "src")} ${attribute(tag, "alt")} ${attribute(tag, "class")} ${attribute(tag, "id")} ${attribute(tag, "data-src")}`))
+  .map(tag => [attribute(tag, "data-src"), attribute(tag, "src"), attribute(tag, "srcset").split(/\s+/)[0]].find(value => value && !value.startsWith("data:")) ?? "");
+
+/**
+ * The page's logo candidates, in order: the site's own schema.org logo, <img> tags marked as the logo, apple-touch-icon
+ * (largest first), og:image (often a photo, so after the real logo), the largest <link rel="icon">.
+ */
 export function logoCandidates(html: string, page: URL): string[] {
   const tags = html.match(/<(?:link|meta)\b[^<>]*>/gi) ?? [];
   const rel = (tag: string) => attribute(tag, "rel").toLowerCase().split(/\s+/);
@@ -98,23 +113,97 @@ export function logoCandidates(html: string, page: URL): string[] {
   const touch = bySize(tags.filter(tag => rel(tag).some(token => token.startsWith("apple-touch-icon"))));
   const og = tags.filter(tag => /^og:image(:url|:secure_url)?$/i.test(attribute(tag, "property") || attribute(tag, "name"))).map(tag => attribute(tag, "content"));
   const icon = bySize(tags.filter(tag => rel(tag).includes("icon"))).slice(0, 1);
-  const urls = [...touch, ...og, ...icon].flatMap(value => { try { return value ? [new URL(value, page).href] : []; } catch { return []; } });
+  const urls = [...schemaLogos(html), ...logoImages(html).slice(0, 3), ...touch, ...og, ...icon].flatMap(value => { try { return value ? [new URL(value, page).href] : []; } catch { return []; } });
   return [...new Set(urls)];
 }
 
 const IMAGE = new Set(["image/png", "image/jpeg", "image/webp"]);
+const CONVERTED = new Set(["image/svg+xml", "image/gif"]);
 export const MIN_LOGO_WIDTH = 120;
+const HTML = (type: string) => type === "text/html" || type === "application/xhtml+xml";
+
+/**
+ * SVG and GIF logos become a PNG first, 600 px wide. An SVG that pulls in anything (an <image>, an entity, an include,
+ * a link to another file) is refused rather than rendered.
+ */
+async function asPng(type: string, body: Buffer) {
+  if (type === "image/svg+xml" && /<image\b|<!ENTITY|<xi:include|(?:xlink:)?href\s*=\s*["'](?!#)|@import|url\(\s*["']?(?!#)/i.test(body.toString("utf8"))) throw new Error("SVG with references");
+  return sharp(body, { limitInputPixels: 25_000_000, animated: false }).resize({ width: 600, withoutEnlargement: type !== "image/svg+xml" }).png().toBuffer();
+}
+
+/** A server that speaks no TLS or has a broken certificate, not a refusal or a blocked address. */
+const noTls = (error: unknown) => {
+  const { code = "", message = "" } = error as NodeJS.ErrnoException;
+  return ["EPROTO", "ECONNREFUSED", "ECONNRESET", "ERR_SSL_WRONG_VERSION_NUMBER"].includes(code) || /certificate|ssl|tls/i.test(message);
+};
+
+/**
+ * The site's page: https first. A deep link the site no longer has (403, 404, 410) falls back to its home page; a
+ * site given as http:// whose server speaks no TLS is read over http. A blocked address never falls back.
+ */
+async function sitePage(website: string, transport: Transport) {
+  const start = new URL(website);
+  const home = start.pathname !== "/" || start.search ? `${start.origin}/` : null;
+  const attempt = async (plain: boolean) => {
+    try { return { ...(await safeGet(website, HTML, transport, undefined, plain)), plain }; }
+    catch (error) {
+      if (!home || !/^Refused answer (403|404|410)\b/.test((error as Error).message)) throw error;
+      return { ...(await safeGet(home, HTML, transport, undefined, plain)), plain };
+    }
+  };
+  try { return await attempt(false); }
+  catch (error) { if (start.protocol === "http:" && noTls(error)) return attempt(true); throw error; }
+}
 
 /** The first candidate that passes the setup's own logo check and is at least 120 px wide, or null. */
 export async function websiteLogo(website: string, transport: Transport = system): Promise<string | null> {
-  const page = await safeGet(website, type => type === "text/html" || type === "application/xhtml+xml", transport);
-  for (const candidate of logoCandidates(page.body.toString("utf8"), page.url).slice(0, 4)) {
+  const page = await sitePage(website, transport);
+  return logoFromPage(page.body.toString("utf8"), page.url, transport, page.plain);
+}
+
+async function logoFromPage(html: string, url: URL, transport: Transport, plain: boolean): Promise<string | null> {
+  for (const candidate of logoCandidates(html, url).slice(0, 6)) {
     try {
-      const image = await safeGet(candidate, type => IMAGE.has(type), transport);
-      const logo = await checkedLogoUpload(`data:${image.type};base64,${image.body.toString("base64")}`);
+      const image = await safeGet(candidate, type => IMAGE.has(type) || CONVERTED.has(type), transport, undefined, plain);
+      const body = CONVERTED.has(image.type) ? await asPng(image.type, image.body) : image.body;
+      const logo = await checkedLogoUpload(`data:${CONVERTED.has(image.type) ? "image/png" : image.type};base64,${body.toString("base64")}`);
       const { width = 0 } = await sharp(Buffer.from(logo.split(",")[1], "base64")).metadata();
       if (width >= MIN_LOGO_WIDTH) return logo;
     } catch { /* the next candidate */ }
+  }
+  return null;
+}
+
+const fold = (value: string) => value.toLowerCase().replace(/['‘’`´]/g, "").replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").replace(/&/g, " und ")
+  .normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+
+/** A shop without a website in the map: the addresses it most likely has (name.de, name-kassel.de, …), at most four. */
+export function guessedSites(name: string): string[] {
+  const words = fold(name).split(" ").filter(Boolean);
+  const dash = words.join("-"), flat = words.join("");
+  return [...new Set([dash, flat, `${dash}-kassel`, `${flat}kassel`])].filter(label => label.length >= 4 && label.length <= 63).slice(0, 4).map(label => `https://${label}.de/`);
+}
+
+/**
+ * The guessed page belongs to this shop only if it names Kassel and the shop; a one-word name (Kiosk, Bella) also needs
+ * the street, so a namesake elsewhere or a parked domain never lends its logo.
+ */
+export function pageIsTheShop(html: string, name: string, address: string | null) {
+  const text = fold(html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "));
+  const flatText = text.replace(/ /g, ""), words = fold(name).split(" ").filter(Boolean);
+  const street = fold((address ?? "").replace(/\s*\d+\s*[a-z]?$/i, "")).replace(/ /g, "").replace(/strasse$/, "str");
+  const hasStreet = street.length >= 4 && flatText.includes(street);
+  return /\bkassel\b/.test(text) && words.length > 0 && flatText.includes(words.join("")) && (words.length > 1 || hasStreet);
+}
+
+/** The logo of a shop without a website: the first guessed address that is reachable and is this shop's page. */
+export async function guessedLogo(name: string, address: string | null, transport: Transport = system): Promise<string | null> {
+  for (const site of guessedSites(name)) {
+    try {
+      const page = await safeGet(site, HTML, transport);
+      const html = page.body.toString("utf8");
+      if (pageIsTheShop(html, name, address)) return await logoFromPage(html, page.url, transport, false);
+    } catch { /* not this address */ }
   }
   return null;
 }
