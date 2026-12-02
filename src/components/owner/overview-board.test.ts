@@ -432,6 +432,11 @@ describe("wieder da oder neu auf Empfehlung (ENG-095)", () => {
     state.loads["/api/merchant/retention"] = ok(retention);
     state.loads["/api/merchant/analytics/location"] = ok(analytics());
     expect(either(showing([row("loc-1", null)]))).toBe(false);
+    // The bonus already on: no suggestion even with cards away.
+    state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2, rewardReady: 1 });
+    state.loads["/api/merchant/analytics/location"] = ok(analytics({ winbackSetting: { enabled: true, days: 30 } }));
+    expect(either(showing([row("loc-1", null)]))).toBe(false);
+    state.loads["/api/merchant/retention"] = ok(retention);
     off();
     state.me = me({ role: "manager" });
     expect(either(showing([row("loc-1", stamps)]))).toBe(false);
