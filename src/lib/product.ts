@@ -28,7 +28,7 @@ import { cardExpiry } from "./points-expiry";
 import { expiryRuleText, POINTS_EXPIRY_MONTHS } from "./points-expiry-rules";
 import { withUnit } from "./units";
 import { checkedLogoUpload } from "./wallet/logo-process";
-import { ownerTenant } from "./billing";
+import { AWAITS_ABO, awaitsAbo, ownerTenant } from "./billing";
 import { DEMO_CONSENT_TEXT_VERSION, demoConsentText, shopDemo } from "./demo-texts";
 import { experienceFlag } from "./experience-flags";
 
@@ -431,6 +431,7 @@ export async function enroll(raw: z.input<typeof enrollInput>) {
     if (!program) throw new DomainError("NOT_FOUND", "Dieses Programm haben wir nicht gefunden.");
     const [availability] = await tx.select({ active: sql<boolean>`${programs.effectiveAt} <= now()` }).from(programs).where(eq(programs.id, program.id));
     if (!availability.active) throw new DomainError("NOT_AVAILABLE", "Program is not active yet");
+    if (await awaitsAbo(tx, program.tenantId)) throw new DomainError("NOT_AVAILABLE", AWAITS_ABO.text);
     const shownRewards = input.rewardVersionIds && [...input.rewardVersionIds].sort().join();
     if ((input.ruleVersionId && input.ruleVersionId !== (await programInForce(tx, program)).newestRuleVersionId)
       || (shownRewards !== undefined && shownRewards !== (await newestRewardVersionIds(tx, program.tenantId, program.id)).sort().join())) throw new DomainError("STALE_RULE", "Programme rule has changed; refresh and confirm again");

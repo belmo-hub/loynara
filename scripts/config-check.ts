@@ -64,6 +64,8 @@ export function productionConfigIssues(env: NodeJS.ProcessEnv, { demo = env.DEMO
   if (registration !== undefined && registration !== "true" && registration !== "false") issues.push("PUBLIC_REGISTRATION_ENABLED must be exactly true or false when set");
   // ENG-277 (Reviewer F-1): open sign-up makes the contract, so never on an AVV that still has open fill-ins.
   if (registration === "true" && contractOpen) issues.push("PUBLIC_REGISTRATION_ENABLED=true requires the AVV page without open fill-ins ([[…]])");
+  // Founder, 2 Dec (no free month): a new shop pays at checkout before its programme starts, which only live billing can do.
+  if (!demo && registration === "true" && env.LIVE_BILLING_ENABLED !== "true") issues.push("PUBLIC_REGISTRATION_ENABLED=true requires LIVE_BILLING_ENABLED=true: a new shop pays at checkout before its programme starts");
   // Invite-gated staff sign-up (approved for the pilot) is a narrow exception, not a form of registration: an account may be
   // created only for the exact invited address with the invitation's secret token while it is pending, unexpired, unrevoked
   // and unused (src/lib/auth.ts + invite-signup.ts; no other setting can relax that). It is meant only for closed
@@ -137,6 +139,7 @@ export function productionConfigIssues(env: NodeJS.ProcessEnv, { demo = env.DEMO
   if (erasureDelayDays(env) === null) issues.push("SHOP_ERASURE_DELAY_DAYS must be a whole number of days from 7 to 3650");
   if (!demo && env.BILLING_FIXTURE_MODE === "true") issues.push("Local billing fixture is forbidden in production");
   if (env.DEMO_SEED_ALLOWED === "true" || env.DEMO_MODE === "true") issues.push("Demo seed/settings are forbidden in production");
+  if (!demo && env.DEMO_PROSPECTS_ENABLED !== undefined && env.DEMO_PROSPECTS_ENABLED !== "false") issues.push("DEMO_PROSPECTS_ENABLED is allowed only in the demo environment");
   if (env.LOOPLOCAL_PREVIEW_SEED === "true") issues.push("Preview seeding is forbidden in production");
   if (env.LOOPLOCAL_DEVICE_TEST_SEED === "true") issues.push("Device-test seeding is forbidden in production");
   issues.push(...walletConfigIssues(env, approved));

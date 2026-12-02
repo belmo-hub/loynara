@@ -1379,7 +1379,8 @@ export const ownerAcceptances = pgTable("owner_acceptances", {
   acceptedAt: timestamp("accepted_at", { withTimezone: true }).notNull().default(sql`clock_timestamp()`),
 }, (t) => [
   index("owner_acceptances_user_idx").on(t.userId),
-  check("owner_acceptances_path_valid", sql`${t.path} = 'register'`),
+  // ENG-339: 'booking' is a later AVV Fassung accepted in the app by the Inhaberkonto, always for its business.
+  check("owner_acceptances_path_valid", sql`${t.path} = 'register' or (${t.path} = 'booking' and ${t.tenantId} is not null)`),
 ]);
 
 /**
@@ -1401,3 +1402,46 @@ export const passkeys = pgTable("passkey", {
   createdAt: timestamp("createdAt", { withTimezone: true }),
   aaguid: text("aaguid"),
 }, (t) => [index("passkey_userId_idx").on(t.userId)]);
+
+/**
+ * Demo environment only (demo prospects design, 1 Dec 2026): the saved inputs of „Demo starten“ for a shop on the
+ * operator's visit list. A prospect is never a tenant; selecting one runs createDemo with these values. Name and city
+ * are the operator's own input, never Google's. The creator foreign key is added by hand in the migration (the auth
+ * tables live in drizzle/auth.sql). Deleted after 90 days by the worker.
+ */
+export const demoProspects = pgTable("demo_prospects", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  name: varchar("name", { length: 180 }).notNull(),
+  city: varchar("city", { length: 120 }).notNull(),
+  templateId: varchar("template_id", { length: 20 }).notNull().default("other"),
+  templateSource: varchar("template_source", { length: 10 }).notNull().default("default"),
+  logoData: text("logo_data"),
+  logoSource: varchar("logo_source", { length: 10 }),
+  brandColor: varchar("brand_color", { length: 7 }),
+  colorSource: varchar("color_source", { length: 10 }),
+  rewardTitle: varchar("reward_title", { length: 180 }),
+  rewardCost: integer("reward_cost"),
+  visitOn: date("visit_on"),
+  fetchStatus: varchar("fetch_status", { length: 12 }).notNull().default("pending"),
+  createdBy: text("created_by").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  // Scope change 1 Dec 2026: shops loaded from OpenStreetMap (ODbL, attribution under the list). source 'osm' means
+  // name, address and website still follow the map; 'manual' means the operator's values win.
+  website: text("website"),
+  address: text("address"),
+  osmId: text("osm_id"),
+  source: varchar("source", { length: 10 }).notNull().default("manual"),
+}, (t) => [uniqueIndex("demo_prospects_name_city_uq").on(sql`lower(${t.name})`, sql`lower(${t.city})`), uniqueIndex("demo_prospects_osm_id_uq").on(t.osmId)]);
+
+/** „Kassel laden“: one row per city, the queued or last OpenStreetMap import (the demo worker runs it). */
+export const demoProspectImports = pgTable("demo_prospect_imports", {
+  city: varchar("city", { length: 120 }).primaryKey(),
+  status: varchar("status", { length: 10 }).notNull(), // 'queued' | 'running' | 'done' | 'failed'
+  requestedBy: text("requested_by").notNull(),
+  requestedAt: timestamp("requested_at", { withTimezone: true }).notNull().defaultNow(),
+  startedAt: timestamp("started_at", { withTimezone: true }),
+  loadedAt: timestamp("loaded_at", { withTimezone: true }),
+  loadedCount: integer("loaded_count"),
+  lastError: varchar("last_error", { length: 200 }),
+});
+

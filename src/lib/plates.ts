@@ -19,9 +19,10 @@ export function normalizePlateLabel(raw: string | undefined): string {
 }
 
 /** The allowlist is read on the server per call; absent means nobody may link. */
+export const onPlateAllowlist = (userId: string, env: Env) => (env.PLATE_OPERATOR_USER_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean).includes(userId);
+
 export async function assertPlateOperator(tx: Pick<Transaction, "execute">, actorUserId: string, env: Env) {
-  const allowed = (env.PLATE_OPERATOR_USER_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean);
-  if (!allowed.includes(actorUserId)) throw new DomainError("FORBIDDEN", "Dafür brauchst du den Zugang für Tresenschilder.");
+  if (!onPlateAllowlist(actorUserId, env)) throw new DomainError("FORBIDDEN", "Dafür brauchst du den Zugang für Tresenschilder.");
   const found = await tx.execute(sql`SELECT id FROM "user" WHERE id = ${actorUserId}`);
   if (found.rows.length !== 1) throw new DomainError("FORBIDDEN", "Dafür brauchst du den Zugang für Tresenschilder.");
 }
