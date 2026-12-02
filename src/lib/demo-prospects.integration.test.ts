@@ -286,6 +286,10 @@ describe("„Bearbeiten“ (PR C)", () => {
     expect((await patch(ids.Bosporus, { rewardTitle: "Dürüm gratis" })).status).toBe(200);
     await saveShops([{ osmId: "node/1", name: "Bosporus", address: null, website: null, templateId: "pizzeria", rewardTitle: "Döner aufs Haus" }], operator);
     expect(await sources(ids.Bosporus)).toMatchObject({ reward_title: "Dürüm gratis" });
+    // Emptied by the operator: the template's reward stays through the next import.
+    expect((await patch(ids.Bosporus, { rewardTitle: "" })).status).toBe(200);
+    await saveShops([{ osmId: "node/1", name: "Bosporus", address: null, website: null, templateId: "pizzeria", rewardTitle: "Döner aufs Haus" }], operator);
+    expect(await sources(ids.Bosporus)).toMatchObject({ reward_title: null, template_id: "pizzeria" });
   });
 
   it("a name-only edit keeps the name through the next import; a new website queues the logo fetch again", async () => {

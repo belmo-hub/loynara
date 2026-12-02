@@ -92,6 +92,8 @@ export async function updateProspect(actorUserId: string, id: string, raw: Edit,
     const title = text(raw.rewardTitle);
     if (title && (title.length < 2 || title.length > 180)) throw INVALID("Bitte gib die Prämie ein.");
     set.rewardTitle = title || null;
+    // Emptied on purpose: the template's own reward is the operator's choice, so the next import keeps the template and adds no map reward.
+    if (!title) set.templateSource = "manual";
   }
   if (given(raw, "rewardCost")) {
     if (!cleared(raw.rewardCost) && (!Number.isInteger(raw.rewardCost) || (raw.rewardCost as number) < 1 || (raw.rewardCost as number) > REWARD_COST_MAX)) throw INVALID(`Gib eine ganze Zahl von 1 bis ${REWARD_COST_MAX.toLocaleString("de-DE")} ein.`);
