@@ -19,7 +19,7 @@ import type { RetentionSummary } from "@/lib/retention";
 import { retentionCustomerHref } from "@/lib/retention-links";
 import { formatMinor, SPEND_COPY } from "@/lib/spend-copy";
 import { CancellationNotice } from "./cancellation-notice";
-import { joinUrlOf, openCounterSign, SIGN_FAILED, SIGN_NOTE } from "./join-card";
+import { ABO_WAIT, joinUrlOf, openCounterSign, SIGN_FAILED, SIGN_NOTE } from "./join-card";
 import { BigMoney, BoardPlaceholder, BonusOffBand, BookPlaceholder, FactsPlaceholder, Brought, CardStock, DemoDataChip, Diary, EmptyStrip, Facts, FactsHelp, NextBandPlaceholder, NextPanel, Strip, type NextAction, type Tile } from "./overview-board";
 import s from "./overview.module.css";
 import { buildInsights, WINBACK_HREF, type ReferralRow, type WinbackState } from "./retention-insights";
@@ -375,6 +375,7 @@ function EmptyShop({ me }: { me: MeResponse }) {
   const current = steps.find(step => step.required && step.status === "todo");
   const joinUrl = joinUrlOf(me);
   const lead: { title: string; text?: string; action?: NextAction } | null = !current ? null
+    : current.id === "enrolment" && me.awaitsAbo ? { title: ABO_WAIT.title, text: ABO_WAIT.text, action: ABO_WAIT.action }
     : current.id === "enrolment" ? { title: "Melde die erste Karte selbst an.", text: "Mit deinem eigenen Handy. So siehst du, was deine Kundinnen und Kunden sehen.", action: joinUrl ? { label: "Anmeldelink öffnen", href: joinUrl, external: true } : undefined }
       : current.id === "first_award" ? { title: me.programType === "points" ? "Buch die ersten Punkte an der Kasse." : "Buch den ersten Stempel an der Kasse.", text: "Auf deine eigene Karte: Kasse öffnen, Karte zeigen, buchen.", action: { label: "Kasse öffnen", href: "/cashier" } }
         : { title: current.evidence, action: current.action ? { label: current.action.label, href: current.action.href } : undefined };

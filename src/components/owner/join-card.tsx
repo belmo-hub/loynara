@@ -1,20 +1,26 @@
 "use client";
 
 import { ChevronRight, Link2, Printer } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { MeResponse } from "@/components/client-api";
 import { COUNTER_SIGN_PLACEHOLDER, counterSignHtml, SIGN_FONT } from "@/lib/counter-sign";
 import { OwnerIcon } from "./owner-ui";
 import { CopyLabel, useCopy } from "@/components/copy-text";
 
+/** Marketing, 2 Dec: in place of the sign and the link while a new shop has no Abo yet (founder: no new cards before it). */
+export const ABO_WAIT = { title: "Tresenschild nach dem Abo-Abschluss", text: "Kunden können sich erst anmelden, wenn dein Abo abgeschlossen ist. Danach findest du hier dein Tresenschild und den Anmeldelink.", action: { label: "Abo abschließen", href: "/merchant/billing" } } as const;
+const AboWait = ({ className }: { className: string }) => <p className={className}><strong>{ABO_WAIT.title}</strong><br />{ABO_WAIT.text} <Link href={ABO_WAIT.action.href}>{ABO_WAIT.action.label}</Link></p>;
+
 /** The public programme address customers join at, not a private card link; "" while it is not configured. */
-export const joinUrlOf = (me: MeResponse) => me.publicBaseUrl ? new URL(`/join/${encodeURIComponent(me.programSlug)}`, me.publicBaseUrl).toString() : "";
+export const joinUrlOf = (me: MeResponse) => me.publicBaseUrl && !me.awaitsAbo ? new URL(`/join/${encodeURIComponent(me.programSlug)}`, me.publicBaseUrl).toString() : "";
 
 /**
  * ENG-343: opens the printable counter sign (Tresenschild) in a new tab with a „Drucken“ button, so a phone can print or
  * share it; where no tab may open, downloads it as before. Throws a German message on failure.
  */
 export async function openCounterSign(me: MeResponse): Promise<"opened" | "downloaded"> {
+  if (me.awaitsAbo) throw new Error(ABO_WAIT.text);
   const joinUrl = joinUrlOf(me);
   if (!joinUrl) throw new Error("Die öffentliche Adresse ist noch nicht konfiguriert.");
   // Before the first await: a phone opens a tab only straight from the tap. Empty until the sign is ready.
@@ -76,7 +82,7 @@ export function InviteRows({ me }: { me: MeResponse }) {
   return (
     <div>
       <h2>Kunden einladen</h2>
-      {!joinUrl ? <p className="ow-prog-note">Die öffentliche Adresse ist noch nicht konfiguriert. Der Anmeldelink ist deshalb nicht verfügbar.</p> : <ul>
+      {me.awaitsAbo ? <AboWait className="ow-prog-note" /> : !joinUrl ? <p className="ow-prog-note">Die öffentliche Adresse ist noch nicht konfiguriert. Der Anmeldelink ist deshalb nicht verfügbar.</p> : <ul>
         {row(<Link2 size={20} aria-hidden="true" />, copied ? "Kopiert" : "Anmeldelink kopieren", undefined,
           () => void copy(joinUrl).then(ok => { if (!ok) setError("Kopieren nicht möglich. Markiere den Link und kopiere ihn manuell."); }))}
         {row(<Printer size={20} aria-hidden="true" />, "Tresenschild laden", SIGN_NOTE[sign],
@@ -103,6 +109,7 @@ export function JoinCard({ me, exportUrl }: { me: MeResponse; exportUrl?: string
     try { await openCounterSign(me); } catch (cause) { setError(cause instanceof Error ? cause.message : SIGN_FAILED); }
   }
 
+  if (me.awaitsAbo) return <div className="ow-card"><h2>Kunden einladen</h2><AboWait className="ow-muted ow-mt-2" /></div>;
   if (!joinUrl) return <div className="ow-card"><h2>Kunden einladen</h2><p className="ow-muted ow-mt-2">Die öffentliche Adresse ist noch nicht konfiguriert. Der Anmeldelink ist deshalb nicht verfügbar.</p></div>;
   return (
     <section className="ow-card ow-card--flat ow-stack" aria-labelledby="ow-join-title">
