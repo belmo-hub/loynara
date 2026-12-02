@@ -106,6 +106,8 @@ export type MeResponse = {
   /** The active location's colour (#RRGGBB) for card previews. Owner only, like the brand read; absent for managers and cashiers. */
   brandColor?: string;
   publicBaseUrl: string;
+  /** No new cards before the shop's first checkout (new Fassung, live billing): the Tresenschild and join link wait. */
+  awaitsAbo?: boolean;
   locale?: "de" | "fr";
   programSlug: string;
   programId?: string;

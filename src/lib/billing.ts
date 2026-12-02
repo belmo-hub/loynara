@@ -86,6 +86,28 @@ export async function checkoutFirst(tx: Transaction | typeof db, tenantId: strin
   return row.first === true;
 }
 
+/**
+ * Founder, 2 Dec („block until paid“): a shop on the Fassung without the free month takes no new cards until its first
+ * checkout is done; an older Fassung is unchanged. Only with live billing: without it nobody can pay (development, preview, demo).
+ */
+export async function awaitsAbo(tx: Transaction | typeof db, tenantId: string) {
+  if (!stripeEnabled()) return false;
+  const { rows: [row] } = await tx.execute<{ waiting: boolean }>(sql`select ${checkoutFirstSql(tenantId)}
+    and exists (select 1 from subscriptions s where s.tenant_id = ${tenantId} and s.status in ('manual_pending', 'pending_checkout')) as waiting`);
+  return row.waiting === true;
+}
+/** Marketing, 2 Dec: what a guest sees on /join and gets from enrolment while the shop awaits its Abo. */
+export const AWAITS_ABO = { title: "Dieses Programm hat noch nicht begonnen.", text: "Eine Karte kannst du hier noch nicht erstellen. Frage beim nächsten Besuch am Tresen nach." } as const;
+export async function joinAwaitsAbo(slug: string) {
+  const [program] = await db.select({ tenantId: programs.tenantId }).from(programs).where(and(eq(programs.slug, slug), eq(programs.status, "active"))).limit(1);
+  return program ? awaitsAbo(db, program.tenantId) : false;
+}
+
+const checkoutState = async (tx: Transaction, tenantId: string, subscription: { status: string; providerSubscriptionId: string | null }) => {
+  const first = await checkoutFirst(tx, tenantId);
+  return { checkoutOpen: checkoutOpen(subscription, first), checkoutFirst: first };
+};
+
 export async function getBillingOverview(actorUserId: string, at = new Date()) {
   return db.transaction(async tx => {
     const tenantId = await ownerTenant(actorUserId, tx);
@@ -107,7 +129,7 @@ export async function getBillingOverview(actorUserId: string, at = new Date()) {
       locations: locationUsage, invoices, provider: subscription.provider, currentPeriodEnd: subscription.currentPeriodEnd,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd, graceUntil: subscription.graceUntil,
       // Live billing shows the amount Stripe will charge, from the same function as checkout; none before a plan is set.
-      liveBilling: stripeEnabled(), charge: planCharge(subscription), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, checkoutOpen: checkoutOpen(subscription), checkoutFirst: await checkoutFirst(tx, tenantId), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
+      liveBilling: stripeEnabled(), charge: planCharge(subscription), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, ...await checkoutState(tx, tenantId, subscription), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
       fixtureAvailable: billingFixtureAvailable(),
       countingRule: stripeEnabled()
         ? "Aktive Karten sind nicht geschlossene Mitgliedschaften je Standort. Der Monatsbetrag ist der Standortpreis mal die Zahl der Standorte."
