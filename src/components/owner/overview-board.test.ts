@@ -425,6 +425,11 @@ describe("wieder da oder neu auf Empfehlung (ENG-095)", () => {
     // „Als Nächstes“ already offers the bonus (cards away, bonus off): „Vorschlag“ is left out, the offer stands once.
     state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2 });
     state.loads["/api/merchant/analytics/location"] = ok(analytics({ winback: { enabled: false, inWindow: 0 }, winbackSetting: { enabled: false, days: 30 } }));
+    // While „Als Nächstes“ is still being chosen (referrals loading), no „Vorschlag“ either: it would flash and go (Design, #390).
+    const referrals = state.loads["/api/merchant/referrals"];
+    delete state.loads["/api/merchant/referrals"];
+    expect(showing([row("loc-1", null)])).not.toContain("Vorschlag");
+    state.loads["/api/merchant/referrals"] = referrals;
     const once = showing([row("loc-1", null)]);
     expect(once.match(/Willkommen-zurück-Bonus einschalten/g)).toHaveLength(1);
     expect(once).toMatch(/data-ow="next"[^]*>Willkommen-zurück-Bonus einschalten<svg/);
