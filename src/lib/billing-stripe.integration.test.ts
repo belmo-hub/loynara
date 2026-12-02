@@ -1003,10 +1003,10 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
 });
 
 describe("which Fassung a shop is on (no free month, Legal 2 Dec)", () => {
-  const flags = async (s: Awaited<ReturnType<typeof shop>>) => ({
-    owner: (await getBillingOverview(s.ownerId)).checkoutFirst,
-    operator: (await operatorOverview(s.operatorId)).billing.find(row => row.tenantId === s.tenantId)!.checkoutFirst,
-  });
+  const flags = async (s: Awaited<ReturnType<typeof shop>>) => {
+    setEnv({ PLATE_OPERATOR_USER_IDS: s.operatorId });
+    return { owner: (await getBillingOverview(s.ownerId)).checkoutFirst, operator: (await operatorOverview(s.operatorId)).billing.find(row => row.tenantId === s.tenantId)!.checkoutFirst };
+  };
   it("checks out first only by the shop's first 'register' acceptance on the new Fassung", async () => {
     const paper = await shop(); // an invited owner or a paper contract: no acceptance
     expect(await flags(paper)).toEqual({ owner: false, operator: false });
