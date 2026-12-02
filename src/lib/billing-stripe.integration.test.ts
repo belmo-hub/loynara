@@ -66,10 +66,13 @@ function fakeStripe() {
     if (method === "POST" && path === "/billing_portal/sessions") return { url: "https://billing.stripe.com/p/session/test_portal" };
     if (method === "GET" && (match = /^\/subscriptions\/([^/]+)$/.exec(path))) return structuredClone(subs.get(match[1])) ?? notFound();
     if (method === "POST" && (match = /^\/subscriptions\/([^/]+)$/.exec(path))) { const sub = subs.get(match[1]); if (sub && "cancel_at" in params) sub.cancel_at = params.cancel_at ? Number(params.cancel_at) : null; if (sub && "cancel_at_period_end" in params) sub.cancel_at_period_end = params.cancel_at_period_end === "true";
-      for (let i = 0; sub && `items[${i}][quantity]` in params; i++) {
+      const periodEnd = sub?.items.data[0].current_period_end ?? 0;
+      for (let i = 0; sub && (`items[${i}][id]` in params || `items[${i}][price]` in params); i++) {
         const found = sub.items.data.find(item => item.id === params[`items[${i}][id]`]);
-        if (found) found.quantity = Number(params[`items[${i}][quantity]`]);
-        else sub.items.data.push({ id: `si_test${++next}`, price: { id: params[`items[${i}][price]`] }, quantity: Number(params[`items[${i}][quantity]`]), current_period_end: sub.items.data[0].current_period_end });
+        if (found && params[`items[${i}][deleted]`] === "true") sub.items.data.splice(sub.items.data.indexOf(found), 1);
+        else if (params[`items[${i}][id]`] && !found) throw new DomainError("PROVIDER_ERROR", "Stripe request failed (400, resource_missing)");
+        else if (found) found.quantity = Number(params[`items[${i}][quantity]`]);
+        else sub.items.data.push({ id: `si_test${++next}`, price: { id: params[`items[${i}][price]`] }, quantity: Number(params[`items[${i}][quantity]`]), current_period_end: periodEnd });
       }
       return sub ? structuredClone(sub) : {}; }
     if (method === "GET" && (match = /^\/invoices\/([^/]+)$/.exec(path))) return invoices.get(match[1]) ?? notFound();
@@ -601,7 +604,8 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
   const SECOND = { name: "Second counter", city: "Berlin", country: "DE" as const, timezone: "Europe/Berlin", programName: "Second card", programType: "stamp" as const, rulesText: "One stamp per confirmed checkout.", rewardTitle: "Tea", rewardCost: 5 };
   const booking = (tenantId: string, locationId: string, enabled: boolean, at = new Date()) => pool.query(
     "INSERT INTO booking_settings (tenant_id, location_id, enabled, updated_at) VALUES ($1, $2, $3, $4) ON CONFLICT (tenant_id, location_id) DO UPDATE SET enabled = $3, updated_at = $4", [tenantId, locationId, enabled, at]);
-  const update = (subscriptionId: string) => stripe.calls.filter(call => call.method === "POST" && call.path === `/subscriptions/${subscriptionId}` && "items[0][quantity]" in call.params).at(-1)?.params;
+  const update = (subscriptionId: string) => stripe.calls.filter(call => call.method === "POST" && call.path === `/subscriptions/${subscriptionId}` && ("items[0][id]" in call.params || "items[0][price]" in call.params)).at(-1)?.params;
+  const held = (fake: FakeSub) => fake.items.data.map(item => [item.price?.id, item.quantity]);
 
   it("charges 69 € for the location with Termin + Treue and 49 € for the other, as two checkout lines", async () => {
     const s = await checkoutShop();
@@ -630,14 +634,16 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     await booking(s.tenantId, s.locationId, true, on);
     expect((await runBillingJob()).quantities).toBe(1);
     // One update: Stripe credits the list price for the time it charges the termin price.
-    expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][quantity]": "0", "items[1][price]": "price_termin000001", "items[1][quantity]": "1", proration_behavior: "create_prorations", proration_date: String(Math.floor(on.getTime() / 1000)) });
-    expect(s.fake().items.data.map(item => [item.price?.id, item.quantity])).toEqual([["price_list00000001", 0], ["price_termin000001", 1]]);
+    expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "1", proration_behavior: "create_prorations", proration_date: String(Math.floor(on.getTime() / 1000)) });
+    expect(held(s.fake())).toEqual([["price_termin000001", 1]]);
     expect((await runBillingJob()).quantities).toBe(0);
     expect((await getBillingOverview(s.ownerId)).charge?.totalMinor).toBe(6900);
     await booking(s.tenantId, s.locationId, false);
     expect((await runBillingJob()).quantities).toBe(1);
-    const termin = s.fake().items.data[1].id;
-    expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][quantity]": "1", "items[1][id]": termin, "items[1][quantity]": "0", proration_behavior: "none" });
+    // Its one location back to the list price: the list item comes back, the termin item goes, from the next invoice.
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
+    expect(held(s.fake())).toEqual([["price_list00000001", 1]]);
+    expect((await runBillingJob()).quantities).toBe(0);
     expect((await getBillingOverview(s.ownerId)).charge).toMatchObject({ totalMinor: 4900, lines: [{ key: "list", quantity: 1 }] });
     expect((await getBillingOverview(s.ownerId)).locations[0].priceMinor).toBe(4900);
   });
@@ -648,16 +654,35 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, terms_version, avv_version, privacy_version, text_version) VALUES ($1, $2, $3, $4, '2026-11-20', '2026-11-20')", [s.ownerId, s.tenantId, BOOKING_TERMS_VERSION, BOOKING_AVV_VERSION]);
     await booking(other.tenantId, other.locationId, true);
     await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true });
-    expect(update(s.subscriptionId)).toMatchObject({ "items[0][quantity]": "0", "items[1][quantity]": "1", proration_behavior: "create_prorations" });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][deleted]": "true", "items[1][quantity]": "1", proration_behavior: "create_prorations" });
     expect(update(other.subscriptionId)).toBeUndefined();
     await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: false });
-    expect(update(s.subscriptionId)).toMatchObject({ "items[0][quantity]": "1", "items[1][quantity]": "0", proration_behavior: "none" });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
     // A Stripe failure leaves the switch standing; the daily job retries.
     stripe.failing.add(`/subscriptions/${s.subscriptionId}`);
     await expect(setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).resolves.toMatchObject({ enabled: true });
     stripe.failing.clear();
     expect(await runBillingJob()).toMatchObject({ quantities: 2 });
-    expect(s.fake().items.data.map(item => item.quantity)).toEqual([0, 1]);
+    expect(held(s.fake())).toEqual([["price_termin000001", 1]]);
+  });
+
+  it("a one-location shop with Termin + Treue from checkout holds only the termin item, and the daily job leaves it so", async () => {
+    const s = await checkoutShop();
+    await booking(s.tenantId, s.locationId, true);
+    await createStripeCheckout(s.ownerId);
+    expect(stripe.calls.find(call => call.path === "/checkout/sessions")!.params).toMatchObject({ "line_items[0][price]": "price_termin000001", "line_items[0][quantity]": "1" });
+    expect(stripe.calls.find(call => call.path === "/checkout/sessions")!.params).not.toHaveProperty("line_items[1][price]");
+    // Stripe makes the subscription from that checkout: one item, at the termin price.
+    const subscriptionId = `sub_test${randomUUID().replaceAll("-", "").slice(0, 12)}`, customer = (await sub(s.tenantId)).providerCustomerId!;
+    stripe.subs.set(subscriptionId, { id: subscriptionId, customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: seconds(START), metadata: { tenant_id: s.tenantId }, items: { data: [{ id: `si_${subscriptionId}`, price: { id: "price_termin000001" }, quantity: 1, current_period_end: seconds(PERIOD_END) }] } });
+    expect(await deliver(eventFor("customer.subscription.created", subscriptionId))).toEqual({ status: "applied" });
+    expect((await runBillingJob()).quantities).toBe(0);
+    expect(stripe.calls.some(call => call.method === "POST" && call.path.startsWith(`/subscriptions/${subscriptionId}`) && Object.keys(call.params).some(name => name.startsWith("items")))).toBe(false);
+    // A second location joins at the list price, pro rata from its start: the list item comes back.
+    await createAdditionalLocation(s.ownerId, SECOND);
+    expect((await runBillingJob()).quantities).toBe(1);
+    expect(update(subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][id]": `si_${subscriptionId}`, "items[1][quantity]": "1", proration_behavior: "create_prorations" });
+    expect(held(stripe.subs.get(subscriptionId)!)).toEqual([["price_termin000001", 1], ["price_list00000001", 1]]);
   });
 
   it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
@@ -665,7 +690,7 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     await db.update(subscriptions).set({ freeUntil: new Date(Date.now() + 10 * 86_400_000) }).where(eq(subscriptions.tenantId, s.tenantId));
     await booking(s.tenantId, s.locationId, true);
     await runBillingJob();
-    expect(update(s.subscriptionId)).toMatchObject({ "items[0][quantity]": "0", "items[1][quantity]": "1", proration_behavior: "none" });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][deleted]": "true", "items[1][quantity]": "1", proration_behavior: "none" });
     expect(update(s.subscriptionId)).not.toHaveProperty("proration_date");
   });
 

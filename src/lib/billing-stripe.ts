@@ -588,17 +588,18 @@ export async function syncQuantities(env: Env = process.env, tenantId?: string) 
   for (const shop of running) {
     const items = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data;
     const terminItem = items.find(item => item.price?.id === env[PLANS.termin.priceEnv]);
-    const item = items.find(other => other !== terminItem) ?? items[0];
+    // Either item may be missing: a shop whose every location has Termin + Treue holds no list item (CTO review, 3 Dec).
+    const listItem = items.find(other => other !== terminItem);
     const want = planCharge({ activeLocationCount: shop.locations, currency: "EUR" }, await terminLocations(db, shop.tenantId))!;
-    const termin = want.lines.find(line => line.key === "termin")?.quantity ?? 0;
-    const had = terminItem?.quantity ?? 0;
-    if (item.quantity === shop.locations - termin && had === termin) continue;
+    const termin = want.lines.find(line => line.key === "termin")?.quantity ?? 0, list = shop.locations - termin;
+    const had = terminItem?.quantity ?? 0, hadList = listItem?.quantity ?? 0;
+    if (hadList === list && had === termin) continue;
     // K-09 (ENG-123): a location added later pays from its own start day, pro rata in the shop's running billing month, on the
     // shop's one invoice; it gets no free month, also when it starts inside the shop's free month. Fewer locations change the
     // quantity from the next invoice on.
-    const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), item.current_period_start ?? 0);
-    if (!terminItem && termin === 0) {
-      await client("POST", `/subscription_items/${item.id}`, item.quantity < shop.locations
+    const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), items[0].current_period_start ?? 0);
+    if (listItem && !terminItem && termin === 0) {
+      await client("POST", `/subscription_items/${listItem.id}`, listItem.quantity < shop.locations
         ? { quantity: String(shop.locations), proration_behavior: "create_prorations", proration_date: String(since) }
         : { quantity: String(shop.locations), proration_behavior: "none" });
       quantities += 1;
@@ -609,13 +610,18 @@ export async function syncQuantities(env: Env = process.env, tenantId?: string) 
     // next billing month. Both items change in one update, so Stripe credits the list price for the time it charges the termin price.
     // The operator's switch syncs at once, so updated_at is the switch time. shortcut: if that sync failed, the daily retry reads
     // updated_at, which an owner's setup save in between moves later (in the shop's favour); record the switch time if that matters.
-    const grew = item.quantity + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
+    const grew = hadList + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
     const prorate = grew || (switchedOn && !free);
     const from = Math.max(since, switchedOn && shop.newestTermin ? Math.floor(new Date(shop.newestTermin).getTime() / 1000) : 0);
+    // Each price's item: kept with its new quantity, added with the verified price, or deleted at zero (Stripe keeps no empty item).
+    const lines: Record<string, string> = {};
+    for (const [key, current, quantity] of [["list", listItem, list], ["termin", terminItem, termin]] as const) {
+      const at = `items[${Object.keys(lines).length / 2}]`;
+      if (current) Object.assign(lines, quantity > 0 ? { [`${at}[id]`]: current.id, [`${at}[quantity]`]: String(quantity) } : { [`${at}[id]`]: current.id, [`${at}[deleted]`]: "true" });
+      else if (quantity > 0) Object.assign(lines, { [`${at}[price]`]: (await verifiedPrice(key)).id, [`${at}[quantity]`]: String(quantity) });
+    }
     await client("POST", `/subscriptions/${shop.subscriptionId}`, {
-      "items[0][id]": item.id, "items[0][quantity]": String(shop.locations - termin),
-      ...(terminItem ? { "items[1][id]": terminItem.id } : { "items[1][price]": (await verifiedPrice("termin")).id }), "items[1][quantity]": String(termin),
-      ...(prorate ? { proration_behavior: "create_prorations", proration_date: String(from) } : { proration_behavior: "none" }),
+      ...lines, ...(prorate ? { proration_behavior: "create_prorations", proration_date: String(from) } : { proration_behavior: "none" }),
     });
     quantities += 1;
   }
