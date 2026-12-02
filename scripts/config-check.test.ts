@@ -19,7 +19,7 @@ const googleKeyJson = (identity: Record<string, string> = {}) => JSON.stringify(
 const deliveredGoogleKey = (identity?: Record<string, string>) => Buffer.from(googleKeyJson(identity)).toString("base64");
 
 // Synthetic placeholders shaped like Stripe identifiers; none is a real credential. Open sign-up needs live billing (no free month).
-const LIVE_BILLING: NodeJS.ProcessEnv = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_live_${"x".repeat(24)}`, STRIPE_WEBHOOK_SECRET: `whsec_${"y".repeat(32)}`, STRIPE_PRICE_LIST: "price_list00000001", BILLING_PRODUCTION_APPROVED: "true", BILLING_VAT_MODE: "kleinunternehmer" };
+const LIVE_BILLING: Record<string, string> = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_live_${"x".repeat(24)}`, STRIPE_WEBHOOK_SECRET: `whsec_${"y".repeat(32)}`, STRIPE_PRICE_LIST: "price_list00000001", BILLING_PRODUCTION_APPROVED: "true", BILLING_VAT_MODE: "kleinunternehmer" };
 
 describe("production configuration gate", () => {
   const safe: NodeJS.ProcessEnv = {
