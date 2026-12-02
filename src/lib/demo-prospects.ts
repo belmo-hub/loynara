@@ -202,7 +202,7 @@ export async function runQueuedImport(env: Env = process.env, fetchShops: () => 
  */
 export async function saveShops(shops: readonly OsmShop[], createdBy: string, city = IMPORT_CITY) {
   return db.transaction(async tx => {
-    const existing = await tx.select({ id: demoProspects.id, osmId: demoProspects.osmId, name: demoProspects.name, source: demoProspects.source, templateSource: demoProspects.templateSource, address: demoProspects.address, website: demoProspects.website })
+    const existing = await tx.select({ id: demoProspects.id, osmId: demoProspects.osmId, name: demoProspects.name, source: demoProspects.source, templateSource: demoProspects.templateSource, address: demoProspects.address, website: demoProspects.website, rewardTitle: demoProspects.rewardTitle })
       .from(demoProspects).where(sql`lower(${demoProspects.city}) = lower(${city})`);
     type Row = (typeof existing)[number];
     const byOsm = new Map(existing.filter(row => row.osmId).map(row => [row.osmId!, row]));
@@ -213,10 +213,10 @@ export async function saveShops(shops: readonly OsmShop[], createdBy: string, ci
       const row = byOsm.get(shop.osmId) ?? (named && !named.osmId ? named : undefined);
       if (!row) {
         if (named) continue;
-        const [added] = await tx.insert(demoProspects).values({ name: shop.name, city, address: shop.address, website: shop.website, osmId: shop.osmId, source: "osm", templateId: shop.templateId, templateSource: "osm", createdBy })
+        const [added] = await tx.insert(demoProspects).values({ name: shop.name, city, address: shop.address, website: shop.website, osmId: shop.osmId, source: "osm", templateId: shop.templateId, templateSource: "osm", rewardTitle: shop.rewardTitle ?? null, createdBy })
           .onConflictDoNothing().returning({ id: demoProspects.id });
         if (!added) continue;
-        const saved = { id: added.id, osmId: shop.osmId, name: shop.name, source: "osm", templateSource: "osm", address: shop.address, website: shop.website };
+        const saved = { id: added.id, osmId: shop.osmId, name: shop.name, source: "osm", templateSource: "osm", address: shop.address, website: shop.website, rewardTitle: shop.rewardTitle ?? null };
         byOsm.set(shop.osmId, saved); byName.set(key, saved); count++;
         continue;
       }
@@ -225,7 +225,8 @@ export async function saveShops(shops: readonly OsmShop[], createdBy: string, ci
       await tx.update(demoProspects).set({
         osmId: shop.osmId,
         ...(fromMap ? { address: shop.address, website: shop.website, ...(rename ? { name: shop.name } : {}) } : { address: row.address ?? shop.address, website: row.website ?? shop.website }),
-        ...(row.templateSource === "default" || row.templateSource === "osm" ? { templateId: shop.templateId, templateSource: "osm" } : {}),
+        // A reward typed by the operator stays; an empty one takes the map's (rows saved before 2 Dec had none).
+        ...(row.templateSource === "default" || row.templateSource === "osm" ? { templateId: shop.templateId, templateSource: "osm", ...(row.rewardTitle === null && shop.rewardTitle ? { rewardTitle: shop.rewardTitle } : {}) } : {}),
       }).where(eq(demoProspects.id, row.id));
       if (rename) { byName.delete(row.name.toLowerCase()); row.name = shop.name; byName.set(key, row); }
       byOsm.set(shop.osmId, row); count++;

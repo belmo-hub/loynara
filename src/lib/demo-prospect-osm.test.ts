@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchKasselShops, KASSEL_QUERY, osmShops, OVERPASS_URLS, templateFor } from "./demo-prospect-osm";
+import { fetchKasselShops, KASSEL_QUERY, osmShops, OVERPASS_URLS, rewardFor, templateFor } from "./demo-prospect-osm";
 import { findProspects } from "./demo-prospect-search";
 import { SHOP_TEMPLATES } from "./shop-templates";
 
@@ -28,6 +28,33 @@ describe("OSM tags to shop template (scope change 1 Dec 2026)", () => {
   ])("%j → %s", (tags, template) => {
     expect(templateFor(tags)).toBe(template);
     expect(SHOP_TEMPLATES.map(t => t.id)).toContain(template);
+  });
+});
+
+describe("OSM tags to a fitting reward (founder, 2 Dec: not „Pizza aufs Haus“ everywhere)", () => {
+  it.each([
+    [{ amenity: "restaurant", name: "Pizzeria Roma" }, undefined],
+    [{ amenity: "fast_food", cuisine: "pizza;kebab" }, undefined],
+    [{ amenity: "fast_food", cuisine: "kebab" }, "Döner aufs Haus"],
+    [{ amenity: "fast_food", name: "Bosporus Döner" }, "Döner aufs Haus"],
+    [{ amenity: "cafe", cuisine: "turkish" }, "Döner aufs Haus"],
+    [{ amenity: "fast_food", cuisine: "burger" }, "Burger aufs Haus"],
+    [{ amenity: "fast_food", cuisine: "falafel" }, "Falafel aufs Haus"],
+    [{ amenity: "restaurant", cuisine: "sushi;japanese" }, "Sushi aufs Haus"],
+    [{ amenity: "restaurant", cuisine: "greek" }, "Hauptgericht aufs Haus"],
+    [{ amenity: "fast_food", cuisine: "asian" }, "Menü aufs Haus"],
+    [{ amenity: "ice_cream" }, "Eisbecher aufs Haus"],
+    [{ shop: "pastry" }, "Stück Kuchen aufs Haus"],
+    [{ amenity: "pub" }, "Getränk aufs Haus"],
+    [{ shop: "kiosk" }, "Getränk aufs Haus"],
+    [{ shop: "florist" }, "Blumenstrauß gratis"],
+    [{ amenity: "cafe" }, undefined],
+    [{ shop: "hairdresser" }, undefined],
+    [{ shop: "clothes" }, undefined],
+  ])("%j → %s", (tags, reward) => {
+    expect(rewardFor(tags)).toBe(reward);
+    // Every reward fits the field the demo checks (2 to 180 characters).
+    if (reward) expect(reward.length).toBeGreaterThanOrEqual(2);
   });
 });
 
@@ -61,7 +88,7 @@ describe("Overpass answer", () => {
     const fetcher = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(new Response("busy", { status: 504 }))
       .mockResolvedValueOnce(Response.json({ elements: [element(9, { name: "Eiscafé", amenity: "ice_cream" })] }));
-    expect(await fetchKasselShops(fetcher, 0)).toEqual([{ osmId: "node/9", name: "Eiscafé", address: null, website: null, templateId: "cafe" }]);
+    expect(await fetchKasselShops(fetcher, 0)).toEqual([{ osmId: "node/9", name: "Eiscafé", address: null, website: null, templateId: "cafe", rewardTitle: "Eisbecher aufs Haus" }]);
     expect(fetcher).toHaveBeenCalledTimes(2);
     const [url, init] = fetcher.mock.calls[0];
     expect(url).toBe(OVERPASS_URLS[0]);

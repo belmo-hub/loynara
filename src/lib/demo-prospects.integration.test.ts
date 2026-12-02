@@ -276,6 +276,18 @@ describe("„Bearbeiten“ (PR C)", () => {
     expect(await started.json()).toEqual({ name: "Pizzeria Roma Kassel", hoursLeft: 24 });
   });
 
+  it("takes the map's reward on import and on a later import of an older row, but never over one the operator typed", async () => {
+    await saveShops([{ osmId: "node/1", name: "Bosporus", address: null, website: null, templateId: "pizzeria", rewardTitle: "Döner aufs Haus" }, { osmId: "node/2", name: "Alte Bar", address: null, website: null, templateId: "other" }], operator);
+    const ids = Object.fromEntries((await pool.query("SELECT name, id FROM demo_prospects")).rows.map(r => [r.name, r.id]));
+    expect(await sources(ids.Bosporus)).toMatchObject({ reward_title: "Döner aufs Haus" });
+    expect(await sources(ids["Alte Bar"])).toMatchObject({ reward_title: null });
+    await saveShops([{ osmId: "node/2", name: "Alte Bar", address: null, website: null, templateId: "other", rewardTitle: "Getränk aufs Haus" }], operator);
+    expect(await sources(ids["Alte Bar"])).toMatchObject({ reward_title: "Getränk aufs Haus" });
+    expect((await patch(ids.Bosporus, { rewardTitle: "Dürüm gratis" })).status).toBe(200);
+    await saveShops([{ osmId: "node/1", name: "Bosporus", address: null, website: null, templateId: "pizzeria", rewardTitle: "Döner aufs Haus" }], operator);
+    expect(await sources(ids.Bosporus)).toMatchObject({ reward_title: "Dürüm gratis" });
+  });
+
   it("a name-only edit keeps the name through the next import; a new website queues the logo fetch again", async () => {
     await saveShops([{ osmId: "node/1", name: "Pizzeria Roma", address: "Markt 1", website: "https://roma.example/", templateId: "pizzeria" }], operator);
     const [{ id }] = (await pool.query("SELECT id FROM demo_prospects")).rows;
