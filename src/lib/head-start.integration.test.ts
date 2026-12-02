@@ -37,7 +37,7 @@ async function user() {
   await pool.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, false)', [id, "Synthetic staff", `${id}@example.test`]);
   return id;
 }
-const shop = (userId: string, programType: "stamp" | "points" = "stamp", rewardCost = 10) => createMerchant({ userId, businessName: `Synthetic Start Café ${randomUUID().slice(0, 6)}`, city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Kaffeekarte", programType, rulesText: "Ein Stempel pro Kaffee.", rewardTitle: "Kaffee gratis", rewardCost });
+const shop = (userId: string, programType: "stamp" | "points" = "stamp", rewardCost = 10) => createMerchant({ userId, businessName: `Synthetic Start Café ${randomUUID().replace(/\d/g, "").slice(0, 6)}`, city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Kaffeekarte", programType, rulesText: "Ein Stempel pro Kaffee.", rewardTitle: "Kaffee gratis", rewardCost });
 /** A shop whose owner gives the Startbonus at sign-up. */
 async function headStartShop(amount = 2, programType: "stamp" | "points" = "stamp", rewardCost = 10) {
   const owner = await user();
