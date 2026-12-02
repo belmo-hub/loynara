@@ -36,7 +36,7 @@ type TemplatePreview = { result: string; from: string | null; to: string; ready:
 type Awaiting = { tenantId: string; tenant: string; location: string; city: string; inviteId: string; email: string; expiresAt: Date | string; status: "pending" | "accepted" | "revoked" | "expired" };
 type Invitation = { tenant: string; email: string; link: string; qr: string; expiresAt: string };
 const INVITE_STATUS = { pending: "Einladung offen", accepted: "Konto angelegt, Einrichtung offen", revoked: "Einladung widerrufen", expired: "Einladung abgelaufen" } as const;
-type Billing = { tenantId: string; tenant: string; status: string; currency: string; started: boolean; cancelling: boolean; lastFreeDay: string | null; ownerName: string | null; ownerEmail: string | null; city: string | null };
+type Billing = { tenantId: string; tenant: string; status: string; currency: string; started: boolean; cancelling: boolean; checkoutFirst: boolean; lastFreeDay: string | null; ownerName: string | null; ownerEmail: string | null; city: string | null };
 type FreeMonth = { tenantId: string; shop: string; locations: string[]; lastFreeDay: string; sent: boolean };
 type Contract = { tenantId: string; tenant: string; ownerEmail: string | null; acceptedAt: string; endDate: string | null; addresses: string[] };
 type Numbers = { shops: number; live: number; freeMonth: number; paying: number; failed: number; open: number; ended: number; newThisWeek: number; monthlyMinor: number };
@@ -257,7 +257,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     </Card> : null}
 
     <Card as="section" aria-labelledby="op-billing">
-      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat. Am Go-live-Tag die Abrechnung starten: Der erste Monat ist kostenlos.`} />
+      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat. Neue Geschäfte schließen das Abo vor dem Go-live im Inhaberbereich ab. Geschäfte mit einer älteren Fassung: am Go-live-Tag die Abrechnung starten, ihr erster Monat ist kostenlos.`} />
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
         {billing.filter(b => b.currency === "EUR").map(b => <li key={b.tenantId} style={{ display: "grid", gap: 4 }}>
           <span><strong>{b.tenant}</strong> · <Badge tone={b.status === "active" ? "success" : "neutral"}>{BILLING_STATUS[b.status] ?? b.status}</Badge></span>
@@ -266,6 +266,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
               ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button variant="danger" loading={busy} onClick={() => void endFreeMonth(b.tenantId)}>Vertrag zum {b.lastFreeDay} beenden, ohne Rechnung</Button><Button variant="quiet" onClick={() => setEndFor(null)}>Zurück</Button></div>
               : <div><Button variant="quiet" onClick={() => setEndFor(b.tenantId)}>Gekündigt im kostenlosen Monat</Button></div>) : null}</div>
             : b.started ? null
+              : b.checkoutFirst ? <span className="ow-muted">Abo noch nicht abgeschlossen: Der Inhaber schließt es vor dem Go-live im Inhaberbereich ab.</span>
               : startFor === b.tenantId
                 ? <form style={{ display: "grid", gap: 8 }} onInput={fields.onInput} noValidate onSubmit={event => { event.preventDefault(); if (fields.check(event.currentTarget)) void startBilling(b.tenantId); }}>
                   <p className="ow-muted">Rechnungsempfänger (wie in der Pilotvereinbarung):</p>

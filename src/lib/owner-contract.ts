@@ -1,8 +1,11 @@
 // ENG-277: the documents an owner accepts at open sign-up (Legal, 20 Nov 2026). A new text gets a new version and „Stand“;
-// the repo history keeps the old one. The sentence on /register has its own version, like JOIN_CONSENT_TEXT_VERSION.
-export const OWNER_TERMS = { version: "2026-11-22", stand: "22. November 2026", href: "/vertragsbedingungen" } as const;
+// the repo history keeps the old one. 2026-12-09 (no free month) is a placeholder: it takes the ship date. The sentence on /register has its own version, like JOIN_CONSENT_TEXT_VERSION.
+/** The first Fassung without the free month (Legal, 2 Dec 2026): shops whose 'register' acceptance is this or later pay by
+ *  checkout before go-live; older Fassungen and paper contracts keep the free month. Placeholder: takes the ship date. */
+export const NO_FREE_MONTH_TERMS = "2026-12-09";
+export const OWNER_TERMS = { version: "2026-12-09", stand: "9. Dezember 2026", href: "/vertragsbedingungen" } as const;
 export const OWNER_AVV = { version: "2026-11-20", stand: "20. November 2026", href: "/avv" } as const;
-export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-11-20";
+export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-12-09";
 /** Sent by /register with the sentence's version; staff coming from an invitation see no sentence and send none. */
 export const SIGNUP_ACCEPTANCE_HEADER = "x-loynara-acceptance";
 
