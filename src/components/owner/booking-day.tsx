@@ -84,7 +84,7 @@ export function BookingDay({ readOnly = false }: { readOnly?: boolean } = {}) {
           <p>{subLine(date, today)}</p></div>
         {ready && !readOnly && <div className="ow-row ow-dayactions">{setup.data.settings?.enabled && <button type="button" className="ow-btn ow-btn--primary" disabled={!shown} onClick={() => { setFlash(null); setNewOpen(true); }}>Termin eintragen</button>}<button type="button" className="ow-btn ow-btn--secondary" disabled={!shown} onClick={() => { setFlash(null); setBlockOpen("new"); }}>Zeit blocken</button></div>}
       </header>
-      {ready && setup.data.settings?.goalText && <p className="ow-muted">Dein Ziel: {setup.data.settings.goalText}</p>}
+      {ready && setup.data.settings?.enabled && setup.data.settings.goalText && <p className="ow-muted">Dein Ziel: {setup.data.settings.goalText}</p>}
       {blockedCount > 0 && <div><button type="button" className="ow-link ow-link--block" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: "var(--weight-strong)", cursor: "pointer" }} onClick={() => { setFlash(null); setBlockedOpen(true); }}>
         Gesperrt: {blockedCount === 1 ? "1 Kunde" : `${blockedCount} Kunden`}</button></div>}
 
@@ -100,7 +100,7 @@ export function BookingDay({ readOnly = false }: { readOnly?: boolean } = {}) {
         <Notice tone="info" actions={<Link className="ow-btn ow-btn--sm ow-btn--primary" href="/merchant/termine/einrichten">Jetzt einrichten</Link>}>Richte zuerst Leistungen und Zeiten ein.</Notice>
       )}
       {setup.state === "ok" && setup.data.settings && !setup.data.settings.enabled && (
-        <Notice>Online-Termine sind aus. Gebuchte Termine bleiben hier, bis sie vorbei sind.</Notice>
+        <Notice>Online-Termine sind aus. Gebuchte Termine bleiben hier und unter Mehr im Export „Termine für Excel“.</Notice>
       )}
       {/* While a booked message waits for its day, the totals line keeps its place, so arriving it pushes nothing under the
           tab bar (Design r2, 26 Nov: WebKit painted it ~20 ms after the message was placed). */}

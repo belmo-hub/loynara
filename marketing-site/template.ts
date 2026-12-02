@@ -5,7 +5,7 @@ import { homeBody } from './src/home.js';
 import { subPageBody, type SubPage } from './src/pages.js';
 
 const TITLE = 'Loynara: Die Stempelkarte für deinen Tresen';
-const DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. Dein Team bestätigt jeden Stempel. ${SITE.price.amount} € pro Monat und Standort, erster Monat gratis.`;
+const DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. Dein Team bestätigt jeden Stempel. ${SITE.price.amount} € pro Monat und Standort, ohne Einrichtungsgebühr.`;
 // The share preview says what the page title says; its entry sentence follows the release gate like the page's.
 const SOCIAL_DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. ${E.social}. Dein Team bestätigt jeden Stempel.`;
 const mark = '<img src="/assets/loynara-mark.svg" width="32" height="32" alt=""><span class="wordmark">Loynara</span>';
