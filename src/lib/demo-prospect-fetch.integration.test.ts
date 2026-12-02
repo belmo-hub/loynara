@@ -99,6 +99,8 @@ beforeEach(async () => {
     "cdn.test/logo-wide.png": { type: "image/png", body: green },
     "cdn.test/svg-ref": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/ref.svg">') },
     "cdn.test/ref.svg": { type: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><image href='https://intranet.test/a.png' width='300' height='300'/></svg>" },
+    "cdn.test/svg-utf16": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/u16.svg">') },
+    "cdn.test/u16.svg": { type: "image/svg+xml", body: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("<svg xmlns='http://www.w3.org/2000/svg' width='300' height='300'><rect width='300' height='300' fill='#2B4A66'/></svg>", "utf16le")]) },
     "cdn.test/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="https://shop.test/touch.png?v=1&amp;x=2">') },
     "notls.test/": { type: "text/html", body: page('<link rel="apple-touch-icon" href="/t.png">') },
     "notls.test/t.png": { type: "image/png", body: touch },
@@ -142,6 +144,7 @@ describe("Logo from the shop's website", () => {
     const logo = await websiteLogo("https://cdn.test/img-logo", transport);
     expect(await sharp(Buffer.from(logo!.split(",")[1], "base64")).metadata()).toMatchObject({ format: "png", width: 600 }); // the schema.org SVG
     expect(await websiteLogo("https://cdn.test/svg-ref", transport)).toBeNull();
+    expect(await websiteLogo("https://cdn.test/svg-utf16", transport)).toBeNull();
     expect(await websiteLogo("https://cdn.test/gone/deep/page", transport)).toMatch(/^data:image\/png/);
   });
 
@@ -157,6 +160,10 @@ describe("Logo from the shop's website", () => {
     expect(pageIsTheShop("<p>Salon Aziz, Hamburg</p>", "Salon Aziz", null)).toBe(false);
     expect(pageIsTheShop("<p>Bella, Kassel</p>", "Bella", null)).toBe(false); // one word needs the street
     expect(pageIsTheShop("<p>Bella, Kölnische Straße 5, Kassel</p>", "Bella", "Kölnische Straße 5")).toBe(true);
+    expect(pageIsTheShop("<p>Hair Lounge – Filialen in Berlin, Kassel, Köln</p>", "Hair Lounge", "Wilhelmsstraße 3")).toBe(false); // known address, street missing
+    const started = performance.now();
+    for (const piece of ["<script", "<", "<style "]) expect(pageIsTheShop(piece.repeat(Math.ceil(2_000_000 / piece.length)), "Salon Aziz", null)).toBe(false);
+    expect(performance.now() - started).toBeLessThan(2000);
     expect(await guessedLogo("Salon Aziz", null, transport)).toMatch(/^data:image\/png/);
     expect(await guessedLogo("Bella", "Friedrich-Ebert-Straße 1", transport)).toBeNull();
     expect(await guessedLogo("Kiosk Nord", null, transport)).toBeNull(); // Hamburg, not this shop

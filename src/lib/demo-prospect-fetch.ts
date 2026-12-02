@@ -127,8 +127,10 @@ const HTML = (type: string) => type === "text/html" || type === "application/xht
  * a link to another file) is refused rather than rendered.
  */
 async function asPng(type: string, body: Buffer) {
+  // A UTF-16 file would hide its references from the text check below.
+  if (type === "image/svg+xml" && (body.includes(0) || body.subarray(0, 2).equals(Buffer.from([0xfe, 0xff])) || body.subarray(0, 2).equals(Buffer.from([0xff, 0xfe])))) throw new Error("SVG not UTF-8");
   if (type === "image/svg+xml" && /<image\b|<!ENTITY|<xi:include|(?:xlink:)?href\s*=\s*["'](?!#)|@import|url\(\s*["']?(?!#)/i.test(body.toString("utf8"))) throw new Error("SVG with references");
-  return sharp(body, { limitInputPixels: 25_000_000, animated: false }).resize({ width: 600, withoutEnlargement: type !== "image/svg+xml" }).png().toBuffer();
+  return sharp(body, { limitInputPixels: 25_000_000, animated: false }).resize({ width: 600, withoutEnlargement: type !== "image/svg+xml" }).png().timeout({ seconds: 5 }).toBuffer();
 }
 
 /** A server that speaks no TLS or has a broken certificate, not a refusal or a blocked address. */
@@ -186,14 +188,16 @@ export function guessedSites(name: string): string[] {
 
 /**
  * The guessed page belongs to this shop only if it names Kassel and the shop; a one-word name (Kiosk, Bella) also needs
- * the street, so a namesake elsewhere or a parked domain never lends its logo.
+ * the street (and so does every shop whose address the map knows), so a namesake elsewhere never lends its logo.
  */
 export function pageIsTheShop(html: string, name: string, address: string | null) {
-  const text = fold(html.replace(/<script\b[\s\S]*?<\/script>|<style\b[\s\S]*?<\/style>/gi, " ").replace(/<[^>]+>/g, " "));
+  // Linear only: the page is a stranger's (a guessed domain); the first 300 KB hold the name and address of any real shop page.
+  const text = fold(html.slice(0, 300_000).replace(/<[^<>]*>/g, " "));
   const flatText = text.replace(/ /g, ""), words = fold(name).split(" ").filter(Boolean);
   const street = fold((address ?? "").replace(/\s*\d+\s*[a-z]?$/i, "")).replace(/ /g, "").replace(/strasse$/, "str");
   const hasStreet = street.length >= 4 && flatText.includes(street);
-  return /\bkassel\b/.test(text) && words.length > 0 && flatText.includes(words.join("")) && (words.length > 1 || hasStreet);
+  // With an address the street must match too, so a chain or directory page listing Kassel never lends its logo.
+  return /\bkassel\b/.test(text) && words.length > 0 && flatText.includes(words.join("")) && (address ? hasStreet : words.length > 1);
 }
 
 /** The logo of a shop without a website: the first guessed address that is reachable and is this shop's page. */
