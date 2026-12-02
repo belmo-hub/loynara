@@ -165,7 +165,7 @@ export const BOOKING_AVV_MISSING = "Dieses Geschäft hat die Vertragsbedingungen
 /** The plan gate: turns online booking on or off for one location. Writes only `enabled`; a missing row starts with the defaults. */
 export async function setBookingEnabled(input: { actorUserId: string; env: Record<string, string | undefined>; tenantId: string; locationId: string; enabled: boolean }) {
   if (!z.uuid().safeParse(input.tenantId).success || !z.uuid().safeParse(input.locationId).success) throw new DomainError("NOT_FOUND", "Standort nicht gefunden");
-  return db.transaction(async tx => {
+  const result = await db.transaction(async tx => {
     await assertPlateOperator(tx, input.actorUserId, input.env);
     const [shop] = await tx.select({ id: locations.id }).from(locations).where(and(eq(locations.id, input.locationId), eq(locations.tenantId, input.tenantId)));
     if (!shop) throw new DomainError("NOT_FOUND", "Standort nicht gefunden");
@@ -175,4 +175,9 @@ export async function setBookingEnabled(input: { actorUserId: string; env: Recor
       .onConflictDoUpdate({ target: [bookingSettings.tenantId, bookingSettings.locationId], set: { enabled: input.enabled, updatedAt: new Date() } });
     return { tenantId: input.tenantId, locationId: input.locationId, enabled: input.enabled };
   });
+  // ENG-382 (Legal § 8): the price follows the switch now, not at the next daily run, so a switch-off on the billing month's last
+  // day reaches Stripe before the next invoice. A failure is left to the daily job; the switch itself stands.
+  const { syncQuantities } = await import("./billing-stripe");
+  await syncQuantities(process.env, input.tenantId).catch(error => console.error(`Billing: Stripe quantities not synced for tenant ${input.tenantId} after the booking switch (${error instanceof Error && "code" in error ? String(error.code) : "error"}); the daily billing job retries`));
+  return result;
 }

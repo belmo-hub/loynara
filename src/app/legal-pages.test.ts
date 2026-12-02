@@ -186,8 +186,8 @@ describe("owner sign-up acceptance", () => {
     // Every sign-up from this Fassung on is recorded on it, and an older /register text (with the free month) is refused.
     expect(OWNER_TERMS.version >= NO_FREE_MONTH_TERMS).toBe(true);
     expect(SIGNUP_ACCEPTANCE_TEXT_VERSION >= NO_FREE_MONTH_TERMS).toBe(true);
-    // Legal (2 Dec): the booking Fassung is later than the no-free-month one, so a shop on that Fassung never passes the booking gate.
-    expect(BOOKING_TERMS_VERSION > NO_FREE_MONTH_TERMS && OWNER_TERMS.version >= BOOKING_TERMS_VERSION).toBe(true);
+    // Legal (3 Dec): shipped together, both texts carry the same day; shipped apart, booking's day is later on its own.
+    expect(OWNER_TERMS.version >= BOOKING_TERMS_VERSION && BOOKING_TERMS_VERSION >= NO_FREE_MONTH_TERMS).toBe(true);
     // No free month (Legal, legal-ops/2026-12-02-no-free-month-wording.md, variant B): checkout makes the Starttag;
     // shops that accepted an older Fassung keep its first-month rules.
     expect(html).toContain(`<p>(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt. Starttag ist der Tag, an dem der Betrieb im Inhaberbereich das Abo abschließt (§ 3 Abs. 3). Erst danach schaltet der Anbieter das erste Programm frei; tut er das nach dem Starttag, schreibt er dem Betrieb das Entgelt für die Tage dazwischen gut. Jeder Abrechnungsmonat beginnt am Kalendertag des Starttags; hat ein Monat diesen Tag nicht, am letzten Tag des Monats.</p>`);

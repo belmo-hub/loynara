@@ -568,12 +568,23 @@ export async function runBillingJob(env: Env = process.env) {
     catch (error) { console.error(`Billing: Stripe end not synced for tenant ${shop.tenantId} (${error instanceof Error && "code" in error ? String(error.code) : "error"}); retried tomorrow`); }
   }
   const credited = await creditOwedGuarantees();
+  const quantities = await syncQuantities(env);
+  return { quantities, credited, ends };
+}
+
+/**
+ * Stripe's items equal the shop's locations: the list price for each, the termin price for each with „Termin + Treue“. Run
+ * daily for every running shop, and at once for one shop when the operator switches booking (ENG-382, Legal § 8: a switch-off
+ * on the billing month's last day must reach Stripe before the next invoice). Returns how many subscriptions changed.
+ */
+export async function syncQuantities(env: Env = process.env, tenantId?: string) {
+  if (!stripeEnabled(env)) return 0;
   let quantities = 0;
   // The subqueries name the outer row in full: a bare tenant_id resolved to their own table and read every shop's locations.
   const running = await db.select({ tenantId: subscriptions.tenantId, subscriptionId: subscriptions.providerSubscriptionId, locations: subscriptions.activeLocationCount, freeUntil: subscriptions.freeUntil,
     newestLocation: sql<Date>`(SELECT max(p.created_at) FROM billing_location_plans p WHERE p.tenant_id = "subscriptions"."tenant_id")`,
     newestTermin: sql<Date | null>`(SELECT max(b.updated_at) FROM booking_settings b JOIN billing_location_plans p ON p.tenant_id = b.tenant_id AND p.location_id = b.location_id WHERE b.tenant_id = "subscriptions"."tenant_id" AND b.enabled)` })
-    .from(subscriptions).where(and(eq(subscriptions.provider, "stripe"), eq(subscriptions.status, "active"), isNotNull(subscriptions.providerSubscriptionId)));
+    .from(subscriptions).where(and(eq(subscriptions.provider, "stripe"), eq(subscriptions.status, "active"), isNotNull(subscriptions.providerSubscriptionId), tenantId ? eq(subscriptions.tenantId, tenantId) : undefined));
   for (const shop of running) {
     const items = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data;
     const terminItem = items.find(item => item.price?.id === env[PLANS.termin.priceEnv]);
@@ -594,10 +605,10 @@ export async function runBillingJob(env: Env = process.env) {
       continue;
     }
     // ENG-382, Vertragsbedingungen § 3 (5): switched on, the termin price applies from that day and the difference for the rest
-    // of the month is prorated onto the next invoice, never inside the free month (§ 3 (1)); switched off, it applies from the
+    // of the month is prorated onto the next invoice, never inside an older Fassung's free month (§ 2 (2) sentence 3); switched off, it applies from the
     // next billing month. Both items change in one update, so Stripe credits the list price for the time it charges the termin price.
-    // shortcut: the switch day is booking_settings.updated_at, which an owner's setup save before the next run also moves (later: in the
-    // shop's favour), and a location added and another switched within one day share one proration date; record the switch time if that matters.
+    // The operator's switch syncs at once, so updated_at is the switch time. shortcut: if that sync failed, the daily retry reads
+    // updated_at, which an owner's setup save in between moves later (in the shop's favour); record the switch time if that matters.
     const grew = item.quantity + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
     const prorate = grew || (switchedOn && !free);
     const from = Math.max(since, switchedOn && shop.newestTermin ? Math.floor(new Date(shop.newestTermin).getTime() / 1000) : 0);
@@ -608,5 +619,5 @@ export async function runBillingJob(env: Env = process.env) {
     });
     quantities += 1;
   }
-  return { quantities, credited, ends };
+  return quantities;
 }

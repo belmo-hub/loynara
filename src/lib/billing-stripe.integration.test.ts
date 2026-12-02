@@ -10,10 +10,10 @@ import { operatorProgramme, requestCancellation, withdrawCancellation } from "./
 import { contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
 import { getBillingOverview, joinAwaitsAbo } from "./billing";
-import { operatorOverview } from "./operator";
+import { operatorOverview, setBookingEnabled } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
-import { NO_FREE_MONTH_TERMS } from "./owner-contract";
+import { BOOKING_AVV_VERSION, BOOKING_TERMS_VERSION, NO_FREE_MONTH_TERMS } from "./owner-contract";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Stripe billing tests require looplocal_test");
 
@@ -640,6 +640,24 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][quantity]": "1", "items[1][id]": termin, "items[1][quantity]": "0", proration_behavior: "none" });
     expect((await getBillingOverview(s.ownerId)).charge).toMatchObject({ totalMinor: 4900, lines: [{ key: "list", quantity: 1 }] });
     expect((await getBillingOverview(s.ownerId)).locations[0].priceMinor).toBe(4900);
+  });
+
+  it("the operator's switch reaches Stripe at once, for that shop only, so a switch-off on the month's last day beats the invoice (Legal § 8)", async () => {
+    const other = await subscribed();
+    const s = await subscribed(); // the last shop's operator is the one the env names
+    await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, terms_version, avv_version, privacy_version, text_version) VALUES ($1, $2, $3, $4, '2026-11-20', '2026-11-20')", [s.ownerId, s.tenantId, BOOKING_TERMS_VERSION, BOOKING_AVV_VERSION]);
+    await booking(other.tenantId, other.locationId, true);
+    await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][quantity]": "0", "items[1][quantity]": "1", proration_behavior: "create_prorations" });
+    expect(update(other.subscriptionId)).toBeUndefined();
+    await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: false });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][quantity]": "1", "items[1][quantity]": "0", proration_behavior: "none" });
+    // A Stripe failure leaves the switch standing; the daily job retries.
+    stripe.failing.add(`/subscriptions/${s.subscriptionId}`);
+    await expect(setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).resolves.toMatchObject({ enabled: true });
+    stripe.failing.clear();
+    expect(await runBillingJob()).toMatchObject({ quantities: 2 });
+    expect(s.fake().items.data.map(item => item.quantity)).toEqual([0, 1]);
   });
 
   it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
