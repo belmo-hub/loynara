@@ -18,7 +18,7 @@ import { CHALLENGE_VISITS, challengeBonusRange, challengeFor, challengeSentence,
 import { challengeProgress, recentVisitDays } from "./challenges";
 import { hiddenSurfaces, surfaceHidden } from "./pilot-surfaces";
 import { germanDate } from "./programme-end-date";
-import { birthdayRule, contentRefusal, JOIN_CONSENT_TEXT_VERSION, winbackRule } from "./wallet-message-rules";
+import { birthdayRule, contentRefusal, JOIN_CONSENT_TEXT_VERSION, winbackBonusMax, winbackRule } from "./wallet-message-rules";
 import { enqueueWalletProgramRefresh, scheduleWalletProgramRefresh } from "./wallet/enqueue";
 import { walletAvailability } from "./wallet/capability";
 import { passFastEnv } from "./wallet/template-bindings";
@@ -57,6 +57,8 @@ export const merchantInput = z.object({
   googlePlaceId: placeId.optional(), // the shop search's pick (ENG-323); never its name or address
   logoData: z.string().max(3_000_000).optional(),
   effectiveDate: z.iso.date().optional(),
+  // Sales review 3, CTO D1–D5 (3 Dec): the retention extras the owner accepted or changed in setup. Absent: today's defaults.
+  extras: z.object({ welcomeBonus: z.number().int().min(0), welcomeBonusAt: z.enum(["first_award", "enrollment"]).optional(), winback: z.boolean(), almost: z.boolean() }).strict().optional(),
 });
 
 const placeFields = ({ googlePlaceId }: { googlePlaceId?: string }) => googlePlaceId ? { googlePlaceId, placeLocationFetchedAt: new Date() } : {};
@@ -71,6 +73,7 @@ export function slugOf(name: string) { return name.toLowerCase().normalize("NFKD
 export async function createMerchant(raw: z.input<typeof merchantInput>, { newShop = true, requireAcceptance = false } = {}) {
   const input = merchantInput.parse(raw);
   if (unsafeShopName(input.businessName)) throw new DomainError("INVALID_SHOP_NAME", SHOP_NAME_REFUSAL);
+  checkSetupExtras(input);
   const earningMode = input.earningMode ?? "manual";
   if (input.programType === "stamp" && earningMode !== "manual") throw new DomainError("INVALID_EARNING_MODE", "Stamp programmes use manual earning");
   checkRulesText(input.programType, earningMode, input.rulesText);
@@ -122,6 +125,19 @@ export async function createMerchant(raw: z.input<typeof merchantInput>, { newSh
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+/** The setup's extras, by the rules Programm saves them with (updateProgramExtras): checked before anything is written. */
+function checkSetupExtras({ extras, programType, rewardCost }: z.output<typeof merchantInput>) {
+  if (!extras) return;
+  if (extras.welcomeBonus > (programType === "stamp" ? 3 : 50)) throw new DomainError("INVALID_WELCOME_BONUS", "Welcome bonus is 0 to 3 stamps or 0 to 50 points");
+  if (extras.welcomeBonusAt !== undefined && !experienceFlag("HEAD_START_ENABLED")) throw new DomainError("INVALID_INPUT", "Diese Einstellung gibt es hier noch nicht.");
+  const cap = headStartCap(programType, [rewardCost]);
+  if (extras.welcomeBonusAt === "enrollment" && extras.welcomeBonus > cap) throw new DomainError("INVALID_HEAD_START", cap ? HEAD_START_COPY.overCap(withUnit(cap, programType)) : `${HEAD_START_COPY.tooSmall}.`);
+}
+const setupExtras = ({ extras, programType, rewardCost }: z.output<typeof merchantInput>) => extras ? {
+  welcomeBonus: extras.welcomeBonus, ...(extras.welcomeBonusAt ? { welcomeBonusAt: extras.welcomeBonusAt } : {}),
+  winbackEnabled: extras.winback, winbackBonus: winbackBonusMax(programType, rewardCost), almostEnabled: extras.almost,
+} : {};
+
 /** The shop and its first location, as the setup creates them. `slug` is the demo's own (lib/demo); otherwise generated. */
 export async function insertShop(tx: Transaction, input: z.output<typeof merchantInput>, logoData: string | null, slug?: string) {
   const suffix = randomCode(5).toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -153,7 +169,7 @@ export async function startProgramme(tx: Transaction, tenantId: string, location
   // Never backdated (Legal, ENG-099 3c): a card maps to the rule version in force when it joined. A start date that has
   // begun (today's, by default) counts from now, as every later version does; a future one stays.
   const start = input.effectiveDate ? new Date(`${input.effectiveDate}T00:00:00Z`) : undefined;
-  const [program] = await tx.insert(programs).values({ tenantId, locationId: location.id, slug: `${slugOf(input.programName)}-${suffix}`, name: input.programName, type: input.programType, earningMode, pointsPerCurrencyUnit: input.pointsPerCurrencyUnit ?? 1, rulesText: input.rulesText, effectiveAt: start && start > new Date() ? start : undefined }).returning();
+  const [program] = await tx.insert(programs).values({ tenantId, locationId: location.id, slug: `${slugOf(input.programName)}-${suffix}`, name: input.programName, type: input.programType, earningMode, pointsPerCurrencyUnit: input.pointsPerCurrencyUnit ?? 1, rulesText: input.rulesText, effectiveAt: start && start > new Date() ? start : undefined , ...setupExtras(input) }).returning();
   await tx.insert(programRuleVersions).values({ tenantId, programId: program.id, version: 1, name: program.name, type: program.type, rulesText: program.rulesText, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, effectiveAt: program.effectiveAt });
   const [reward] = await tx.insert(rewards).values({ tenantId, programId: program.id }).returning();
   await tx.insert(rewardVersions).values({ tenantId, rewardId: reward.id, version: 1, title: input.rewardTitle, cost: input.rewardCost });
