@@ -13,6 +13,8 @@ async function named(page: Page) {
   await weiter(page);
 }
 
+const CARD_TYPE_FINAL = "Die Kartenart kannst du nach der Einrichtung nicht mehr ändern.";
+
 test("an operator draft whose location repeats the shop name is named after the city (ENG-336)", async ({ page }) => {
   let payload: Record<string, unknown> | undefined;
   await page.route("**/api/me", route => route.fulfill({ json: { userId: "synthetic-owner", tenantId: null, publicBaseUrl: "http://localhost:3000",
@@ -52,6 +54,8 @@ test("guided setup walks four questions, validates inline and previews the card 
   await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Stempelkarte/ })).toBeChecked();
   await expect(page.getByText("Wer bestätigt?")).toBeVisible();
+  // Sales review 6: the card type's finality is asked at the review step, not right before „Weiter“ here.
+  await expect(page.getByText(CARD_TYPE_FINAL)).toHaveCount(0);
   await expect(page.getByLabel("Regeltext für Kunden")).toHaveValue("Pro bestätigtem Besuch vergibt das Team Stempel an der Kasse.");
   // ENG-099 3c: into points by purchase amount the field becomes the optional extra rules and starts empty.
   await page.getByLabel("Regeltext für Kunden").fill("Ein Stempel pro Heißgetränk.");
@@ -78,6 +82,7 @@ test("guided setup walks four questions, validates inline and previews the card 
 
   // Step 4: the card preview and the answers; nothing was sent yet. Back returns a step with the input kept.
   await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
+  await expect(page.getByText(CARD_TYPE_FINAL)).toBeVisible();
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("8 Stempel → Kaffee aufs Haus");
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("Ein Stempel pro Heißgetränk.");
   await page.goBack();
@@ -137,7 +142,8 @@ test("review submits the picked place's point and programme fields", async ({ pa
   await expect(page.locator(".ow-options").getByRole("img", { name: "Google Maps" })).toBeVisible();
   await expect(page.getByRole("status").filter({ hasText: "2 Vorschläge" })).toHaveCount(1);
   // Design's review: a press on the list's padding keeps it open; the list closes when focus leaves and comes back with it.
-  await page.locator(".ow-options").click({ position: { x: 2, y: 2 } });
+  // The top padding past the rounded corner: at (2, 2) the corner's clip leaves the press to the field behind the list.
+  await page.locator(".ow-options").click({ position: { x: 24, y: 2 } });
   await expect(page.getByRole("listbox")).toBeVisible();
   await expect(search).toBeFocused();
   await search.press("Tab");

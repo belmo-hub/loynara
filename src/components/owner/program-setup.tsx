@@ -168,7 +168,7 @@ export function ProgramSetup() {
         </>}
         {step === 1 && <>
           <Choices name="su-type" label="Sammelart" value={f.type} saved="" onChange={type => earn(type as ProgramKind, f.mode)} options={[
-            { value: "stamp", label: "Stempelkarte", sub: "Ein Stempel pro Einkauf oder Produkt, bestätigt von deinem Team.", icon: Stamp },
+            { value: "stamp", label: "Stempelkarte", sub: "Ein Stempel pro Einkauf oder Produkt. Gut bei ähnlich großen Einkäufen.", icon: Stamp },
             { value: "points", label: "Punktekarte", sub: "Punkte nach Einkaufswert oder von Hand. Gut bei unterschiedlich großen Einkäufen.", icon: Coins },
           ]} />
           {points && <>
@@ -188,11 +188,10 @@ export function ProgramSetup() {
               <div role="status" aria-live="polite">{example.ok ? <p><strong>{euro(example.amountMinor, currency)}</strong> ergeben <strong>{withUnit(example.points, "points")}</strong>.</p> : example.message ? <p className="ow-error">{example.message}</p> : <p className="ow-hint">Rechnet genau wie später die Kasse.</p>}</div>
             </Field>
           </>}
-          <Field panel id="su-rules" label={extras ? EXTRA_RULES_LABEL : "Regeltext für Kunden"} error={err("rules")} hint={extras ? SETUP_EXTRA_RULES_HINT : "Vorschlag aus deiner Auswahl. Du kannst ihn frei ändern. Prämien stehen automatisch auf der Karte und bei der Anmeldung. Schreib sie hier nicht dazu, dann bleibt alles aktuell."}>
+          <Field panel id="su-rules" label={extras ? EXTRA_RULES_LABEL : "Regeltext für Kunden"} error={err("rules")} hint={extras ? SETUP_EXTRA_RULES_HINT : RULES_HINT}>
             <textarea id="su-rules" className="ow-textarea" rows={4} value={rulesText} maxLength={3000} placeholder={RULE_PLACEHOLDER[kind]} onChange={event => set({ rules: event.target.value, rulesEdited: true })} {...invalid("rules")} />
           </Field>
           <p className="ow-hint"><strong>Wer bestätigt?</strong> {confirmSentence(f.type, effectiveMode, !owner.hiddenSurfaces.includes("nfc"))}</p>
-          <p className="ow-hint">Die Kartenart kannst du nach der Einrichtung nicht mehr ändern.</p>
         </>}
         {step === 2 && <>
           <Choices name="su-preset" label="Deine erste Prämie" value={f.preset} saved="" onChange={choose}
@@ -214,7 +213,7 @@ export function ProgramSetup() {
             <CardLinePreview label="So sieht deine Karte aus" shop={f.businessName.trim()} brandColor={HEX.test(f.brandColor) ? f.brandColor : undefined} rules={shownRules}>{reward}</CardLinePreview>
           </div>
           <ul className="ow-rows">
-            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)]] as const).map(([Icon, title, sub]) => (
+            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [points ? Coins : Stamp, "Kartenart", cardTypeLine(f.type, effectiveMode)], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)]] as const).map(([Icon, title, sub]) => (
               <li key={title}><div className="ow-prog-row"><span className="ow-prog-icon"><Icon size={22} aria-hidden="true" /></span><span className="ow-prog-main"><span className="ow-prog-text"><strong>{title}</strong><small>{sub}</small></span></span></div></li>
             ))}
           </ul>
@@ -246,6 +245,19 @@ export function ProgramSetup() {
     </div>
   );
 }
+
+/** Step 2's rule hint (Marketing, 3 Dec): one line, the rewards need not be written here. */
+const RULES_HINT = "Die Prämien kommen automatisch dazu.";
+
+/**
+ * Step 4's „Kartenart“ row (sales review 6, Design 3 Dec): the card type is fixed after setup, so it is said here where
+ * the owner reviews it, not as the last line before „Weiter“.
+ */
+function cardTypeLine(type: ProgramKind, mode: EarningMode) {
+  const kind = type === "stamp" ? "Stempelkarte" : mode === "purchase" ? "Punktekarte nach Einkaufswert" : "Punktekarte von Hand";
+  return `${kind}. ${CARD_TYPE_FINAL}`;
+}
+const CARD_TYPE_FINAL = "Die Kartenart kannst du nach der Einrichtung nicht mehr ändern.";
 
 /** One field: on a panel of its own for a step's question (screen 19), plain inside „Weitere Einstellungen“. */
 function Field({ id, label, error, hint, panel = false, children }: { id: string; label: string; error?: string; hint?: string; panel?: boolean; children: ReactNode }) {
