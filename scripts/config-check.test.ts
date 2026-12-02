@@ -18,6 +18,9 @@ const googleKeyJson = (identity: Record<string, string> = {}) => JSON.stringify(
 });
 const deliveredGoogleKey = (identity?: Record<string, string>) => Buffer.from(googleKeyJson(identity)).toString("base64");
 
+// Synthetic placeholders shaped like Stripe identifiers; none is a real credential. Open sign-up needs live billing (no free month).
+const LIVE_BILLING: Record<string, string> = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_live_${"x".repeat(24)}`, STRIPE_WEBHOOK_SECRET: `whsec_${"y".repeat(32)}`, STRIPE_PRICE_LIST: "price_list00000001", STRIPE_PRICE_TERMIN: "price_termin000001", BILLING_PRODUCTION_APPROVED: "true", BILLING_VAT_MODE: "kleinunternehmer" };
+
 describe("production configuration gate", () => {
   const safe: NodeJS.ProcessEnv = {
     NODE_ENV: "production",
@@ -44,15 +47,24 @@ describe("production configuration gate", () => {
 
   describe("invite-gated staff sign-up (approved for the pilot, default off)", () => {
     // The AVV rule (ENG-277) has its own test below; these pin the invite rules with a complete AVV.
-    const invitation = (flag: string | undefined, registration: string | undefined = "false") => productionConfigIssues({ ...safe, STAFF_INVITE_SIGNUP_ENABLED: flag, PUBLIC_REGISTRATION_ENABLED: registration }, { contractOpen: false });
+    const invitation = (flag: string | undefined, registration: string | undefined = "false") => productionConfigIssues({ ...safe, ...LIVE_BILLING, STAFF_INVITE_SIGNUP_ENABLED: flag, PUBLIC_REGISTRATION_ENABLED: registration }, { contractOpen: false });
 
     // ENG-277 (Reviewer F-1): the gate reads the same fill-ins /avv renders.
     it("refuses open sign-up while the AVV has open fill-ins, and allows it once none is left", () => {
       const issue = expect.stringMatching(/requires the AVV page without open fill-ins/);
-      expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: "true" }, { contractOpen: true })).toEqual([issue]);
-      expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: "true" }, { contractOpen: false })).toEqual([]);
+      expect(productionConfigIssues({ ...safe, ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true" }, { contractOpen: true })).toEqual([issue]);
+      expect(productionConfigIssues({ ...safe, ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true" }, { contractOpen: false })).toEqual([]);
       // The default reads AVV_FILL_INS: nothing is open any more.
-      expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: "true" })).toEqual([]);
+      expect(productionConfigIssues({ ...safe, ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true" })).toEqual([]);
+    });
+
+    // Founder, 2 Dec („No, block until paid“): a new shop pays at checkout before its programme starts, so open sign-up
+    // without live billing would let shops start that can never pay (Reviewer, no-free-month review).
+    it("refuses open sign-up without live billing; closed sign-up needs none", () => {
+      const issue = "PUBLIC_REGISTRATION_ENABLED=true requires LIVE_BILLING_ENABLED=true: a new shop pays at checkout before its programme starts";
+      for (const billing of [undefined, "false"]) expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: "true", LIVE_BILLING_ENABLED: billing }, { contractOpen: false })).toEqual([issue]);
+      expect(productionConfigIssues({ ...safe, ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true" }, { contractOpen: false })).toEqual([]);
+      for (const registration of ["false", undefined]) expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: registration }, { contractOpen: false })).toEqual([]);
       for (const registration of ["false", undefined]) expect(productionConfigIssues({ ...safe, PUBLIC_REGISTRATION_ENABLED: registration }, { contractOpen: true })).toEqual([]);
       expect(hasOpenMarks({ a: "Firma GmbH", b: "[[UV-01: offen]]" })).toBe(true);
       expect(hasOpenMarks({ a: "Firma GmbH", b: "SCC" })).toBe(false);
@@ -506,7 +518,7 @@ describe("production startup gate as a process", () => {
   // in AVV_FILL_INS makes this test fail together with the start.
   it("starts with public registration on while invite sign-up is off or unset, now that the AVV has no open fill-ins", async () => {
     expect(hasOpenMarks()).toBe(false);
-    for (const extra of [{ PUBLIC_REGISTRATION_ENABLED: "true" }, { PUBLIC_REGISTRATION_ENABLED: "true", STAFF_INVITE_SIGNUP_ENABLED: "false" }]) {
+    for (const extra of [{ ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true" }, { ...LIVE_BILLING, PUBLIC_REGISTRATION_ENABLED: "true", STAFF_INVITE_SIGNUP_ENABLED: "false" }]) {
       const result = await guard(extra);
       expect(result.output, JSON.stringify(extra)).toContain("Production configuration gate passed.");
       expect(result.code).toBe(0);

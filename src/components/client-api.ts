@@ -106,12 +106,18 @@ export type MeResponse = {
   /** The active location's colour (#RRGGBB) for card previews. Owner only, like the brand read; absent for managers and cashiers. */
   brandColor?: string;
   publicBaseUrl: string;
+  /** No new cards before the shop's first checkout (new Fassung, live billing): the Tresenschild and join link wait. */
+  awaitsAbo?: boolean;
   locale?: "de" | "fr";
   programSlug: string;
   /** Online booking switched on at this location by the operator (ENG-201); every booking surface hides without it. */
   bookingEnabled?: boolean;
   /** Booking on, or off with open appointments still ahead: the day view and its export stay (read-only when off). */
   bookingShown?: boolean;
+  /** ENG-339, owners of shops that signed up online only (absent otherwise): when the business accepted the Fassung with „Termin + Treue“, or null. */
+  bookingContractsAcceptedAt?: string | null;
+  /** With the fields above: the Fassungen (versions, YYYY-MM-DD) the stored acceptance names, or null. */
+  bookingContractsFassung?: { terms: string; avv: string } | null;
   programId?: string;
   programType: "stamp" | "points";
   earningMode?: "manual" | "purchase";

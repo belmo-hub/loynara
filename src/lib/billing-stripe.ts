@@ -3,7 +3,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { billingHandoffs, billingLocationPlans, billingWebhookEvents, programs, subscriptions, tenants } from "@/db/schema";
-import { ownerTenant, terminLocations } from "./billing";
+import { checkoutFirst, ownerTenant, terminLocations } from "./billing";
 import { DomainError } from "./loyalty";
 import { assertPlateOperator } from "./plates";
 import { isBillingMonthEnd, nextBillingMonthEnd } from "./contract-end";
@@ -171,6 +171,8 @@ export async function startBilling(input: { actorUserId: string; env: Env; tenan
     let sub = await lockedSubscription(tx, input.tenantId);
     // shortcut: one free month per shop, ever; a restart after a cancellation goes through the owner's checkout. Add a restart path if shops come back.
     if (sub.providerSubscriptionId || sub.freeUntil) throw new DomainError("BILLING_STATE", "Die Abrechnung für dieses Geschäft wurde schon gestartet.");
+    // The free month belongs to the older Fassungen only (Legal, 2 Dec); a newer shop starts by its owner's checkout.
+    if (await checkoutFirst(tx, sub.tenantId)) throw new DomainError("BILLING_STATE", "Dieses Geschäft schließt das Abo vor dem Go-live im Inhaberbereich ab. Ein kostenloser Monat gilt dafür nicht.");
     if (sub.currency !== "EUR") throw new DomainError("PLAN_UNAVAILABLE", "Tarife gibt es nur in Euro. Bitte prüfe die Währung des Geschäfts.");
     if (!isPlanCode(sub.planCode)) sub = await applyPlan(tx, sub.tenantId, "list");
     const charge = planCharge(sub, await terminLocations(tx, sub.tenantId))!;
@@ -209,7 +211,7 @@ export async function createStripeCheckout(actorUserId: string, at = new Date())
   return db.transaction(async tx => {
     const tenantId = await ownerTenant(actorUserId, tx);
     let sub = await lockedSubscription(tx, tenantId);
-    if (!checkoutOpen(sub)) throw new DomainError("BILLING_STATE", "Für dieses Geschäft läuft bereits ein Abo oder die Abrechnung startet mit dem Go-live.");
+    if (!checkoutOpen(sub, await checkoutFirst(tx, tenantId))) throw new DomainError("BILLING_STATE", "Für dieses Geschäft läuft bereits ein Abo oder die Abrechnung startet mit dem Go-live.");
     const charge = planCharge(sub, await terminLocations(tx, tenantId));
     if (!charge) throw new DomainError("PLAN_UNAVAILABLE", "Tarife gibt es nur in Euro. Bitte wende dich an den Support.");
     if (!isPlanCode(sub.planCode)) sub = await applyPlan(tx, sub.tenantId, "list");
