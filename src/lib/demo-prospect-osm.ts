@@ -14,7 +14,7 @@ export const KASSEL_QUERY = `[out:json][timeout:55];area["boundary"="administrat
   + `(nwr["shop"~"^(${SHOPS})$"]["name"](area.city);nwr["amenity"~"^(${AMENITIES})$"]["name"](area.city););out tags;`;
 
 type Tags = Record<string, string | undefined>;
-export type OsmShop = { osmId: string; name: string; address: string | null; website: string | null; templateId: string };
+export type OsmShop = { osmId: string; name: string; address: string | null; website: string | null; templateId: string; rewardTitle?: string };
 
 const list = (value: string | undefined) => (value ?? "").toLowerCase().split(";").map(part => part.trim());
 const FAST_FOOD = ["pizza", "kebab", "doner", "döner", "burger", "falafel", "turkish"];
@@ -27,6 +27,28 @@ export function templateFor(tags: Tags): string {
   if (amenity === "fast_food" || amenity === "restaurant" || list(tags.cuisine).some(c => FAST_FOOD.includes(c))) return "pizzeria";
   if (amenity === "cafe" || amenity === "ice_cream" || ["bakery", "pastry", "confectionery", "ice_cream"].includes(shop ?? "")) return "cafe";
   return "other";
+}
+
+const DRINKS = ["kiosk", "convenience", "beverages", "tobacco"];
+
+/**
+ * A reward that fits the kitchen or the counter, so a döner shop is not offered „Pizza aufs Haus“ (founder, 2 Dec).
+ * Undefined keeps the template's own reward (pizza, coffee, haircut, nails, „Dankeschön“).
+ */
+export function rewardFor(tags: Tags): string | undefined {
+  const { shop, amenity } = tags, name = tags.name ?? "", cuisine = list(tags.cuisine);
+  if (cuisine.includes("pizza") || /pizz/i.test(name)) return undefined;
+  if (cuisine.some(c => ["kebab", "doner", "döner", "turkish"].includes(c)) || /d[öo]ner|kebab/i.test(name)) return "Döner aufs Haus";
+  if (cuisine.includes("burger")) return "Burger aufs Haus";
+  if (cuisine.includes("falafel")) return "Falafel aufs Haus";
+  if (cuisine.includes("sushi")) return "Sushi aufs Haus";
+  if (amenity === "restaurant") return "Hauptgericht aufs Haus";
+  if (amenity === "fast_food") return "Menü aufs Haus";
+  if (amenity === "ice_cream" || shop === "ice_cream") return "Eisbecher aufs Haus";
+  if (shop === "pastry" || shop === "confectionery") return "Stück Kuchen aufs Haus";
+  if (amenity === "bar" || amenity === "pub" || DRINKS.includes(shop ?? "")) return "Getränk aufs Haus";
+  if (shop === "florist") return "Blumenstrauß gratis";
+  return undefined;
 }
 
 /** A website as typed in OSM („www.x.de“ too); anything that is not an http(s) address is dropped. */
@@ -54,7 +76,7 @@ export function osmShops(body: unknown): OsmShop[] {
     if (tags.brand || tags["brand:wikidata"]) continue;
     const street = tags["addr:street"]?.trim();
     shops.push({ osmId: `${element.type}/${element.id}`, name, address: street ? `${street} ${tags["addr:housenumber"]?.trim() ?? ""}`.trim() : null,
-      website: website(tags.website ?? tags["contact:website"]), templateId: templateFor(tags) });
+      website: website(tags.website ?? tags["contact:website"]), templateId: templateFor(tags), rewardTitle: rewardFor(tags) });
   }
   return shops;
 }
