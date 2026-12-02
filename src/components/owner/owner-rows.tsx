@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, ChevronLeft, CircleHelp, type LucideIcon } from "lucide-react";
-import { Children, isValidElement, useId, useState, type ReactNode } from "react";
+import { Children, isValidElement, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet } from "@/components/ui/sheet";
 import { GuardedLink } from "./owner-shell";
@@ -27,7 +27,7 @@ export function PageTitle({ back, title, lead }: { back?: { label: ReactNode; hr
 
 /** A link with `href` (a file with `download`), a button with `onClick`, otherwise a plain row. */
 export type RowProps = { icon: LucideIcon; title: ReactNode; sub?: ReactNode; value?: ReactNode; big?: boolean; off?: boolean; href?: string; download?: boolean; onClick?: () => void;
-  /** A state on its own line under the text (the 55 chip rule): ok for a state, warn for a to-do. */ chip?: { label: string; warn?: boolean };
+  /** A state on its own line under the text, 4 below it (the 55 chip rule): ok for a state, warn for a to-do. */ chip?: { label: string; warn?: boolean };
   /** Outlined after its page saved (Design rule 10). */ saved?: boolean };
 
 export function Row({ icon: Icon, title, sub, value, big, off, href, download, onClick, chip, saved }: RowProps) {
@@ -35,11 +35,10 @@ export function Row({ icon: Icon, title, sub, value, big, off, href, download, o
   const body = <>
     <span className="ow-prog-icon"><Icon size={22} aria-hidden="true" /></span>
     <span className="ow-prog-main">
-      <span className="ow-prog-text"><strong>{title}</strong>{sub && <small>{sub}</small>}</span>
+      <span className="ow-prog-text"><strong>{title}</strong>{sub && <small>{sub}</small>}{chip && <span className={`ow-chip ow-chip--${chip.warn ? "warn" : "ok"}`}><OwnerIcon name={chip.warn ? "alert" : "check"} size={16} />{chip.label}</span>}</span>
       {value != null && value !== "" && <span className="ow-prog-value" data-big={big || undefined} data-off={off || undefined}>{value}</span>}
     </span>
     {opens && <ArrowRight className="ow-prog-arrow" size={22} aria-hidden="true" />}
-    {chip && <span className="ow-prog-chip"><span className={`ow-chip ow-chip--${chip.warn ? "warn" : "ok"}`}><OwnerIcon name={chip.warn ? "alert" : "check"} size={14} />{chip.label}</span></span>}
   </>;
   if (href) return download ? <a className="ow-prog-row" href={href} download>{body}</a> : <GuardedLink className="ow-prog-row" href={href} data-saved={saved || undefined}>{body}</GuardedLink>;
   if (onClick) return <button type="button" className="ow-prog-row" onClick={onClick}>{body}</button>;
@@ -57,9 +56,25 @@ export function Band({ icon: Icon, title, sub, href, onClick }: { icon: LucideIc
 }
 
 /** A confirmation as a screen of its own (Programm 28/30): the question, what happens, the action filled and „Abbrechen“ under it. */
-export function Confirm({ title, back, action, busyAction, busy, danger = true, disabled = false, onConfirm, onCancel, children }: { title: string; back: string; action: string; busyAction?: string; busy: boolean; danger?: boolean; disabled?: boolean; onConfirm: () => void; onCancel: () => void; children: ReactNode }) {
+/** Opens with the focus on its heading, as the other owner steps do, and Esc goes back like „Abbrechen“. */
+/** `inline`: the actions stay in flow under the text, for a page without the owner tab bar (/operator). */
+export function Confirm({ title, back, action, busyAction, busy, danger = true, disabled = false, inline = false, onConfirm, onCancel, children }: { title: string; back: ReactNode; action: string; busyAction?: string; busy: boolean; danger?: boolean; disabled?: boolean; inline?: boolean; onConfirm: () => void; onCancel: () => void; children: ReactNode }) {
+  const page = useRef<HTMLDivElement>(null);
+  const cancel = useRef(onCancel), working = useRef(busy);
+  useEffect(() => { cancel.current = onCancel; working.current = busy; });
+  useEffect(() => {
+    const heading = page.current?.querySelector<HTMLElement>("h1");
+    heading?.setAttribute("tabindex", "-1");
+    // Inline (inside a long page, /operator): Safari has no scroll anchoring, so the back link and title come into view first.
+    if (page.current?.classList.contains("ow-qpage--inline")) page.current.scrollIntoView({ block: "start" });
+    heading?.focus({ preventScroll: true });
+    // Not while a dialog or sheet is open over it: that one takes its own Esc.
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape" && !event.defaultPrevented && !working.current && !document.querySelector("dialog[open]")) cancel.current(); };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, []);
   return (
-    <div className="ow-page ow-qpage">
+    <div ref={page} className={`ow-page ow-qpage${inline ? " ow-qpage--inline" : ""}`}>
       <PageTitle back={{ label: back, onClick: onCancel }} title={title} />
       <div className="ow-q">
         {children}
@@ -73,10 +88,10 @@ export function Confirm({ title, back, action, busyAction, busy, danger = true, 
 }
 
 /** The white card for the one number that matters (the Übersicht's board): its label, the number and its unit, a line per fact. */
-export function NumberCard({ label, value, unit, facts, children }: { label: string; value: string; unit?: string; facts?: Array<[string, string]>; children?: ReactNode }) {
+export function NumberCard({ label, value, unit, facts, className, children }: { label: string; value: string; unit?: string; facts?: Array<[string, string]>; className?: string; children?: ReactNode }) {
   const id = useId();
   return (
-    <section className="ow-board ow-numcard" aria-labelledby={id}>
+    <section className={`ow-board ow-numcard${className ? ` ${className}` : ""}`} aria-labelledby={id}>
       <p className="ow-board-kicker" id={id}>{label}</p>
       <p className="ow-board-big">{value}{unit && <small>{` ${unit}`}</small>}</p>
       {facts && <dl className="ow-numcard-facts">{facts.map(([term, detail]) => <div key={term}><dt>{term}</dt><dd>{detail}</dd></div>)}</dl>}
@@ -86,7 +101,9 @@ export function NumberCard({ label, value, unit, facts, children }: { label: str
 }
 
 /** A section head on the grey and its rows; `help` puts a „?“ on the head that opens the live help text in a sheet. */
-export function Rows({ title, help, helpTitle = "So zählen wir", note, children }: { title: string; help?: ReactNode; helpTitle?: string; note?: ReactNode; children: ReactNode }) {
+/** `noteTone`: the note is an outcome under the panel: an error (alert icon, announced), a confirmation (check, status) or a
+ *  neutral next step (status, its text and button wrapping as one row). */
+export function Rows({ title, help, helpTitle = "So zählen wir", note, noteTone, children }: { title: string; help?: ReactNode; helpTitle?: string; note?: ReactNode; noteTone?: "error" | "ok" | "info"; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -95,7 +112,11 @@ export function Rows({ title, help, helpTitle = "So zählen wir", note, children
         ? <div className="ow-rows-head ow-prog-head"><h2>{title}</h2><button type="button" className="ow-tile-q" aria-haspopup="dialog" onClick={() => setOpen(true)}><CircleHelp size={22} aria-hidden="true" /><span className="ow-sr">{helpTitle} „{title}“</span></button></div>
         : <h2>{title}</h2>}
       <ul>{Children.toArray(children).map((child, index) => <li key={isValidElement(child) ? child.key : index}>{child}</li>)}</ul>
-      {note && <p className="ow-prog-note">{note}</p>}
+      {note && (noteTone === "info"
+        ? <p className="ow-prog-note ow-prog-step" role="status">{note}</p>
+        : noteTone
+        ? <p className={`ow-prog-note ow-prog-outcome${noteTone === "error" ? " ow-error" : ""}`} role={noteTone === "error" ? "alert" : "status"}><OwnerIcon name={noteTone === "error" ? "alert" : "check"} size={20} /><span>{note}</span></p>
+        : <p className="ow-prog-note">{note}</p>)}
       {help && <Sheet open={open} onClose={close} title={helpTitle} footer={<Button variant="secondary" block onClick={close}>Schließen</Button>}>{help}</Sheet>}
     </div>
   );

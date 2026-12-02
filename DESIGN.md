@@ -96,20 +96,64 @@ file; no external requests.
 Dashboard data (Stat values, tables, charts) stays in Manrope: values 800 with proportional figures, columns with
 tabular figures.
 
-Weights: 400 body, 650 labels, 720 buttons and emphasis, 800 card codes and cashier numerals. Headings use
+Weights are four tokens and nothing else: `--weight-body` 400 (body), `--weight-label` 650 (muted meta labels, table
+heads, nav and tab labels), `--weight-strong` 720 (field labels by decision 20, buttons, links, chips, inline `b` and
+`strong`, overlay titles), `--weight-heavy` 800 (display titles, the owner's section and page heads, card codes,
+cashier numerals). The only other weights are inside the drawings of Apple's pass and lock screen. Dialog titles (22)
+and sheet titles (18) are 720 in every area, the owner's dialog included: overlays are one family. Headings use
 `text-wrap: balance`, paragraphs `pretty`. Long German compounds: `hyphens: auto` on headings with `lang="de"`,
 `overflow-wrap: anywhere` on names, codes and reward titles.
+
+Tracking: nothing under 22 px has negative tracking. Display sizes keep their own (-0.025em on page titles, the board
+and tile numbers); the brand word mark and the pass drawings keep theirs.
+
+`global-error` is the one page without Manrope: it loads no app CSS or fonts, so it uses the system sans stack
+(`system-ui, -apple-system, "Segoe UI", sans-serif`) with the same weights.
+
+Icons (lucide) come in four sizes:
+- 16 beside 14 px text (chips, segmented buttons, small notes and their checks) and in a small button with a label;
+- 20 with 16 px text and controls (back links, icon-only buttons, the select chevron), and for every status icon in a
+  notice, alert, field error or toast, whatever the size of its text;
+- 22 in tiles, bands, the tab bar, the sidebar and row arrows;
+- 24 for the glyph in a state-screen tile and the number stepper's minus and plus.
+
+A status icon sits on its first line's centre (`margin-top: calc((1lh - 20px) / 2)`), not nudged by hand. Stroke 2
+everywhere, 2.5 only on the current tab or nav icon, 3 only for a check at 16 px or under. Drawn marks are not icons
+and take their measure from the drawing they sit in: stamps and a stamp grid's goal glyph (16 in the small grid, 22 in
+the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, and illustrations (48 px and up).
 
 ## Space, shape, depth
 
 - Space (4 px base): `--space-1` 4 · `--space-2` 8 · `--space-3` 12 · `--space-4` 16 · `--space-5` 20 · `--space-6` 24 · `--space-8` 32 · `--space-10` 40 · `--space-12` 48. Page gutter 16 px on phones, 40 px ≥ 1024 px.
-- Radius: `--radius-sm` 8 (badges, chips) · `--radius-md` 14 (inputs, small controls) · `--radius-lg` 20 (panels, cards) · `--radius-xl` 28 (card object, camera, sheets) · `--radius-pill` 999 (buttons, segmented controls).
+- Radius: `--radius-sm` 8 (badges, chips) · `--radius-md` 14 (inputs, small controls, state-screen tiles) · `--radius-lg` 20 (panels, cards) · `--radius-xl` 28 (card object, camera, sheets, dialogs, toasts) · `--radius-pill` 999 (buttons, segmented controls).
 - Elevation: `--shadow-hairline` (1 px line, lists) · `--shadow-raised` (menus, popovers) · `--shadow-object` (card object, tinted with the merchant colour) · `--shadow-overlay` (dialogs, sheets). Panels have borders, not shadows.
 - Touch targets: 44 × 44 px minimum; cashier actions 56 px, primary booking button 64 px. A link that stands on its
   own (a footer row, a line of its own, beside a button) is a target too: `min-height: var(--target)` or a positioned
   `::after` that extends its hit area. A link inside a sentence is exempt (WCAG 2.5.8 inline exception) and is always
   underlined, `--color-ink`, at least 14 px, with the focus ring. `e2e/support/targets.ts` is the one check every
   phone spec uses.
+- Heights per area: one field height and one primary height in each.
+
+  | Area | Fields and selects | Primary button | Dense controls |
+  |---|---|---|---|
+  | Owner | 52 | 52 (the button that ends a form) | 44: inline and row buttons, segments, chips |
+  | Kasse | 56 | 56; booking 64 | none |
+  | Customer, sign-in, invite | 48 | 48 | 44: the card's small inline actions („Karte aktualisieren“, the link copy) |
+  | Dialogs and sheets | the area's | 48 | none |
+
+  System pages take their area's primary: root not-found, error and global-error 48, the Kasse error 56, the owner
+  error and not-found 52. The Apple and Google Wallet badges keep their own artwork's 52.
+- Overlays: dialogs and sheets are one family. Radius `--radius-xl`; inset 20; the title 20 from the top edge (8 under
+  a phone sheet's handle); 12 from the title to the first text, 24 from the last text to the actions; buttons 48. A
+  pinned footer has its hairline 12 below the content and 12 above its buttons. Below 480 px a dialog's actions stack
+  full width with the confirming one on top, as `ui/dialog` draws it; Tab order stays the source order. The Kasse
+  amount sheet keeps its 64 booking button; the Kasse menu is a popover, with a 12 inset and 56 rows.
+- Toasts: one look everywhere, ink on `--radius-xl` (a pill on one line, since 28 is clamped to half of 48; rounded
+  corners when a message wraps), min-height 48, padding 8 16, a 20 px icon, and a 44 px close button inside it where it
+  has one.
+- Next to a button: a sentence that names the button (the join page's consent, „Mit ‚Meine Karte erstellen‘ …“) is its
+  caption and sits 8 above it. A destructive confirm inside a panel („Schließung verbindlich bestätigen“) is a
+  full-width button at least 48 high; its label may wrap.
 - Z-index: `--z-sticky` 10 · `--z-nav` 20 · `--z-sheet` 40 · `--z-dialog` 50 · `--z-toast` 60.
 
 ## Motion
@@ -133,6 +177,9 @@ or nothing).
 | Slide in | sheets from the bottom, "Mehr" drawer | translateY(100%) → 0, 260 ms `--ease-drawer`; exit 160 ms `--ease-out`; the backdrop fades with the panel, 260 ms in and 160 ms out, `--ease-out`; swipe to dismiss | fade only |
 | Slide in + fade | toasts from the bottom edge; exit faster than enter | `--dur-ui` | fade only |
 | Pop in | the newest stamp after a booking (once per change) | scale 1.3 → .94 → 1 with its resting rotation, `--dur-reward` | instant |
+| Press (card object) | customer card, once, when a booking makes a reward ready (the reward moment, with `STAMP_ANIMATION_ENABLED`) | pill at 0, the last stamp lands at 420 ms (Pop in, with one 10 ms buzz where the browser can and the guest has touched the page); at the stamp's impact, about 710 ms, the card's ground goes 1 → .985 over `--dur-press` and back over `--dur-ui` `--ease-out` while stamps, ticket and number stand still; the band opens at 900 ms (Row add); settled by about 1.1 s. No second press, no glow, no sound | the end state at once: no press, no buzz |
+| Row add (referral) | „Karte empfehlen“ under the card group, on the visit whose booking is the card's second | opens at 900 ms, after that stamp's moment and together with a reward band the same booking opens: rows 0fr → 1fr, then fade, `--dur-ui`; on later visits it is part of the page, with no motion of its own | at once |
+| Row add/remove (owner) | rows added or removed in place in owner lists (passkeys first) | open: rows 0fr → 1fr plus fade over `--dur-ui`; close: fade over `--dur-press`, rows over 160 ms | instant |
 | Skeleton to content (card) | customer card page | the placeholder lies over the loaded page in the same frame and fades out, `--dur-ui` `--ease-out`; the page under it takes taps from the first frame | page at once |
 | Card arrive | customer card object, first paint | the card's ground scales .98 → 1 and fades, `--dur-ui`, once; ticket, number and balance stand still | instant |
 | List arrive (guest) | rows opened by „Alle anzeigen“ and rows a later read adds; rows under the page's placeholder don't rise | 6 px rise and fade, 30 ms apart, at most 8 rows, done by 420 ms | instant |
@@ -143,20 +190,22 @@ or nothing).
 | Field error (guest) | message lines on guest pages | fade and 4 px down, `--dur-ui` | instant |
 | Number ticker | balance and KPI values when they change | digits roll, tabular numbers, `--dur-ui`; the first value stands still (no count-up, no roll on arrival) | instant |
 | Crossfade | cashier status bar colour (scanning → open → done) | `--dur-ui` | instant |
-| Screen change | owner screens: tabs, rows, back links (React `ViewTransition`) | old out `--dur-press` `--ease-out`, new in `--dur-ui` `--ease-out` after `--dur-press`/2, bars stay. A tap during it ends it: on a bar link it lands at once; on the content it lands from `--dur-press` on, on what is under the finger on the new screen, and is dropped before | cut |
+| Screen change | owner screens: tabs, rows, back links, a customer card opening over its list and closing again (React `ViewTransition`); a search or a filter is no screen change | the old screen fades out from 40 % over `--dur-press` `--ease-out`; the new one stands at full from the first frame and its blocks Arrive (owner); no frame shows two screens at half strength; bars stay. Where WebKit does not paint the old screen's fade the change is a cut with the same Arrive. A tap during it ends it: on a bar link it lands at once; on the content it is dropped, since the owner was still looking at the old screen. The change lasts `--dur-press`, so from then on a tap is the new screen's own | cut |
+| Card open (owner) | a Kunden row's card opening and its back link | the card grows out of the row's thumbnail and Back shrinks it into the row: one shared layer, `--dur-reward` `--ease-drawer`; its corners and shadow travel with it, `--radius-sm` and none on the thumbnail to `--radius-xl` and `--shadow-object` on the card; the thumbnail and the card crossfade (adding up, so the box stays covered) over the first 25 % on open and the last 40 % on back; the card is painted from the row at once and its read starts at the tap, so only the figures and „Verlauf“ wait; a points fill grows once the card has landed. A row without a goal and a card scrolled out of view take the Screen change alone; the history's Back and the swipe back are a cut (on iPhone Safari's own swipe is the motion) | cut |
 | Screen change, in place | title and message of a guest state screen (tap page: waiting, booked, rejected, expired) | the old words leave the layout at once and fade out over `--dur-press`; the new fade in over `--dur-ui` after `--dur-press`/2 | instant swap |
+| Screen change, in place (owner preview) | the Kundenkarte preview stage when „Darstellung“ or „Beispielzustand“ changes | the old preview fades out over `--dur-press` `--ease-out`, the new one fades in over `--dur-ui` `--ease-out` after `--dur-press`/2; opacity only, the stage box stays still and balances inside the preview never roll. The pickers themselves take Indicator slide (owner) | cut |
 | Shake | failed code entry or rejected amount, field only | 2 × 4 px, `--dur-ui` `--ease-in-out` | border colour only |
-| Skeleton shimmer | loading placeholders shaped like the content | linear 1.4 s loop | a still placeholder |
+| Skeleton shimmer | loading placeholders shaped like the content; the owner board's placeholder stands still | linear 1.4 s loop | a still placeholder |
 | Accordion | disclosures (rules, "So zählen wir") | height via `grid-template-rows` 0fr → 1fr, `--dur-ui` | instant |
 | Arrive | first paint of sign-in, invite and system pages; the Kasse question on the counter's first paint only | opacity 0 → 1 with an 8 px rise, `--dur-ui` `--ease-out`, 40 ms apart, at most 3 to 4 blocks; once per first paint | one instant paint |
-| Arrive (owner) | navigation in to a screen that paints at once: its title, band, overview card and first sections (owner: the direct children of `.ow-page`). A cold load or a location switch takes Skeleton to content; a placeholder, or a block that holds one, never arrives | opacity 0 → 1 and translateY(8px) → 0, `--dur-ui` `--ease-out`; siblings 40 ms apart, top to bottom, the sixth and later together (at most 420 ms) | one instant paint |
+| Arrive (owner) | navigation in to a screen that paints at once: its title, band, overview card and first sections (owner: the direct children of `.ow-page`). A cold load or a location switch takes Skeleton to content; a placeholder, or a block that holds one, never arrives | opacity 0 → 1 with translateY(8px) → 0, `--dur-ui` `--ease-out`; siblings 40 ms apart, top to bottom, the sixth and later together (at most 420 ms) | one instant paint |
 | List arrive | Kasse reward rows, table rows, offline queue | 6 px rise, `--dur-ui` `--ease-out`, 30 ms apart; reward rows and the offline queue group from the 4th row, tables from the 7th. NFC requests fade in as they arrive | instant |
-| List arrive (owner) | a list that appears as a list (rows of a section, customers, rewards, table rows), not one that takes a placeholder's place | as Arrive with 6 px, 30 ms apart; the eighth and later rows together, all within 420 ms | instant |
+| List arrive (owner) | a list that appears as a list (rows of a section, customers, rewards, table rows), not one that takes a placeholder's place and not the rows of a block that arrives: they come with their block | as Arrive with 6 px, 30 ms apart; the eighth and later rows together, all within 420 ms | instant |
 | Card arrive (the Kasse extension) | card preview and opened card | the surface scales .98 → 1 and fades, `--dur-ui`; card number, balance and stamps stand still | instant |
 | Kasse states | dock, status strip, booked, camera | dock rises 8 px; strip fades; the booked badge lands with one ring and the tick draws; one ring on the sight when a code is read | colour change only |
-| Skeleton to content | whatever takes the place of a `LoadingBlock`, `Skeleton` or board placeholder | the loaded content lies under the placeholder in the same frame and the placeholder fades out over it, `--dur-ui`; no frame shows neither; neither the block nor its rows rise or stagger. Owner area for now: the content takes the placeholder's place in one frame, with no fade | instant |
+| Skeleton to content | whatever takes the place of a `LoadingBlock`, `Skeleton` or board placeholder | the loaded content lies under the placeholder in the same frame and the placeholder fades out over it, `--dur-ui`; no frame shows neither; neither the block nor its rows rise or stagger. In the owner area (`.ow-skel`, `.ow-ph`, `.ow-board-ph`) the content that takes the placeholder's place fades in over `--dur-ui` `--ease-out` from a floor, never from nothing, with no rise, and takes taps from the first frame | instant |
 | Bars grow | stat trend | scaleY from the base, `--dur-reward` `--ease-in-out`, 30 ms apart, at most 8; first paint only | final state at once |
-| Bars grow (owner) | chart bars (week strip, Ergebnisse), the card stock, step-bar segments | bars: scaleY from the base, `--dur-reward` `--ease-in-out`, 30 ms apart, the eighth and later together; outside the 420 ms budget, done by 700 ms. Card stock: opens from the left (`clip-path`). Step segment: scaleX from the left, back again on the way back. Counts above bars stay still. A period switch (30/90 Tage) should grow from the old value to the new; for now it regrows from 0 | final state at once |
+| Bars grow (owner) | chart bars (week strip, Ergebnisse), the card stock, step-bar segments | bars: scaleY from the base, `--dur-reward` `--ease-in-out`, 30 ms apart, the eighth and later together; outside the 420 ms budget, done by 700 ms. Card stock: opens from the left (`clip-path`). Step segment: scaleX from the left, back again on the way back. Counts above bars stay still. First paint only: a bar without a count does not grow, and after a period switch (30/90 Tage) the new bars stand at once, never regrown from 0 (growing from the old value to the new is not built yet) | final state at once |
 | Toggle | checkbox | box fills over `--dur-press`, tick draws over `--dur-ui` | colour change only |
 | Toggle (owner) | switch, checkbox, radio | the thumb slides and the track fills over `--dur-ui`; the check draws itself and the dot grows over `--dur-ui`. Under forced colours the checkbox and the radio are the native controls | colour change only |
 | Indicator slide | segmented control | the pill moves, `--dur-ui` `--ease-in-out` | instant |
@@ -175,17 +224,44 @@ No hover lift on cards, no animation on keyboard-triggered actions. A screen's f
 
 - **Customer card.** Merchant row → goal line (display) → card object (stamp grid or points ladder) → code ticket (QR on white, card number 28 px, tabular) → Wallet buttons → rewards list (points) → invite → optional "Karte sichern" row → recent visits → legal links. The QR always sits on `#FFFFFF`, in both themes.
 - **Stamps.** Grid of 4 columns (up to 12 stamps; 5 columns for 10, 15). Earned stamps are pressed coral marks with a small resting rotation; empty slots are dashed rings.
-- **Points.** Balance numeral, then a ladder: one track to the most expensive reward, a marker per reward that turns into a pressed mark once affordable. Marker labels hide when two are closer than 14 % of the track; the rewards list below always carries the names.
+- **Points.** Balance numeral, then a ladder: one track to the most expensive reward, a marker per reward that turns into a pressed mark once affordable. Marker labels hide when two are closer than 14 % of the track, and a price also hides when its measured label would come within 8 px of a shown one (the goal's always shows; of the rest the earlier one wins). Prices use the thousands dot („250.000“). The rewards list below always carries every name and price.
 - **Cashier.** Status bar (Scannen / Karte offen / Wird gebucht / Erledigt / Fehler) → camera or opened card → stepper (stamps) or amount field (points) → bottom dock with the primary booking button (thumb zone). Destructive actions only get a confirm dialog.
-- **Dashboard.** Sidebar (≥ 1024 px): brand, then the location (one location as plain text, name 16/720 over the card type 14 muted; several as a 48 px select labelled „Standort“), then Übersicht · Programm · Kunden · Aktionen · Einstellungen, with "Kasse öffnen" (48 px) and the who-line with a quiet „Abmelden“ at the bottom. Sidebar rows are 36 px with 4 px between them for a fine pointer and 44 px for a coarse one; the current row has the neutral fill, 800 and a 2.5 icon stroke, and is the only filled thing in the sidebar. Phones: top bar with the shop name (16/800) over the location (14/500 muted), bottom bar (Übersicht, Programm, Kunden, Aktionen, Mehr) and a "Mehr" page with the rest. Bottom-bar labels are 12 px below 420 px wide and 14 px from 420, at 600 (current 800); the current tab has a 56×32 neutral pill behind its icon and a 2.5 stroke. Page header = display title + one line of context + page actions. Tables: sticky header, search, filter chips, row opens a side sheet. Dashboard controls are dense (44 px
-  high instead of 48) but keep the shared shapes: pill buttons and segmented controls, `--radius-md` inputs. Forms: titled sections, inline validation, sticky save bar when dirty.
+- **Dashboard.** Sidebar (≥ 1024 px): brand, then the location (one location as plain text, name 16/720 over the card type 14 muted; several as a 48 px select labelled „Standort“), then Übersicht · Programm · Kunden · Aktionen · Einstellungen, with "Kasse öffnen" (48 px) and the who-line with a quiet „Abmelden“ at the bottom. Sidebar rows are 36 px with 4 px between them for a fine pointer and 44 px for a coarse one; the current row has the neutral fill, 800 and a 2.5 icon stroke, and is the only filled thing in the sidebar. Phones: top bar with the shop name (16/800) over the location (14/400 muted), bottom bar (Übersicht, Programm, Kunden, Aktionen, Mehr) and a "Mehr" page with the rest. Bottom-bar labels are 12 px below 420 px wide and 14 px from 420, at 650 (current 800); the current tab has a 56×32 neutral pill behind its icon and a 2.5 stroke. Page header = display title + one line of context + page actions. Tables: sticky header, search, filter chips, row opens a side sheet. Owner forms are 52 px high (fields, selects
+  and the button that ends the form); inline and row controls are dense at 44 (see Heights per area). Both keep the
+  shared shapes: pill buttons and segmented controls, `--radius-md` inputs. Forms: titled sections, inline validation,
+  sticky save bar when dirty; on screens up to 600 px tall the save bar is not fixed and sits at the end of the form,
+  and the bottom bar stays.
 
 ## Copy rules
 
-- Du-form, sentence case, plain verbs. A button says what happens ("1 Stempel vergeben"), and the toast repeats it ("Stempel vergeben").
-- Never build grammar around a reward title: write "Noch 2 Besuche bis zur Prämie" and show the title on its own, not "bis zum {Titel}".
+Marketing writes every string; these rules are what a string is checked against.
+
+- Du-form, sentence case, plain verbs. A button says what happens, and the result repeats it: the Kasse's „Buchen“
+  ends in „Gebucht“.
+- Never build grammar around a reward title: write „Stempel bis zu deiner Prämie:“ and show the title on its own, not
+  "bis zum {Titel}". Customers never read „Buchung“; their text says „sammeln“ or names the unit.
 - Errors say what happened and what to do. No apologies, no vague "Etwas ist schiefgelaufen".
 - No em dashes in UI text. Middle dots at most once per line.
+- **Full stops (C-R1).** A title, label, button, chip, tab, row title or row sub without a finite verb has no full
+  stop („Noch keine Karten“). A title that is a full sentence keeps it („Diese Seite gibt es nicht.“). Body text ends
+  with one; abbreviations keep their dot.
+- **No exclamation marks (C-R2)** in product text: app, Kasse, Wallet, e-mail and the site's forms.
+- **Apostrophe (C-R3):** ’ (U+2019), never '.
+- **One fact once per view (C-R4).** A strip, its title and its body never repeat each other; the body says the
+  consequence and the next step.
+- **Help sheets (C-R5):** one „So zählen wir“ sheet per page; each block is an h3 and at most 3 lines.
+- **One name per thing (C-R6):** Karte (Kundenkarte only as the Programm page name); the owner's Buchung against the
+  customer's „sammeln“ or the unit, „Besuch“ only in „beim nächsten Besuch“ and the challenge and level lines; Prämie
+  and Bonus are two things; Team, Person, Kasse, Leitung; übertragen; Kündigung, beenden, schließen and löschen are four
+  different actions. The weekly e-mail uses the app's labels. Open terms (buchen at the Kasse, Geschäft, Kasse against
+  Tresen, one word per message channel, Ergebnisse, Stand) are Marketing's to decide.
+- **The Kasse (C-R7)** shows no system words (Server, Puffer, Freigabe, Prüfaktion) and never a reason code; plurals
+  follow the count, never „(n)“; times read „12.11., 20:14“ and amounts „16,70 €“ (one exception: after a reload,
+  until a card is open, a queued offline purchase shows its amount alone, „16,70“, because nothing is stored on the
+  device for it); buttons fit on one line at 390 px.
+- **Owner-only screens (C-R8):** the sentence is always „Nur die Inhaberin oder der Inhaber kann …“. The screen shows
+  its head without a lead, then a default Notice with the info icon, never an alert.
+- **Help text (C-R9)** never repeats its field's label.
 - German labels that e2e specs find by role and name stay unchanged unless the spec changes in the same PR.
 
 ## Accessibility checklist (every PR)

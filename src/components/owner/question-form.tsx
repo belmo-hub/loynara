@@ -10,7 +10,7 @@ import { Notice, OwnerIcon } from "./owner-ui";
 import { markSaved } from "./program-list";
 
 /** The list a question belongs to: Programm by default; Geschäft's sender screens (ENG-164) go back there. */
-export type QuestionHome = { href: string; label: string; list?: string };
+export type QuestionHome = { href: string; label: ReactNode; list?: string };
 export const PROGRAM_HOME: QuestionHome = { href: "/merchant/program", label: "Programm" };
 /** Happy Hour opened from the Aktionen row goes back there (Design decision 5): both rows open the same page. */
 export const ACTIONS_HOME: QuestionHome = { href: "/merchant/actions", label: "Aktionen", list: "owner-aktionen-return" };
@@ -112,7 +112,7 @@ export function QuestionForm({ title, lead, back, home = PROGRAM_HOME, aside, no
 }
 
 export const FieldError = ({ id, children }: { id: string; children: string }) =>
-  children ? <p id={id} className="ow-error ow-qerror" role="alert"><OwnerIcon name="alert" size={18} />{children}</p> : null;
+  children ? <p id={id} className="ow-error ow-qerror" role="alert"><OwnerIcon name="alert" size={20} />{children}</p> : null;
 
 /** `icon` is left out where every row would repeat the same one (decision 2). */
 export type Choice = { value: string; label: string; sub?: string; icon?: LucideIcon; /** An answer this shop cannot pick; its sub says why. */ disabled?: boolean };

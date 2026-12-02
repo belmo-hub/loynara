@@ -106,6 +106,8 @@ export type MeResponse = {
   /** The active location's colour (#RRGGBB) for card previews. Owner only, like the brand read; absent for managers and cashiers. */
   brandColor?: string;
   publicBaseUrl: string;
+  /** No new cards before the shop's first checkout (new Fassung, live billing): the Tresenschild and join link wait. */
+  awaitsAbo?: boolean;
   locale?: "de" | "fr";
   programSlug: string;
   programId?: string;
@@ -115,7 +117,7 @@ export type MeResponse = {
   /** False on the production deployment (pilot policy); absent is treated as false. */
   tapAutomaticAllowed?: boolean;
   /** Merchant surfaces withheld on the real production deployment (see lib/pilot-surfaces). Absent means none. */
-  hiddenSurfaces?: Array<"billing" | "campaigns" | "automations" | "audiences" | "walletPreviews" | "cardLogo" | "nfc" | "cancellation" | "revenue">;
+  hiddenSurfaces?: Array<"billing" | "campaigns" | "automations" | "audiences" | "walletPreviews" | "cardLogo" | "nfc" | "cancellation" | "revenue" | "shopSearch">;
   tapCooldownSeconds?: number | null;
   /** Extra stamps or points with a card's first staff-confirmed award; 0 = off. */
   welcomeBonus?: number;
@@ -194,9 +196,18 @@ export type PublicProgram = {
   rewardVersionIds?: string[];
 };
 
+/** What the referral block shows; `/api/card/<token>/referral` answers it, and so does the card read once the block is due. */
+export type ReferralShare = { enabled?: true; shareUrl: string; referrerBonus: number; referredBonus: number; programType: "stamp" | "points"; progress?: { signedUp: number; qualified: number } };
+
 export type CardResponse = {
+  /** Present only while STAMP_ANIMATION_ENABLED is on (ENG-206): the card page plays the booking moment, and shows the
+   *  referral block once the card has two team-confirmed bookings: `referral` is its content (absent while the shop has
+   *  referrals off), `referralNew` marks the read after exactly the second. Absent: no moment, the referral block as before. */
+  stampMoment?: { referralDue: boolean; referralNew: boolean; referral?: ReferralShare };
   /** Demo environment only (Legal, 9 Nov): „Demo von Loynara für …“ at the top of the card. */
   demoNotice?: string;
+  /** The shop's IANA zone: the card's days and times are the shop's (time-zone rule, 22 Nov). */
+  timeZone?: string;
   scanCode: string;
   cardLocator: string;
   balance: number;

@@ -45,6 +45,7 @@ async function lockOut(email: string) {
 async function identity() {
   const email = `${randomUUID()}@example.test`;
   const result = await auth.api.signUpEmail({ body: { name: "Synthetic lock identity", email, password } });
+  await pool.query('UPDATE "user" SET "emailVerified" = true WHERE id = $1', [result.user.id]);
   return { userId: result.user.id, email };
 }
 async function merchant() {
@@ -64,6 +65,14 @@ async function deliverAll() {
   return sent;
 }
 
+it("writes to no address that is not confirmed (ENG-278)", async () => {
+  const { owner } = await merchant();
+  await pool.query('UPDATE "user" SET "emailVerified" = false WHERE id = $1', [owner.userId]);
+  await lockOut(owner.email);
+  const [job] = await notices();
+  expect(await deliverSignInLockNotice(job, async () => { throw new Error("must not send"); })).toEqual({ status: "suppressed", reason: "Recipient email not confirmed" });
+});
+
 it("tells an owner whose own account was locked, without putting the address into the queued job", async () => {
   const { owner } = await merchant();
   await lockOut(owner.email);
@@ -75,6 +84,20 @@ it("tells an owner whose own account was locked, without putting the address int
   expect(sent[0].subject).toContain("gesperrt");
   expect(sent[0].body).toContain("15 Minuten");
   expect(sent[0].body).not.toContain("wrong-guess");
+});
+
+// ENG-379: wrong current passwords on „Passwort ändern“ share the sign-in budget; a lock reached there implies a stolen
+// session, so the owner hears about it the same way.
+it("tells the owner when the lock is reached through the change-password form", async () => {
+  const { owner } = await merchant();
+  const signedIn = await signIn(owner.email, password);
+  const cookie = signedIn.headers.getSetCookie().map(c => c.split(";")[0]).find(c => c.startsWith("better-auth.session_token=") && !c.endsWith("="))!;
+  for (let i = 0; i < 11; i += 1) {
+    address += 1;
+    await POST(new Request(`${origin}/api/auth/change-password`, { method: "POST", headers: { origin, cookie, "content-type": "application/json", "cf-connecting-ip": `203.0.113.${address % 250 + 1}` }, body: JSON.stringify({ currentPassword: `wrong-guess-${i}-padding`, newPassword: "synthetic-lock-new-password" }) }));
+  }
+  expect(await notices()).toHaveLength(1);
+  expect((await deliverAll()).map(message => message.to)).toEqual([owner.email]);
 });
 
 it("tells both the cashier and the merchant's owner when a cashier account is locked", async () => {

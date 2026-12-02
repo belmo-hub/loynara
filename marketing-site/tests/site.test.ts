@@ -40,13 +40,15 @@ test('scene: four steps with real headings in the order of one visit, each with 
   const css = readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8');
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{[\s\S]*\.still\{display:flex/, 'reduced motion stacks the stills');
 });
-test('every action leads to the request form with its wish; there is no sign-up link', () => {
+test('the start buttons open the app sign-up, the demo buttons the request form with its wish', () => {
   const actions = [...home.matchAll(/<a class="btn [^"]*"[^>]*>/g)].map(m => m[0]);
   assert.ok(actions.length >= 8);
-  for (const a of actions) assert.match(a, /href="#rq" data-want="(start|demo)"/, a);
-  assert.match(home, /<select id="rq-want" name="want"><option value="start">Ersten Monat gratis starten<\/option><option value="demo">Erst eine Demo sehen<\/option><\/select>/);
-  assert.doesNotMatch(home, /href="[^"\s]*(?:sign-up|signup|register|checkout)[^"\s]*"/i);
-  assert.match(home, /<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen<\/a><a class="btn btn-pri" href="#rq" data-want="start">1\. Monat gratis<\/a><\/nav>/);
+  const start = actions.filter(a => a.includes(SITE.registerUrl));
+  assert.equal(start.length, 5, 'header, hero, phone row, price card, sticky bar');
+  for (const a of actions) assert.match(a, /href="https:\/\/app\.getloynara\.com\/register"|href="#rq" data-want="demo"/, a);
+  assert.equal(SITE.registerUrl, `${SITE.appOrigin}/register`);
+  assert.doesNotMatch(home, /href="[^"\s]*(?:sign-up|signup|checkout)[^"\s]*"/i);
+  assert.match(home, /<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen<\/a><a class="btn btn-pri" href="https:\/\/app\.getloynara\.com\/register">Jetzt starten<\/a><\/nav>/);
 });
 test('nothing covers a control or a jump target: hero buttons take clicks, the header and the bar leave room, no long label from 1024 to 1119 px', () => {
   const css = readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8');
@@ -78,9 +80,10 @@ test('price, support address, login and app origin are the approved ones; the pr
   const src = ['../template.ts', '../src/home.ts', '../src/home-browser.ts', '../src/calc.ts'].map(f => readFileSync(resolve(import.meta.dirname, f), 'utf8')).join('\n');
   assert.ok(!/(?<![#\d,.])\b(?:39|49)\b(?![\d,.;])/.test(src), 'the fee is never hard-coded outside src/site.ts');
 });
-test('free month and notice period: only the pilot terms, in Legal\'s wording, and no VAT line', () => {
-  assert.match(text, /Der erste Monat ist gratis\. Zahlungsdaten erst ab dem zweiten Monat\. Monatlich kündbar, keine Einrichtungsgebühr\./);
-  assert.match(text, /Der erste Monat ist gratis, Zahlungsdaten brauchen wir erst ab dem zweiten Monat\. Hörst du im ersten Monat auf, kostet es nichts\. Sonst läuft es Monat für Monat weiter\. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra\./);
+test('price and notice period: Legal\'s wording, no free month and no VAT line', () => {
+  assert.match(text, /Keine Einrichtungsgebühr\. Es läuft Monat für Monat\. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\./);
+  assert.match(text, /49 € pro Monat und Standort\. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra\. Es läuft Monat für Monat\. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\./);
+  assert.doesNotMatch(text, /erste[rn]? Monat (?:ist )?gratis|Gratis-Monat|Monat gratis|Zahlungsdaten erst/i);
   assert.doesNotMatch(text, /unverbindlich|endet automatisch|sofort|ab Tag 1|jederzeit kündbar|ohne Risiko/i);
   assert.doesNotMatch(text, /zzgl\.|inkl\.|MwSt|Umsatzsteuer|netto|brutto/i);
 });
@@ -134,7 +137,7 @@ test('metadata is complete and indexable; the page carries no inline style or sc
   for (const name of ['property="og:description"', 'name="twitter:description"']) assert.ok(home.includes(`${name} content="Digitale Stempel- und Punktekarte für kleine Geschäfte. Antippen oder QR-Code, ohne App. Dein Team bestätigt jeden Stempel."`), name);
   const shareImage = readFileSync(resolve(import.meta.dirname, '../site/assets/social-preview.svg'), 'utf8');
   assert.match(shareImage, /Die Stempelkarte/); assert.doesNotMatch(shareImage + home, /Aus Kunden werden Stammkunden/, 'the share preview names the product, it promises no result');
-  assert.match(home, /name="description" content="Digitale Stempel- und Punktekarte für kleine Geschäfte\. Dein Team bestätigt jeden Stempel\. 49 € pro Monat und Standort, erster Monat gratis\."/);
+  assert.match(home, /name="description" content="Digitale Stempel- und Punktekarte für kleine Geschäfte\. Dein Team bestätigt jeden Stempel\. 49 € pro Monat und Standort, ohne Einrichtungsgebühr\."/);
   for (const marker of ['rel="canonical" href="https://getloynara.com/"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"', 'name="robots" content="index,follow"', '<link rel="stylesheet" href="/home.css">', '<script type="module" src="/assets/home.js"></script>', '<a class="skip" href="#inhalt">Zum Inhalt springen</a>']) assert.ok(home.includes(marker), marker);
   assert.doesNotMatch(home, /\sstyle="|<style|<script(?![^>]*\ssrc=)|\son[a-z]+="/);
 });

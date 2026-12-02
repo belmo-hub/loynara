@@ -2,7 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore, useTransition, ViewTransition, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, useTransition, ViewTransition, type ReactNode } from "react";
+import { holdRootForKasseSheet, kasseSheetReady, rememberKasseLocation, warmKasse } from "@/components/cashier/kasse-sheet";
+// The sheet's transition rules travel with the owner app; every rule is scoped to the kasse-sheet transition type.
+import "@/app/cashier/kasse-sheet.css";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { LogoutButton } from "@/components/logout-button";
 import { activeGroup, groupHref, MORE_HREF, visibleGroups, visibleItems } from "./nav";
@@ -22,6 +25,30 @@ const useTapped = () => useSyncExternalStore(watcher => { tapWatchers.add(watche
  * until the next screen is shown: the screen in view stays that long, so the tapped tab or row takes its selected look
  * at once (owner.css).
  */
+/** The page keeps the room the phone's bottom bar really takes (it grows when its labels wrap under large text): its
+ *  height goes to --ow-tabbar while it shows; owner.css's 65 + inset stays the value before it is measured (Design r2). */
+function watchTabbar(bar: HTMLElement | null) {
+  const app = bar?.closest<HTMLElement>(".owner-app");
+  if (!bar || !app || typeof ResizeObserver === "undefined") return;
+  const fit = () => { const height = bar.getBoundingClientRect().height; if (height > 0) app.style.setProperty("--ow-tabbar", `${height}px`); else app.style.removeProperty("--ow-tabbar"); };
+  const watch = new ResizeObserver(fit);
+  watch.observe(bar);
+  fit();
+  return () => { watch.disconnect(); app.style.removeProperty("--ow-tabbar"); };
+}
+
+/** Under large text the top bar scrolls with the page (owner.css): --ow-topbar is its height while it sticks, else 0,
+ *  so a focused field is not kept 56 px below a bar that is no longer there. */
+function watchTopbar(bar: HTMLElement | null) {
+  if (!bar || typeof ResizeObserver === "undefined") return;
+  const root = document.documentElement;
+  const fit = () => root.style.setProperty("--ow-topbar", getComputedStyle(bar).position === "sticky" ? `${bar.getBoundingClientRect().height}px` : "0px");
+  const watch = new ResizeObserver(fit);
+  watch.observe(bar);
+  fit();
+  return () => { watch.disconnect(); root.style.removeProperty("--ow-topbar"); };
+}
+
 function GuardedLink({ href, children, ...rest }: { href: string; children: ReactNode } & Omit<React.ComponentProps<typeof Link>, "href">) {
   const router = useRouter();
   const { guard } = useOwner();
@@ -36,12 +63,66 @@ function GuardedLink({ href, children, ...rest }: { href: string; children: Reac
 }
 export { GuardedLink };
 
-export function OwnerShell({ children }: { children: ReactNode }) {
+/** ENG-221: WebKit (every iPhone browser) paints a screen change's fade only under a keyframe name the last change did
+ *  not use; with the same name it shows just its end state, a cut. Each change therefore takes the other of two
+ *  identical keyframes for the old screen (owner.css, data-ow-fade). Called in the commit that makes the change, inside
+ *  the browser's update step, before the change's layers exist: renaming their running animations instead crashed
+ *  WebKit's page when a tap read them. */
+export function freshFade() { document.documentElement.toggleAttribute("data-ow-fade"); }
+
+/** `notice`: one line of state above every screen (ENG-278), outside the screen change so it never ghosts. */
+export function OwnerShell({ children, notice }: { children: ReactNode; notice?: ReactNode }) {
   const owner = useOwner();
   const router = useRouter();
+  // The sheet needs the Kasse prefetched and fresh (kasseSheetReady): warm it once the owner screen is idle, then keep it
+  // warm (a no-op while the router still holds it; a new fetch once it went stale, and when the tab comes back).
+  useEffect(() => {
+    // ENG-294: the areas too. The owner area is dynamic, so their links fetch nothing ahead and every tap waited a server
+    // round trip before the screen could change. Their links prefetch the whole page (the Kasse's loading
+    // route makes do with less), and the router drops it after 5 minutes, so the check runs often.
+    const full = { kind: "full" } as Parameters<typeof router.prefetch>[1];
+    const warm = () => {
+      warmKasse(href => router.prefetch(href));
+      if (document.visibilityState === "visible") for (const link of document.querySelectorAll<HTMLAnchorElement>(".ow-tabs a, .ow-nav a")) router.prefetch(link.pathname, full);
+    };
+    const first = window.setTimeout(warm, 1_000), again = window.setInterval(warm, 10_000);
+    const visible = () => { if (document.visibilityState === "visible") warm(); };
+    document.addEventListener("visibilitychange", visible);
+    return () => { window.clearTimeout(first); window.clearInterval(again); document.removeEventListener("visibilitychange", visible); };
+  }, [router]);
   const pathname = usePathname();
   const subnav = useRef<HTMLDivElement>(null);
   const locationId = owner.me?.locationId;
+
+  const changed = useRef(false);
+  useLayoutEffect(() => { if (changed.current) freshFade(); changed.current = true; }, [pathname]);
+
+  // Every screen change opens at the top, except Back and Forward, which restore the place the browser kept. Next.js keeps
+  // the old offset while the new page's top is still in view, so after a little scrolling the next screen opened with its
+  // heading under the bar. A back link („‹ …“) is a change like any other; Programm returns to its row by itself, after
+  // its data. A push to a #target is left to Next's own scroll to that section.
+  const restoring = useRef(false);
+  const opened = useRef(false);
+  useEffect(() => {
+    const back = () => { restoring.current = true; };
+    // Any activation (a tap, Enter, VoiceOver, the shell's own replayed click) is a change of its own.
+    const press = () => { restoring.current = false; };
+    window.addEventListener("popstate", back);
+    document.addEventListener("click", press, true);
+    return () => { window.removeEventListener("popstate", back); document.removeEventListener("click", press, true); };
+  }, []);
+  useLayoutEffect(() => {
+    if (opened.current && !restoring.current && !location.hash) {
+      const top = () => window.scrollTo({ top: 0, behavior: "instant" });
+      top();
+      // ENG-381: one frame into the view transition WebKit puts back an offset of the list that was tapped, so a short screen
+      // sat past its own end, half empty, its button out of reach. Only a place past the end is undone: a page that placed
+      // itself since (Programm's return) is always within it.
+      requestAnimationFrame(() => { if (window.scrollY > document.documentElement.scrollHeight - window.innerHeight + 1) top(); });
+    }
+    opened.current = true;
+    restoring.current = false;
+  }, [pathname]);
 
   // A new screen names itself: the document title follows its heading, so a screen reader announces the change. After a
   // row or a back link (the tapped link left the page) focus moves to the content; a tab keeps it, so the bar stays
@@ -71,7 +152,11 @@ export function OwnerShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     let meant: HTMLElement | null = null;
     let late: { x: number; y: number; since: number } | null = null;
-    const changing = () => document.getAnimations().filter(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
+    // ENG-219: WebKit keeps the hidden root layer's finished fade for good after a change, and every later tap on the
+    // content then counted as one during a change: swallowed and replayed by script. Where the browser says itself
+    // whether a change is active, that decides.
+    const told = CSS.supports("selector(:active-view-transition)");
+    const changing = () => told && !document.documentElement.matches(":active-view-transition") ? [] : document.getAnimations().filter(animation => (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition"));
     const down = (event: PointerEvent) => {
       const running = changing();
       if (!running.length) { meant = null; late = null; return; }
@@ -108,14 +193,16 @@ export function OwnerShell({ children }: { children: ReactNode }) {
   // The motion that depends on what was on screen before (DESIGN.md, Motion); owner.css draws it.
   // Arrive: the blocks a screen has when it is navigated to are marked, so only they rise in, once; a block that holds a
   // placeholder is not. Skeleton to content: what takes a placeholder's place (a cold load and a location switch too) is
-  // marked data-swap and stands there at once, with no rise and no stagger. Indicator slide: a segmented control's pill
+  // marked data-swap and fades in as one, with no rise and no stagger. Indicator slide: a segmented control's pill
   // moves over from the segment picked before, after a pointer press only. A keyboard action shows its change at once:
   // data-keys on the root is set from a key press to the next pointer press.
   useEffect(() => {
-    const PLACEHOLDER = ".ow-skel, .ow-ph, .ow-board-ph, .ow-loading";
+    // The Übersicht's greeting keeps its line with an empty, hidden one until the name is there.
+    const PLACEHOLDER = ".ow-skel, .ow-ph, .ow-board-ph, .ow-loading, .ow-hello[aria-hidden]";
     const holds = (node: Element, selector: string) => node.matches(selector) || node.querySelector(selector) !== null;
-    // A placeholder, or a whole loading page (the shell's, or a page that swaps its root when its data is there).
-    const placeholder = (node: Node) => node instanceof Element && (node.matches(PLACEHOLDER) || (node.matches(".ow-page") && node.querySelector(PLACEHOLDER) !== null));
+    // A placeholder, or anything that holds one (a loading page, a block, the Übersicht's next-step frame); a screen that
+    // leaves is no placeholder, whatever it still held.
+    const placeholder = (node: Node) => node instanceof Element && holds(node, PLACEHOLDER) && !holds(node, ".ow-screen");
     const PICKED = '[aria-pressed="true"], [aria-selected="true"]';
     // The segment picked when the pointer went down; a key press forgets it, so only the pointer's own pick slides.
     let was: Element | null = null;
@@ -135,7 +222,26 @@ export function OwnerShell({ children }: { children: ReactNode }) {
         for (const node of record.addedNodes) {
           if (!(node instanceof Element)) continue;
           // The mark goes on the screen, not on the body that outlives it, and never on the bars: they stay still.
-          if (emptied.has(record.target)) (node.querySelector(".ow-screen") ?? (node.closest(".ow-content") && node))?.setAttribute("data-swap", "");
+          if (emptied.has(record.target)) {
+            const swap = node.querySelector(".ow-screen") ?? (node.closest(".ow-content") && node);
+            // Inside a swap still fading in (a cold load's screen, then its list) the inner one starts where the content
+            // shows at .4 in all, whatever the outer has reached: both then only climb, nothing snaps or cuts (owner.css).
+            // The content is painted a frame later, when the outer has climbed on: the start is set again then, from the
+            // same parents. An ancestor below .4 fades itself in and is trusted to (the start is 1 under it).
+            if (swap) {
+              const from = () => {
+                let shown = 1;
+                for (let node = swap.parentElement; node && !node.matches(".ow-content"); node = node.parentElement) shown *= Number(getComputedStyle(node).opacity);
+                (swap as HTMLElement).style.setProperty("--swap-from", String(Math.min(1, 0.4 / Math.max(shown, 0.4))));
+              };
+              from();
+              swap.setAttribute("data-swap", "");
+              // Only the messages of the first paint come in with the swap; a message that appears later drops in as
+              // specified (Field error and notices), even though the screen keeps its mark (Design, #349 round 2).
+              for (const message of swap.querySelectorAll(".ow-error")) message.setAttribute("data-first-paint", "");
+              requestAnimationFrame(from);
+            }
+          }
           else if (holds(node, ".ow-screen")) {
             if (returning) (node.matches(".ow-screen") ? node : node.querySelector(".ow-screen"))?.setAttribute("data-return", "");
             else for (const block of node.querySelectorAll(".ow-page > *, .ow-q > *")) if (!holds(block, PLACEHOLDER)) block.setAttribute("data-arrive", "");
@@ -176,7 +282,7 @@ export function OwnerShell({ children }: { children: ReactNode }) {
 
   if (owner.status === "unprovisioned") {
     // Before a programme exists (setup, ENG-122f): the logo alone, no shop name, no Kasse and no tab bar; signing out stays.
-    return <div className="ow-bare ow-bare--setup"><div className="ow-topbar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)" }}><BrandMark word={false} label="Loynara" /><LogoutButton className="ow-btn ow-btn--ghost ow-btn--sm" onSignedOut={owner.resetAfterSignOut} /></div><main id="ow-main">{children}</main></div>;
+    return <div className="ow-bare ow-bare--setup"><div className="ow-topbar" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "var(--space-4)" }}><BrandMark word={false} label="Loynara" /><LogoutButton className="ow-btn ow-btn--ghost ow-btn--sm" onSignedOut={owner.resetAfterSignOut} /></div>{notice}<main id="ow-main">{children}</main></div>;
   }
   if (owner.status === "ended" && owner.ended) {
     // Nothing else is offered: no navigation and no settings that could change the programme.
@@ -191,7 +297,9 @@ export function OwnerShell({ children }: { children: ReactNode }) {
   const hidden = me?.hiddenSurfaces ?? owner.hiddenSurfaces;
   const group = activeGroup(pathname, role, hidden);
   const subItems = group ? visibleItems(group, role, hidden) : [];
-  const openCashier = (event: React.MouseEvent) => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); owner.guard(() => router.push("/cashier")); } };
+  // The Kasse slides up over the app as a sheet (ENG-256): the navigation carries its transition type, and the Kasse's
+  // loading frame shows this location from the first frame.
+  const openCashier = (event: React.MouseEvent) => { if (!event.metaKey && !event.ctrlKey) { event.preventDefault(); owner.guard(() => { rememberKasseLocation(me?.locationName); if (kasseSheetReady()) { holdRootForKasseSheet(); router.push("/cashier", { transitionTypes: ["kasse-sheet"] }); } else router.push("/cashier"); }); } };
 
   return (
     <div className="ow-shell">
@@ -202,11 +310,11 @@ export function OwnerShell({ children }: { children: ReactNode }) {
         <LocationBox />
         <nav className="ow-nav" aria-label="Hauptnavigation">
           {visibleGroups(role, hidden).map(item => (
-            <GuardedLink key={item.id} href={groupHref(item, role, hidden)} aria-current={group?.id === item.id ? "page" : undefined}><OwnerIcon name={item.icon} />{item.label}</GuardedLink>
+            <GuardedLink key={item.id} href={groupHref(item, role, hidden)} prefetch aria-current={group?.id === item.id ? "page" : undefined}><OwnerIcon name={item.icon} />{item.label}</GuardedLink>
           ))}
         </nav>
         <div className="ow-side-foot">
-          <Link href="/cashier" className="ow-utility" onClick={openCashier}><OwnerIcon name="till" size={18} />Kasse öffnen</Link>
+          <Link href="/cashier" className="ow-utility" onClick={openCashier}><OwnerIcon name="till" size={20} />Kasse öffnen</Link>
           {/* Who is signed in, and the rare way out: one quiet block under the daily till button (I-15, F-22). */}
           <div className="ow-side-who">
             {me && <p className="ow-who">{me.businessName}<br />{me.role === "owner" ? "Inhaber:in" : "Manager:in"}</p>}
@@ -215,11 +323,12 @@ export function OwnerShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
       <div className="ow-main">
-        <div className="ow-topbar">
+        <div ref={watchTopbar} className="ow-topbar">
           <GuardedLink href="/merchant" className="ow-topbar-brand" aria-label="Loynara – Übersicht"><BrandMark word={false} /></GuardedLink>
           <div className="ow-topbar-loc">{me ? <><strong>{me.businessName}</strong><span>{me.locationName}</span></> : <Skeleton height={14} width={140} />}</div>
-          <Link href="/cashier" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={openCashier}><OwnerIcon name="till" size={18} />Kasse</Link>
+          <Link href="/cashier" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={openCashier}><OwnerIcon name="till" size={16} /><span className="ow-topbar-kasse">Kasse</span></Link>
         </div>
+        {notice}
         {subItems.length > 1 && (
           <nav className="ow-subnav" aria-label={`${group?.label ?? "Bereich"} – Unterseiten`}>
             <div ref={subnav} className="ow-subnav-inner">
@@ -233,14 +342,15 @@ export function OwnerShell({ children }: { children: ReactNode }) {
         <main id="ow-main" className="ow-content" tabIndex={-1} aria-busy={owner.switching || !me}>
           {owner.switching || !me
             ? <div className="ow-page" aria-label="Standort wird gewechselt"><Skeleton height={32} width={240} /><Skeleton height={120} /><Skeleton height={220} /></div>
-            : <div key={`${me.locationId}:${owner.epoch}`} className="ow-body">{/* One element that stays for the whole screen: a page that swaps its own root (loading frame, then form) would end the transition early. */}<ViewTransition key={pathname} enter="ow-screen" exit="ow-screen" default="none"><div className="ow-screen">{children}</div></ViewTransition></div>}
+            : <div key={`${me.locationId}:${owner.epoch}`} className="ow-body">{/* One element that stays for the whole screen: a page that swaps its own root (loading frame, then form) would end the transition early. */}<ViewTransition key={pathname} enter="ow-screen" exit={{ "kasse-sheet": "none", default: "ow-screen" }} default="none"><div className="ow-screen">{children}</div></ViewTransition></div>}
         </main>
         {/* Phones and tablets: the first areas in thumb reach; „Mehr“ is the page with the rest (Einstellungen, data, sign-out). */}
-        <nav className="ow-tabs" aria-label="Bereiche">
-          {visibleGroups(role, hidden).slice(0, 4).map(item => (
-            <GuardedLink key={item.id} href={groupHref(item, role, hidden)} className="ow-tab" aria-current={group?.id === item.id ? "page" : undefined}><span className="ow-tab-icon"><OwnerIcon name={item.icon} /></span><span className="ow-tab-label">{item.label}</span></GuardedLink>
+        <nav ref={watchTabbar} className="ow-tabs" aria-label="Bereiche">
+          {/* „Einstellungen“ is the desktop's name for „Mehr“: on the phone the Mehr tab stands for it, never twice. */}
+          {visibleGroups(role, hidden).filter(item => item.id !== "settings").slice(0, 4).map(item => (
+            <GuardedLink key={item.id} href={groupHref(item, role, hidden)} prefetch className="ow-tab" aria-current={group?.id === item.id ? "page" : undefined}><span className="ow-tab-icon"><OwnerIcon name={item.icon} /></span><span className="ow-tab-label">{item.label}</span></GuardedLink>
           ))}
-          <GuardedLink href={MORE_HREF} className="ow-tab" aria-current={pathname === MORE_HREF || group?.id === "settings" ? "page" : undefined}><span className="ow-tab-icon"><OwnerIcon name="menu" /></span><span className="ow-tab-label">Mehr</span></GuardedLink>
+          <GuardedLink href={MORE_HREF} prefetch className="ow-tab" aria-current={pathname === MORE_HREF || group?.id === "settings" ? "page" : undefined}><span className="ow-tab-icon"><OwnerIcon name="menu" /></span><span className="ow-tab-label">Mehr</span></GuardedLink>
         </nav>
       </div>
     </div>

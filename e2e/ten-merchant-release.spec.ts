@@ -31,7 +31,7 @@ test(`cohort customer/cashier/merchant journey at ${width}px`, async ({ browser,
     await expect(page.getByRole("checkbox")).toHaveCount(0);
     await page.getByRole("button", { name: "Meine Karte erstellen" }).click();
     await expect.poll(() => new URL(page.url()).pathname.startsWith("/card/")).toBe(true);
-    await expect(page.locator(".customer-balance-line strong")).toHaveText(unit === "Stempel" ? `0 von ${program.rewardCost}` : `0 ${unit}`);
+    await expect(page.locator(".customer-card [aria-label*=\" von \"]")).toHaveAttribute("aria-label", new RegExp(`^0 von ${program.rewardCost} `));
     await expect(page.locator(".reward-remaining")).toContainText(`Noch ${program.rewardCost} ${unit} bis zu deiner Prämie: ${program.rewardTitle}`);
     // The card no longer reveals the raw scan code as text; the QR image carries it, as a camera would read it.
     await expect(page.getByRole("button", { name: "Kartencode anzeigen" })).toHaveCount(0);
@@ -42,7 +42,7 @@ test(`cohort customer/cashier/merchant journey at ${width}px`, async ({ browser,
     await cashier.goto("/login");
     await cashier.getByLabel("E-Mail-Adresse").fill(demo.cashierEmail);
     await cashier.getByLabel("Passwort").fill(demo.cashierPassword);
-    await cashier.getByRole("button", { name: "Anmelden" }).click();
+    await cashier.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect.poll(() => new URL(cashier.url()).pathname).toBe("/cashier");
     await expect(cashier.getByRole("heading", { name: "Karte scannen. Dann entscheiden." })).toBeVisible();
     const cameraButton = await cashier.getByRole("button", { name: "Kamera öffnen" }).boundingBox();
@@ -75,7 +75,7 @@ test(`cohort customer/cashier/merchant journey at ${width}px`, async ({ browser,
     await expect(cashier.locator(".reward-action-list button").first()).toBeEnabled();
 
     await page.reload();
-    await expect(page.locator(".customer-balance-line strong")).toHaveText(unit === "Stempel" ? `${program.rewardCost} von ${program.rewardCost}` : `${program.rewardCost} ${unit}`);
+    await expect(page.locator(".customer-card [aria-label*=\" von \"]")).toHaveAttribute("aria-label", new RegExp(`^${program.rewardCost} von ${program.rewardCost} `));
     await expect(page.locator(".customer-activity-list")).toContainText(`+${program.rewardCost} ${unit}`);
     await expect(page.locator(".reward-remaining")).toContainText("Deine Prämie ist bereit");
 
@@ -96,7 +96,7 @@ test(`cohort customer/cashier/merchant journey at ${width}px`, async ({ browser,
     await expect(cashier.locator(".quantity-row output")).toHaveText("1");
 
     await page.reload();
-    await expect(page.locator(".customer-balance-line strong")).toHaveText(unit === "Stempel" ? `0 von ${program.rewardCost}` : `0 ${unit}`);
+    await expect(page.locator(".customer-card [aria-label*=\" von \"]")).toHaveAttribute("aria-label", new RegExp(`^0 von ${program.rewardCost} `));
     await expect(page.locator(".customer-activity-list")).toContainText(`+${program.rewardCost} ${unit}`);
     await expect(page.locator(".customer-activity-list")).toContainText(`-${program.rewardCost} ${unit}`);
     await expect(page.locator(".reward-remaining")).toContainText(`Noch ${program.rewardCost} ${unit} bis zu deiner Prämie: ${program.rewardTitle}`);
@@ -111,7 +111,7 @@ test(`cohort customer/cashier/merchant journey at ${width}px`, async ({ browser,
     await cashier.goto("/login");
     await cashier.getByLabel("E-Mail-Adresse").fill(demo.ownerEmail);
     await cashier.getByLabel("Passwort").fill(demo.ownerPassword);
-    await cashier.getByRole("button", { name: "Anmelden" }).click();
+    await cashier.getByRole("button", { name: "Anmelden", exact: true }).click();
     await expect.poll(() => new URL(cashier.url()).pathname).toBe("/merchant");
     await expect(cashier.getByRole("heading", { name: /^Übersicht:/, level: 1 })).toBeVisible();
     await expect(cashier.locator(width < 768 ? ".ow-topbar-loc" : ".ow-who")).toContainText(demo.merchantName);

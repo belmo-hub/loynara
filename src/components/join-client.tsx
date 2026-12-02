@@ -229,7 +229,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     finally { if (!leaving) setBusy(false); }
   }
 
-  const rewardLine = program && <p className={`join-reward ${styles.reward}`}><Gift size={18} aria-hidden="true" /><span><small>{t.rewardLabel}</small><strong>{program.rewardTitle}</strong> {t.for} {withUnit(program.rewardCost, program.programType, locale)}</span></p>;
+  const rewardLine = program && <p className={`join-reward ${styles.reward}`}><Gift size={20} aria-hidden="true" /><span><small>{t.rewardLabel}</small><strong>{program.rewardTitle}</strong> {t.for} {withUnit(program.rewardCost, program.programType, locale)}</span></p>;
   const cardNumber = existing && <p className={`join-card-number ${styles.cardNumber}`}><span>{t.cardNumber}</span><strong>{existing.cardLocator}</strong></p>;
 
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
@@ -264,7 +264,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     <WalletStep token={walletStep} program={program} />
   </CustomerShell>;
   const iphone = iphoneJoin(platform, program);
-  const errorLine = (spot: typeof errorSpot) => error && errorSpot === spot ? <p id="join-error" className={styles.error} role="alert"><TriangleAlert size={16} aria-hidden="true" />{error}</p> : null;
+  const errorLine = (spot: typeof errorSpot) => error && errorSpot === spot ? <p id="join-error" className={styles.error} role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p> : null;
   // German pages accept by the notice; a closed programme's button is disabled, so nothing can be accepted there.
   const notice = locale !== "fr" && program.active !== false;
 
@@ -279,7 +279,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         exclusions stand on the page itself, not only behind the terms link (Legal). */}
     <div id="join-rules" className={styles.rules} data-stale={stale || undefined}>{plain ? <h2>{t.rules}</h2> : <h3>{t.rules}</h3>}{(() => {
       // ENG-100 (W58): reward lines first, the rule's line after the rule, the expiry's after the expiry rule.
-      const waiting = changeLines(program), change = (text: string, extra?: React.ReactNode) => <p className={styles.change}><CalendarClock size={18} aria-hidden="true" /><span>{text}{extra}</span></p>;
+      const waiting = changeLines(program), change = (text: string, extra?: React.ReactNode) => <p className={styles.change}><CalendarClock size={20} aria-hidden="true" /><span>{text}{extra}</span></p>;
       const expiryLine = waiting.expiry && change(waiting.expiry);
       return <>
         {waiting.rewards.map(line => <Fragment key={line}>{change(line)}</Fragment>)}
@@ -309,7 +309,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     <p className={styles.location}>{program.locationName}</p>
     {program.programType === "points"
       ? <PointsLadder balance={0} rewards={(program.rewards?.length ? program.rewards : [{ title: program.rewardTitle, cost: program.rewardCost }]).map(item => ({ title: item.title, cost: item.cost }))} locale={locale} titles />
-      : <StampGrid earned={0} total={program.rewardCost} locale={locale} size="sm" reward={<Gift size={18} />} className={styles.stamps} />}
+      : <StampGrid earned={0} total={program.rewardCost} locale={locale} size="sm" reward={<Gift size={16} />} className={styles.stamps} />}
     {rewardLine}
   </section>;
 
@@ -330,7 +330,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         <div className={first.terms}>{noticeLine}</div>
         {errorLine("form")}
         {/* Enabled while the returning check runs: the tap looks again itself, and the server refuses a silent second card. */}
-        <Button type="submit" size="lg" block loading={busy} aria-describedby={notice ? "join-notice" : undefined}>{busy ? t.submitting : t.submit}</Button>
+        <Button type="submit" block loading={busy} aria-describedby={notice ? "join-notice" : undefined}>{busy ? t.submitting : t.submit}</Button>
         {messagesBox && <div className={first.tick}>{messagesBox}</div>}
         <p className={styles.muted}>{t.noEmail}</p>
         {/* Below the button: when the check resolves, nothing under the thumb moves. */}
@@ -353,7 +353,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       <h2 className={styles.title}>{t.welcomeBack}</h2>
       <p className={styles.muted}>{t.savedHere}</p>
       {cardNumber}
-      <a className={buttonClassName({ size: "lg", block: true })} href={openHref}>{t.openCard}</a>
+      <a className={buttonClassName({ block: true })} href={openHref}>{t.openCard}</a>
       <Button variant="quiet" className="join-another-link" onClick={() => { setWantsAnother(true); setError(""); }}>{t.anotherLink}</Button>
     </section> : <section key="join" className={styles.panel}>
       {existing ? <>
@@ -387,7 +387,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         {program.demo && <div className={cardStyles.ending}><p>{program.demo.notice}</p></div>}
         {/* A demo card accepts no terms (Legal): the demo line and its privacy notice instead. */}
         {noticeLine}
-        <Button type="submit" variant={existing ? "secondary" : "primary"} size="lg" block loading={busy} aria-describedby={notice ? "join-notice" : undefined} disabled={program.active === false || returning.state === "checking"}>{busy ? t.submitting : existing ? t.anotherSubmit : t.submit}</Button>
+        <Button type="submit" variant={existing ? "secondary" : "primary"} block loading={busy} aria-describedby={notice ? "join-notice" : undefined} disabled={program.active === false || returning.state === "checking"}>{busy ? t.submitting : existing ? t.anotherSubmit : t.submit}</Button>
         <p className={styles.muted}>{t.noEmail}</p>
       </form>
       <p className={styles.link}>{locale === "fr" ? <Link href="/recover">Vous avez déjà une carte ? Récupération sécurisée</Link> : <><span className={styles.muted}>Du hast schon eine Karte?</span> <Link href="/recover">Karte wiederfinden</Link></>}</p>

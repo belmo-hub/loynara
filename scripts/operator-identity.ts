@@ -28,17 +28,20 @@ export class OperatorRefusal extends Error {
 
 const refuse = (code: string): never => { throw new OperatorRefusal(code); };
 
-/** Refuses anything that is not exactly the intended deployment. Pure: takes the environment as input. */
-export function assertOperatorTarget(target: string | undefined, env: OperatorEnv): OperatorTarget {
+/**
+ * Refuses anything that is not exactly the intended deployment. Pure: takes the environment as input.
+ * allowOpenRegistration: only for tools that create or reset no login (every console tool but operator-provision-identity and operator-reset-credential), which stay usable once shop sign-up is open.
+ */
+export function assertOperatorTarget(target: string | undefined, env: OperatorEnv, options: { allowOpenRegistration?: boolean } = {}): OperatorTarget {
   if (target === PRODUCTION_TARGET) {
     if (env.PRODUCTION_ENVIRONMENT !== PRODUCTION_TARGET) refuse("WRONG_ENVIRONMENT_MARKER");
-    assertDeployed(env);
+    assertDeployed(env, options);
     return PRODUCTION_TARGET;
   }
   if (target === DEMO_TARGET) {
     if (env.PRODUCTION_ENVIRONMENT === PRODUCTION_TARGET) refuse("DEMO_TARGET_ON_PRODUCTION");
     if (env.DEMO_ENVIRONMENT !== "true") refuse("NOT_DEMO_ENVIRONMENT");
-    const database = assertDeployed(env);
+    const database = assertDeployed(env, options);
     // Same rule as the demo startup check: the demo database names itself, so production's can never be the target.
     if (!/demo/i.test(`${database.hostname}/${database.pathname}/${database.username}`)) refuse("DATABASE_NOT_DEMO");
     return DEMO_TARGET;
@@ -52,7 +55,7 @@ export function assertOperatorTarget(target: string | undefined, env: OperatorEn
 }
 
 /** The checks every deployed target shares: production mode, private Railway database, one HTTPS origin, registration off. */
-function assertDeployed(env: OperatorEnv): URL {
+function assertDeployed(env: OperatorEnv, options: { allowOpenRegistration?: boolean }): URL {
   if (env.NODE_ENV !== "production") refuse("NODE_ENV_NOT_PRODUCTION");
   let database: URL;
   try { database = new URL(env.DATABASE_URL ?? ""); } catch { return refuse("DATABASE_URL_INVALID"); }
@@ -61,7 +64,7 @@ function assertDeployed(env: OperatorEnv): URL {
   let auth: URL; let base: URL;
   try { auth = new URL(env.BETTER_AUTH_URL ?? ""); base = new URL(env.PUBLIC_BASE_URL ?? ""); } catch { return refuse("APP_URL_INVALID"); }
   if (auth.protocol !== "https:" || base.protocol !== "https:" || auth.origin !== base.origin || ["localhost", "127.0.0.1", "[::1]"].includes(auth.hostname)) refuse("APP_ORIGIN_NOT_PRODUCTION");
-  if (env.PUBLIC_REGISTRATION_ENABLED !== "false") refuse("PUBLIC_REGISTRATION_NOT_DISABLED");
+  if (!options.allowOpenRegistration && env.PUBLIC_REGISTRATION_ENABLED !== "false") refuse("PUBLIC_REGISTRATION_NOT_DISABLED");
   return database;
 }
 
@@ -99,7 +102,7 @@ export const emailFingerprint = (email: string) => createHash("sha256").update(e
 /** The slice of Better Auth's context this tool uses; injected so tests can supply the real one against a test database. */
 export type AuthContextLike = {
   password: { hash(password: string): Promise<string>; verify(input: { hash: string; password: string }): Promise<boolean> };
-  options: { databaseHooks?: unknown; emailVerification?: { sendVerificationEmail?: unknown } };
+  options: { databaseHooks?: unknown };
   internalAdapter: {
     findUserByEmail(email: string, options?: { includeAccounts?: boolean }): Promise<{ user: { id: string }; accounts: Array<{ providerId: string }> } | null>;
     createUser(user: { email: string; name: string; emailVerified: boolean }, context?: unknown): Promise<{ id: string; email: string } | null>;
@@ -120,8 +123,9 @@ export async function provisionIdentity(input: {
 }): Promise<OperatorResult> {
   const { ctx, identity } = input;
   const now = input.now ?? (() => new Date());
-  // No hook may be able to send e-mail or create side effects as part of user creation.
-  if (ctx.options.databaseHooks || ctx.options.emailVerification?.sendVerificationEmail) refuse("UNEXPECTED_AUTH_HOOK");
+  // No hook may be able to send e-mail or create side effects as part of user creation. The confirmation mail (ENG-278) is
+  // sent by the sign-up and resend endpoints only, never by the adapter calls this tool makes.
+  if (ctx.options.databaseHooks) refuse("UNEXPECTED_AUTH_HOOK");
   const audit = (status: "created" | "existing", userId: string): AuditRecord => ({ at: now().toISOString(), status, userId, emailSha256Prefix: emailFingerprint(identity.email), emailDomain: identity.email.split("@")[1], credentialAccounts: 1, merchantStateCreated: false, sessionsCreated: 0, emailsSent: 0, passwordChanged: false });
   return input.inTransaction(async () => {
     const found = await ctx.internalAdapter.findUserByEmail(identity.email, { includeAccounts: true });
@@ -133,7 +137,8 @@ export async function provisionIdentity(input: {
     const password = generateTemporaryPassword();
     const hash = await ctx.password.hash(password);
     if (!(await ctx.password.verify({ hash, password }))) refuse("HASH_VERIFY_FAILED");
-    const user = await ctx.internalAdapter.createUser({ email: identity.email, name: identity.name, emailVerified: false }, { method: "email-password" });
+    // ENG-278: the operator vouches for the address, as for every account made before confirmation existed.
+    const user = await ctx.internalAdapter.createUser({ email: identity.email, name: identity.name, emailVerified: true }, { method: "email-password" });
     if (!user) return refuse("CREATE_FAILED");
     if (!(await ctx.internalAdapter.linkAccount({ userId: user.id, providerId: "credential", accountId: user.id, password: hash }))) refuse("LINK_FAILED");
     // Sealed before commit: if sealing fails, the transaction rolls back and no unreachable account remains.
@@ -174,7 +179,7 @@ export async function resetCredential(input: {
   const { ctx } = input;
   const email = normalizeIdentity({ email: input.email, name: "-" }).email;
   const now = input.now ?? (() => new Date());
-  if (ctx.options.databaseHooks || ctx.options.emailVerification?.sendVerificationEmail) refuse("UNEXPECTED_AUTH_HOOK");
+  if (ctx.options.databaseHooks) refuse("UNEXPECTED_AUTH_HOOK");
   return input.inTransaction(async () => {
     const found = await ctx.internalAdapter.findUserByEmail(email, { includeAccounts: true });
     if (!found) return refuse("USER_NOT_FOUND");

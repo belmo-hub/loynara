@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { productionConfigIssues } from "../../scripts/config-check";
-import { demoConfigIssues, demoEnvironment, visitSources } from "./demo-environment";
+import { demoConfigIssues, demoEnvironment, demoProspectsEnabled, visitSources } from "./demo-environment";
 import { hiddenSurfaces } from "./pilot-surfaces";
 
 const safe = { DEMO_ENVIRONMENT: "true", BILLING_FIXTURE_MODE: "true" };
@@ -46,6 +46,18 @@ describe("demo environment (design v3)", () => {
     expect(productionConfigIssues({ NODE_ENV: "production", DEMO_ENVIRONMENT: "false" } as NodeJS.ProcessEnv)).toEqual(expect.arrayContaining([expect.stringMatching(/Production environment identity/)]));
   });
 
+  it("the prospect list is on only with DEMO_PROSPECTS_ENABLED exactly true in the demo environment; production refuses the flag", () => {
+    expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: "true" })).toBe(true);
+    for (const value of [undefined, "", "false", "TRUE", "1"]) expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: value }), String(value)).toBe(false);
+    expect(demoProspectsEnabled({ DEMO_PROSPECTS_ENABLED: "true" })).toBe(false);
+    expect(demoProspectsEnabled({ ...safe, DEMO_PROSPECTS_ENABLED: "true", PRODUCTION_ENVIRONMENT: "loynara-production" })).toBe(false);
+    expect(demoConfigIssues({ ...safe, DEMO_PROSPECTS_ENABLED: "true" })).toEqual([]);
+    expect(demoConfigIssues({ ...safe, DEMO_PROSPECTS_ENABLED: "yes" })).toEqual(["DEMO_PROSPECTS_ENABLED must be exactly true or false"]);
+    const production = { NODE_ENV: "production" } as NodeJS.ProcessEnv;
+    expect(productionConfigIssues({ ...production, DEMO_PROSPECTS_ENABLED: "true" })).toEqual([...productionConfigIssues(production), "DEMO_PROSPECTS_ENABLED is allowed only in the demo environment"]);
+    expect(productionConfigIssues({ ...production, DEMO_PROSPECTS_ENABLED: "false" })).toEqual(productionConfigIssues(production));
+  });
+
   it("an empty DEMO_ENVIRONMENT refuses to start (fails safe) and is not a demo", () => {
     expect(demoEnvironment({ DEMO_ENVIRONMENT: "" })).toBe(false);
     expect(productionConfigIssues({ DEMO_ENVIRONMENT: "" } as unknown as NodeJS.ProcessEnv)).toEqual(["DEMO_ENVIRONMENT must be exactly true or false"]);
@@ -85,7 +97,7 @@ describe("demo environment (design v3)", () => {
     ["NFC key settings with NFC off", { NFC_VERIFY_MASTER_KEY: "a".repeat(64) }, /NFC key settings/],
     ["the NFC admin master key", { NFC_ADMIN_MASTER_KEY: "a".repeat(64) }, /administrative master key/],
     ["synthetic NFC keys", { TAP_SYNTHETIC_KEY_FILE: "/tmp/keys.json" }, /Synthetic NFC/],
-    ["public registration", { PUBLIC_REGISTRATION_ENABLED: "true" }, /Public registration/],
+    ["public registration", { PUBLIC_REGISTRATION_ENABLED: "true" }, /PUBLIC_REGISTRATION_ENABLED must be unset or false in the demo/],
     ["an ambiguous invite flag", { STAFF_INVITE_SIGNUP_ENABLED: "maybe" }, /STAFF_INVITE_SIGNUP_ENABLED/],
     ["a placeholder login secret", { BETTER_AUTH_SECRET: "replace-me" }, /auth secret/],
     ["plain HTTP", { PUBLIC_BASE_URL: "http://demo.getloynara.com", BETTER_AUTH_URL: "http://demo.getloynara.com" }, /HTTPS/],

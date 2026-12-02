@@ -13,6 +13,7 @@ import { sendWorkerHeartbeat, validHeartbeatUrl } from "./ops-heartbeat";
 import { boundedWorkerDatabase } from "./worker-database";
 import { startWorkerMonitor } from "./worker-monitor";
 import { superviseWalletJob, walletJobLifetimeMs, walletTimingLine } from "./worker-supervisor";
+import { RATE_LIMIT_PRUNE_INTERVAL_MS } from "../src/lib/rate-limit";
 
 type Job = OutboxJob;
 
@@ -29,9 +30,17 @@ let winbackCheckedAt = 0;
 let pointsExpiredAt = 0;
 let billingCheckedAt = 0;
 let suppressionsPrunedAt = 0;
+let rateLimitsPrunedAt = 0;
 let googleClassesSyncedAt = 0;
 let erasureCheckedAt = 0;
 let demosEndedAt = 0;
+let prospectsPrunedAt = 0;
+let prospectImportCheckedAt = 0;
+let prospectImport: Promise<void> | null = null;
+let logoFetchedAt = 0;
+let logoFetch: Promise<void> | null = null;
+let placesRefreshedAt = 0;
+let staffPushPrunedAt = 0;
 const shutdown = new AbortController();
 const stop = () => { stopping = true; shutdown.abort(); };
 process.on("SIGINT", stop);
@@ -399,6 +408,43 @@ async function main() {
           throw error;
         }
       }
+      if (Date.now() - placesRefreshedAt >= 24 * 60 * 60_000) {
+        try {
+          // Daily and idempotent (ENG-323): Google points are refreshed after 25 days and cleared from day 27 (Google's EEA terms).
+          const { refreshPlaceLocations } = await import("../src/lib/place-refresh");
+          const result = await refreshPlaceLocations();
+          if (result.refreshed || result.cleared) console.log(`Shop places: ${result.refreshed} refreshed, ${result.cleared} cleared`);
+          placesRefreshedAt = Date.now();
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          throw error;
+        }
+      }
+      if (Date.now() - staffPushPrunedAt >= 24 * 60 * 60_000) {
+        try {
+          // Daily and idempotent (ENG-338): the owner privacy page promises a device's push address goes at the latest a day
+          // after its login expired or its access ended.
+          const { pruneStaffPushSubscriptions } = await import("../src/lib/staff-push");
+          const removed = await pruneStaffPushSubscriptions(housekeepingDatabase);
+          if (removed) console.log(`Staff push: ${removed} device(s) without a valid login or access removed`);
+          staffPushPrunedAt = Date.now();
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          throw error;
+        }
+      }
+      if (Date.now() - rateLimitsPrunedAt >= RATE_LIMIT_PRUNE_INTERVAL_MS) {
+        try {
+          // Daily and idempotent (ENG-281): the owner privacy page promises counters go within 48 hours of their window.
+          const { pruneExpiredRateLimits } = await import("../src/lib/rate-limit");
+          const removed = await pruneExpiredRateLimits(housekeepingDatabase);
+          if (removed) console.log(`Rate limits: ${removed} expired counter(s) pruned`);
+          rateLimitsPrunedAt = Date.now();
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          throw error;
+        }
+      }
       if (Date.now() - billingCheckedAt >= 24 * 60 * 60_000) {
         try {
           // Daily and idempotent (Stripe end = confirmed shop end, owed guarantee credits, Stripe quantity = location count); a no-op unless Stripe billing is enabled.
@@ -442,6 +488,36 @@ async function main() {
           if (shutdown.signal.aborted) return;
           console.error(`Demo end failed (${error instanceof Error ? error.name : "error"}); retrying in an hour`);
         }
+      }
+      // Demo prospects design: a prospect added more than 90 days ago is deleted, daily, demo environment only.
+      if (demoEnvironment() && Date.now() - prospectsPrunedAt >= 24 * 60 * 60_000) {
+        prospectsPrunedAt = Date.now();
+        try {
+          const { deleteOldProspects } = await import("../src/lib/demo-prospects");
+          const deleted = await deleteOldProspects();
+          if (deleted) console.log(`Demo: ${deleted} prospect(s) older than 90 days deleted`);
+        } catch (error) {
+          if (shutdown.signal.aborted) return;
+          console.error(`Prospect deletion failed (${error instanceof Error ? error.name : "error"}); retrying tomorrow`);
+        }
+      }
+      // „Kassel laden“ (demo prospects, scope change 1 Dec 2026): a queued OpenStreetMap import, checked every 10 seconds.
+      // In the background, one at a time: the query can take two minutes and must not hold up the demo's stamping jobs.
+      // A run cut off by a shutdown is claimed again after 10 minutes.
+      if (demoEnvironment() && !prospectImport && Date.now() - prospectImportCheckedAt >= 10_000) {
+        prospectImportCheckedAt = Date.now();
+        prospectImport = import("../src/lib/demo-prospects").then(({ runQueuedImport }) => runQueuedImport()).then(result => {
+          if (result) console.log(result.status === "done" ? `Demo: ${result.count} shop(s) loaded from OpenStreetMap` : "Demo: OpenStreetMap import failed");
+        }, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect import failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { prospectImport = null; });
+      }
+      // Demo prospects, PR B: logo and colour from one shop every 3 seconds (each a different site), one request chain at a time, beside the jobs.
+      if (demoEnvironment() && !logoFetch && Date.now() - logoFetchedAt >= 3_000) {
+        logoFetchedAt = Date.now();
+        logoFetch = import("../src/lib/demo-prospects").then(({ fetchNextLogo }) => fetchNextLogo()).then(() => undefined, error => {
+          if (!shutdown.signal.aborted) console.error(`Prospect logo fetch failed (${error instanceof Error ? error.name : "error"})`);
+        }).finally(() => { logoFetch = null; });
       }
       let processed = 0;
       const counts: Record<string, number> = {};

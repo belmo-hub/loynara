@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingStatus, liveStatusSub, money, perMonth } from "./billing-copy";
+import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, perMonth } from "./billing-copy";
 
 const plain = (text: string) => text.replace(/ /g, " ");
 
@@ -21,11 +21,35 @@ describe("Abrechnung wording (ENG-122c, R17 FINAL, D-021)", () => {
 });
 
 describe("live status sub (ENG-179, fault 1)", () => {
-  const sub = (status: string, cancelAtPeriodEnd = false) => liveStatusSub({ status, cancelAtPeriodEnd, currentPeriodEnd: "2026-12-01" }, day => day);
+  const sub = (status: string, cancelAtPeriodEnd = false, currency: "EUR" | "MAD" = "EUR", checkoutOpen = false, checkoutFirst = false) => liveStatusSub({ status, cancelAtPeriodEnd, currentPeriodEnd: "2026-12-01", currency, checkoutOpen, checkoutFirst }, day => day);
   it("names a next charge only while the subscription runs and charges", () => {
     expect(sub("active")).toBe("Nächste Abrechnung am 2026-12-01.");
     expect(sub("past_due")).toBe("Nächste Abrechnung am 2026-12-01.");
-    for (const status of ["suspended", "cancelled", "pending_checkout", "manual_pending"]) expect(sub(status)).toBeUndefined();
+    for (const status of ["suspended", "cancelled", "pending_checkout"]) expect(sub(status)).toBeUndefined();
+    // A new shop gets no checkout: billing starts at go-live, with the free month (ENG-375).
+    expect(sub("manual_pending")).toBe("Die Abrechnung startet mit deinem Go‑live. Der erste Monat ist kostenlos.");
+    // A non-euro shop never starts at go-live, so it gets no such promise.
+    expect(sub("manual_pending", false, "MAD")).toBeUndefined();
+    // A restart whose checkout expired checks out again: no go-live promise either.
+    expect(sub("manual_pending", false, "EUR", true)).toBeUndefined();
     expect(sub("active", true)).toBe("Gekündigt zum 2026-12-01.");
+  });
+  it("tells a shop on the Fassung without the free month to check out before go-live, checkout open or not", () => {
+    for (const open of [true, false]) expect(sub("manual_pending", false, "EUR", open, true)).toBe("Vor deinem Go‑live schließt du das Abo ab.");
+    expect(sub("manual_pending", false, "MAD", true, true)).toBeUndefined();
+    expect(sub("active", false, "EUR", false, true)).toBe("Nächste Abrechnung am 2026-12-01.");
+    for (const open of [true, false]) expect(sub("manual_pending", false, "EUR", open, true)).not.toMatch(/kostenlos|gratis/);
+  });
+});
+
+describe("checkout band (Legal, 2 Dec)", () => {
+  it("says before a new-Fassung shop's first start that the programme goes live only with the Abo; otherwise the Stripe line", () => {
+    const legal = "Dein Programm geht erst live, wenn das Abo abgeschlossen ist. Du zahlst per Karte oder SEPA-Lastschrift bei unserem Zahlungsanbieter Stripe, danach jeden Monat automatisch.";
+    expect(checkoutBandSub({ status: "manual_pending", checkoutFirst: true })).toBe(legal);
+    expect(checkoutBandSub({ status: "pending_checkout", checkoutFirst: true })).toBe(legal);
+    const stripe = "Zahlung, Rechnungen und Kündigung laufen über unseren Zahlungsanbieter Stripe.";
+    expect(checkoutBandSub({ status: "cancelled", checkoutFirst: true })).toBe(stripe);
+    for (const status of ["manual_pending", "pending_checkout", "cancelled"]) expect(checkoutBandSub({ status, checkoutFirst: false })).toBe(stripe);
+    expect(NOTICE_LINE).toBe("Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.");
   });
 });

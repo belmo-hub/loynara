@@ -20,6 +20,6 @@ export function FirstCard({ program, label, promised = 0, filled = 0, created = 
     {points
       ? <PointsLadder balance={filled} landedFrom={filled > 0 ? 0 : undefined} rewards={(program.rewards?.length ? program.rewards : [{ title: program.rewardTitle, cost: program.rewardCost }]).map(item => ({ title: item.title, cost: item.cost }))} locale="de" note={note} />
       : <StampGrid earned={filled} landed={filled > 0 ? filled : undefined} landedCount={filled || 1} total={program.rewardCost} locale="de" size="sm" reward={<Gift size={16} />} className={first.stamps} note={note} />}
-    <p className={`join-reward ${first.foot}`}><Gift size={18} aria-hidden="true" /><span><strong>{program.rewardTitle}</strong> für {withUnit(program.rewardCost, program.programType, "de")}{bonus && <span className={first.bonus}> · Startbonus</span>}</span></p>
+    <p className={`join-reward ${first.foot}`}><Gift size={20} aria-hidden="true" /><span><strong>{program.rewardTitle}</strong> für {withUnit(program.rewardCost, program.programType, "de")}{bonus && <span className={first.bonus}> · Startbonus</span>}</span></p>
   </section>;
 }
