@@ -2,6 +2,7 @@ import { and, asc, desc, eq, isNotNull, max, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { billingLocationPlans, ledgerEntries, locations, memberships, plateActivationCodes, plateActivationFailures, programmeCancellationEvents, programs, secureTags, subscriptions, tenants } from "@/db/schema";
 import { freeMonthsEndingSoon } from "./free-month-reminder";
+import { checkoutFirstSql } from "./billing";
 import { DEMO_SLUG_SQL } from "./demo-environment";
 import { DomainError } from "./loyalty";
 import { shopsAwaitingOwner } from "./owner-invites";
@@ -89,7 +90,7 @@ export async function operatorOverview(actorUserId: string, env: Record<string, 
     // Billing per shop (the plan the operator chose, the Stripe state) and every start-guarantee decision per location (the operator's notice).
     const billing = await tx.select({ tenantId: tenants.id, tenant: tenants.name, status: subscriptions.status, planCode: subscriptions.planCode, currency: subscriptions.currency,
       started: sql<boolean>`${subscriptions.providerSubscriptionId} is not null or ${subscriptions.freeUntil} is not null`,
-      cancelling: subscriptions.cancelAtPeriodEnd,
+      cancelling: subscriptions.cancelAtPeriodEnd, checkoutFirst: checkoutFirstSql(subscriptions.tenantId),
       // Prefill for the go-live form (the operator completes street and postcode): the active owner's name and login email, and the shop's first location's city.
       ownerName: sql<string | null>`(SELECT u.name FROM staff_roles o JOIN "user" u ON u.id = o.user_id WHERE o.tenant_id = ${subscriptions.tenantId} AND o.role = 'owner' AND o.active LIMIT 1)`,
       ownerEmail: sql<string | null>`(SELECT u.email FROM staff_roles o JOIN "user" u ON u.id = o.user_id WHERE o.tenant_id = ${subscriptions.tenantId} AND o.role = 'owner' AND o.active LIMIT 1)`,

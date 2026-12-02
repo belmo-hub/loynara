@@ -1,10 +1,11 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { billingHandoffs, billingInvoices, billingLocationPlans, billingWebhookEvents, locations, memberships, programs, staffRoles, subscriptions } from "@/db/schema";
 import { DomainError } from "./loyalty";
 import { checkoutOpen, planCharge, stripeEnabled, vatNote } from "./stripe-config";
+import { NO_FREE_MONTH_TERMS } from "./owner-contract";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const GRACE_MS = 7 * 86_400_000;
@@ -76,6 +77,15 @@ async function reconcileSubscription(tx: Transaction, tenantId: string, at: Date
   return updated;
 }
 
+/** Whether the shop's contract is on a Fassung without the free month, by its first 'register' acceptance (Legal: a later
+ *  acceptance never takes an older shop's free month away). No acceptance (an invited owner, a paper contract): false. */
+export const checkoutFirstSql = (tenantId: SQLWrapper | string) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
+  where a.tenant_id = ${tenantId} and a.path = 'register' order by a.accepted_at, a.id limit 1), false)`;
+export async function checkoutFirst(tx: Transaction | typeof db, tenantId: string) {
+  const { rows: [row] } = await tx.execute<{ first: boolean }>(sql`select ${checkoutFirstSql(tenantId)} as first`);
+  return row.first === true;
+}
+
 export async function getBillingOverview(actorUserId: string, at = new Date()) {
   return db.transaction(async tx => {
     const tenantId = await ownerTenant(actorUserId, tx);
@@ -97,7 +107,7 @@ export async function getBillingOverview(actorUserId: string, at = new Date()) {
       locations: locationUsage, invoices, provider: subscription.provider, currentPeriodEnd: subscription.currentPeriodEnd,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd, graceUntil: subscription.graceUntil,
       // Live billing shows the amount Stripe will charge, from the same function as checkout; none before a plan is set.
-      liveBilling: stripeEnabled(), charge: planCharge(subscription), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, checkoutOpen: checkoutOpen(subscription), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
+      liveBilling: stripeEnabled(), charge: planCharge(subscription), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, checkoutOpen: checkoutOpen(subscription), checkoutFirst: await checkoutFirst(tx, tenantId), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
       fixtureAvailable: billingFixtureAvailable(),
       countingRule: stripeEnabled()
         ? "Aktive Karten sind nicht geschlossene Mitgliedschaften je Standort. Der Monatsbetrag ist der Standortpreis mal die Zahl der Standorte."

@@ -3,7 +3,7 @@
 import { CreditCard, Euro, FileText, FlaskConical, MapPin } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { postJson } from "@/components/client-api";
-import { billingStatus, liveStatusSub, money, perMonth, type BillingOverview as Overview } from "@/components/owner/billing-copy";
+import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, perMonth, type BillingOverview as Overview } from "@/components/owner/billing-copy";
 import { CancellationNotice } from "@/components/owner/cancellation-notice";
 import { MORE_HREF } from "@/components/owner/nav";
 import { useOwner } from "@/components/owner/owner-context";
@@ -114,8 +114,9 @@ function LiveBilling({ o, head }: { o: Overview; head: ReactNode }) {
         <NumberCard label="Monatlich" value={money(o.charge.totalMinor, o.currency)}>
           <p className="ow-board-sub">{perMonth(o.charge.quantity, o.charge.totalMinor, o.currency)}</p>
           {o.taxNote && <p className="ow-board-sub">{o.taxNote}</p>}
+          {o.checkoutFirst && <p className="ow-board-sub">{NOTICE_LINE}</p>}
         </NumberCard>}
-      {canCheckout && <Band icon={CreditCard} title="Abo abschließen" sub="Zahlung, Rechnungen und Kündigung laufen über unseren Zahlungsanbieter Stripe." onClick={checkout} />}
+      {canCheckout && <Band icon={CreditCard} title="Abo abschließen" sub={checkoutBandSub(o)} onClick={checkout} />}
       <div className="ow-prog">
         <Rows title="Status">
           <Row key="status" icon={Euro} title={billingStatus(o)} sub={liveStatusSub(o, date)} />

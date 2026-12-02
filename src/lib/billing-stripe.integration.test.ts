@@ -11,6 +11,7 @@ import { getBillingOverview } from "./billing";
 import { operatorOverview } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
+import { NO_FREE_MONTH_TERMS } from "./owner-contract";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Stripe billing tests require looplocal_test");
 
@@ -98,6 +99,10 @@ async function shop() {
   setEnv({ PLATE_OPERATOR_USER_IDS: operatorId });
   const merchant = await createMerchant({ userId: ownerId, businessName: "Synthetic Stripe Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic Card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Coffee", rewardCost: 5 });
   return { ...merchant, ownerId, operatorId };
+}
+/** The shop's 'register' acceptance of the given Fassung (Legal, 2 Dec: it decides whether the shop keeps the free month). */
+async function accepted(tenantId: string, ownerId: string, termsVersion: string, acceptedAt = new Date()) {
+  await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, path, terms_version, avv_version, privacy_version, text_version, accepted_at) VALUES ($1, $2, 'register', $3, '2026-11-20', '2026-11-20', $3, $4)", [ownerId, tenantId, termsVersion, acceptedAt]);
 }
 /** A shop whose first checkout is open: checkout is only for that and for a restart; a new shop starts at go-live (ENG-375 FIX a). */
 async function checkoutShop() {
@@ -994,5 +999,25 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
       expect(endCalls(s.subscriptionId)).toEqual([expect.objectContaining({ method: "DELETE", params: { invoice_now: "false", prorate: "false" } })]);
       expect(await syncShopEnd(s.tenantId, late)).toMatchObject({ action: "unchanged" });
     });
+  });
+});
+
+describe("which Fassung a shop is on (no free month, Legal 2 Dec)", () => {
+  const flags = async (s: Awaited<ReturnType<typeof shop>>) => {
+    setEnv({ PLATE_OPERATOR_USER_IDS: s.operatorId });
+    return { owner: (await getBillingOverview(s.ownerId)).checkoutFirst, operator: (await operatorOverview(s.operatorId)).billing.find(row => row.tenantId === s.tenantId)!.checkoutFirst };
+  };
+  it("checks out first only by the shop's first 'register' acceptance on the new Fassung", async () => {
+    const paper = await shop(); // an invited owner or a paper contract: no acceptance
+    expect(await flags(paper)).toEqual({ owner: false, operator: false });
+    const older = await shop();
+    await accepted(older.tenantId, older.ownerId, "2026-11-22");
+    expect(await flags(older)).toEqual({ owner: false, operator: false });
+    const fresh = await shop();
+    await accepted(fresh.tenantId, fresh.ownerId, NO_FREE_MONTH_TERMS);
+    expect(await flags(fresh)).toEqual({ owner: true, operator: true });
+    // A later acceptance of a newer Fassung keeps the older shop's free month (the new § 2 (2) transition sentence).
+    await accepted(older.tenantId, older.ownerId, NO_FREE_MONTH_TERMS, new Date(Date.now() + 60_000));
+    expect(await flags(older)).toEqual({ owner: false, operator: false });
   });
 });

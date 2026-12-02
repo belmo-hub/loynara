@@ -18,7 +18,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
     <nav class="nav" aria-label="Hauptnavigation"><a href="#ablauf">So funktioniert’s</a><a href="#geschaefte">Für dein Geschäft</a><a href="#preis">Preis</a><a href="#fragen">Fragen</a></nav>
     <div class="acts">
       <a class="login" href="${SITE.loginUrl}">Anmelden</a>
-      <a class="btn btn-pri btn-sm" href="${SITE.registerUrl}"><span class="long">Ersten Monat gratis starten</span><span class="short">1. Monat gratis</span></a>
+      <a class="btn btn-pri btn-sm" href="${SITE.registerUrl}"><span class="long">Jetzt starten</span><span class="short">Jetzt starten</span></a>
       <button class="menu" id="menuBtn" type="button" aria-label="Menü" popovertarget="sheet"><span></span><span></span><span></span></button>
     </div>
   </div>
@@ -32,7 +32,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
     <div class="hero-stage">
       <div class="side">
         <p class="lede">Die digitale Stempelkarte für deinen Tresen. Tippe auf das Schild wie dein Kunde: Dein Team bestätigt, der Stempel landet.</p>
-        <a class="btn btn-pri" href="${SITE.registerUrl}">Ersten Monat gratis starten</a>
+        <a class="btn btn-pri" href="${SITE.registerUrl}">Jetzt starten</a>
       </div>
       <div class="phone" id="heroPhone" aria-hidden="true"><i class="notch"></i><div class="scr">
         <div class="banner" id="heroBanner"><i></i><span>Dein Team hat bestätigt</span></div>
@@ -44,7 +44,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         </div>
       </div></div>
       <div class="side r">
-        <p><b>${price} pro Monat und Standort.</b><br>Der erste Monat ist gratis.<br>Antippen oder QR-Code, ohne App.</p>
+        <p><b>${price} pro Monat und Standort.</b><br>Keine Einrichtungsgebühr.<br>Antippen oder QR-Code, ohne App.</p>
         <a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a>
       </div>
     </div>
@@ -56,9 +56,9 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <p class="sr" role="status" id="tapStatus"></p>
     </div>
     <div class="mobile-acts" id="mobileActs">
-      <a class="btn btn-pri" href="${SITE.registerUrl}">Ersten Monat gratis starten</a>
+      <a class="btn btn-pri" href="${SITE.registerUrl}">Jetzt starten</a>
       <a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a>
-      <p class="price">${price} pro Monat und Standort. Der erste Monat ist gratis.</p>
+      <p class="price">${price} pro Monat und Standort, ohne Einrichtungsgebühr.</p>
     </div>
   </div>
 </section>
@@ -171,8 +171,8 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
     <div class="head"><h2 id="h-price">Ein Preis pro Standort.</h2></div>
     <div class="price">
       <div class="pcard"><p class="amt">${price}</p><p class="per">pro Monat und Standort</p>
-        <div class="free"><i class="ck" aria-hidden="true"></i><div><b>Der erste Monat ist gratis.</b><span>Zahlungsdaten erst ab dem zweiten Monat. Monatlich kündbar, keine Einrichtungsgebühr.</span></div></div>
-        <div class="acts"><a class="btn btn-pri" href="${SITE.registerUrl}">Ersten Monat gratis starten</a><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a></div></div>
+        <div class="free"><i class="ck" aria-hidden="true"></i><div><b>Keine Einrichtungsgebühr.</b><span>Es läuft Monat für Monat. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats.</span></div></div>
+        <div class="acts"><a class="btn btn-pri" href="${SITE.registerUrl}">Jetzt starten</a><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a></div></div>
       <ul class="incl" aria-label="Im Preis enthalten">
         <li>Stempel- oder Punktekarte mit deinen Prämien</li><li>NFC-Antippen und QR-Einstieg am Tresen</li><li>Bestätigung durch dein Team, mit Rollen</li><li>Apple Wallet auf Wunsch. Nachrichten zeigen wir als Ausblick und vereinbaren sie gesondert</li><li>Empfehlungen und Willkommen-zurück-Bonus</li><li>Happy Hour bei Punkten nach Einkaufswert, Geburtstags-Bonus mit Apple Wallet</li><li>Überblick, wie viele wiederkommen</li><li>Kunden, Karten und dein Team kosten nichts extra</li>
       </ul>
@@ -187,7 +187,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <details><summary>Müssen meine Kunden eine App installieren?</summary><p>Nein. Dein Kunde hält sein Handy an das NFC-Schild am Tresen oder scannt den QR-Code. Die Karte öffnet sich im Browser, ein Konto braucht er nicht.</p></details>
       <details><summary>Was macht mein Team an der Kasse?</summary><p>Dein Team sieht die Anfrage oder scannt die Karte und bestätigt den Besuch. Klappt der Scan nicht, findet dein Team die Karte über ihre kurze Kartennummer im Format K-XXXXXX. Erst dann gibt es einen Stempel, genau einmal. Bei Punkten nach Einkaufswert tippt dein Team den Betrag ein. Bezahlt wird wie bisher. Loynara ist keine Kassenanbindung und kein Bezahlsystem.</p></details>
       <details><summary>Und wenn ein Handy kein NFC kann?</summary><p>Dann scannt dein Kunde den QR-Code. Er öffnet dieselbe Karte und bleibt immer als Alternative.</p></details>
-      <details><summary>Was kostet Loynara?</summary><p>${price} pro Monat und Standort. Der erste Monat ist gratis, Zahlungsdaten brauchen wir erst ab dem zweiten Monat. Hörst du im ersten Monat auf, kostet es nichts. Sonst läuft es Monat für Monat weiter. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra.</p></details>
+      <details><summary>Was kostet Loynara?</summary><p>${price} pro Monat und Standort. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra. Es läuft Monat für Monat. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.</p></details>
       <details><summary>Bekommen meine Kunden Werbung per E-Mail?</summary><p>Nein. Werbung bekommen deine Kunden nur auf Wunsch über Apple Wallet, und nur, wenn sie zugestimmt haben. Wer möchte, hinterlegt eine E-Mail-Adresse. Sie dient nur dazu, eine verlorene Karte wiederzufinden.</p></details>
       <details><summary>Was passiert, wenn jemand seine Karte nicht mehr findet?</summary><p>${RECOVERY_COPY.lostAnswer}</p></details>
       <details><summary>Was passiert bei einem falsch gebuchten Stempel?</summary><p>Eine falsche Buchung korrigierst du oder deine Leitung mit Begründung. Die ursprüngliche Buchung und die Korrektur bleiben im Verlauf nachvollziehbar.</p></details>
@@ -200,7 +200,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
   <div class="wrap">
     <div>
       <h2 id="h-close">Gib dem nächsten Besuch einen Grund.</h2>
-      <p class="lede">Wir richten deinen Gratis-Monat mit dir ein, oder wir zeigen dir Loynara erst am Beispiel deines Geschäfts.</p>
+      <p class="lede">Wir richten Loynara mit dir ein, oder wir zeigen es dir erst am Beispiel deines Geschäfts.</p>
       <ol class="steps3"><li><div><b>Anfrage senden</b>Du schickst die vorbereitete E-Mail ab.</div></li><li><div><b>Wir melden uns</b>Und stimmen einen Termin mit dir ab.</div></li><li><div><b>Start an deinem Tresen</b>Wir richten Karte und Schild mit dir ein.</div></li></ol>
       <p class="mail">Oder direkt: E-Mail an <a href="mailto:${SITE.supportEmail}">${SITE.supportEmail}</a></p>
     </div>
@@ -209,7 +209,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <label for="rq-shop">Geschäft<input id="rq-shop" name="shop" autocomplete="organization" maxlength="120" required aria-describedby="rq-err"></label>
       <p class="err" id="rq-err">Bitte gib den Namen deines Geschäfts ein.</p>
       <label for="rq-type">Branche <span>optional</span><select id="rq-type" name="type"><option value="">Bitte wählen</option>${industryKeys.map(k => `<option>${industries[k].label}</option>`).join('')}<option>Anderes</option></select></label>
-      <label for="rq-want">Was möchtest du? <select id="rq-want" name="want"><option value="start">Ersten Monat gratis starten</option><option value="demo">Erst eine Demo sehen</option></select></label>
+      <label for="rq-want">Was möchtest du? <select id="rq-want" name="want"><option value="start">Direkt starten</option><option value="demo">Erst eine Demo sehen</option></select></label>
       <label for="rq-msg">Kurze Nachricht <span>optional</span><textarea id="rq-msg" name="msg" maxlength="1200"></textarea></label>
       <button class="btn btn-pri" type="submit">E-Mail vorbereiten</button>
       <p class="fine">Die Anfrage wird in deinem E-Mail-Programm geöffnet. Gesendet wird sie erst dort.</p>
@@ -221,4 +221,4 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
 </section>
 <footer><div class="wrap"><div class="rule"><a href="/fuer-barber/">Für Barber</a><a href="/fuer-pizzerien/">Für Pizzerien</a><a href="/empfehlungen/">Kunden werben Kunden</a><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="${SITE.loginUrl}">Anmelden</a><span class="c">© Loynara</span></div></div></footer>
 
-<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a><a class="btn btn-pri" href="${SITE.registerUrl}">1. Monat gratis</a></nav>`;
+<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen</a><a class="btn btn-pri" href="${SITE.registerUrl}">Jetzt starten</a></nav>`;
