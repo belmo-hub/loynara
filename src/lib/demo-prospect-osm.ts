@@ -5,7 +5,8 @@
  */
 /** The main public server first, then a mirror: on 2 Dec the main one answered 502 while the mirror served Kassel. */
 export const OVERPASS_URLS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter"];
-export const USER_AGENT = "Loynara-Demo/1.0";
+// A browser-style product token first: several shop hosts (Jimdo among them) answer 403 to a bare client name.
+export const USER_AGENT = "Mozilla/5.0 (compatible; Loynara-Demo/1.0; +https://getloynara.com)";
 
 const SHOPS = "hairdresser|beauty|cosmetics|massage|tattoo|bakery|pastry|confectionery|chocolate|ice_cream|coffee|tea|deli|butcher|greengrocer|beverages|wine|kiosk|convenience|tobacco|florist|clothes|shoes|gift|jewelry";
 const AMENITIES = "cafe|fast_food|restaurant|ice_cream|bar|pub";
