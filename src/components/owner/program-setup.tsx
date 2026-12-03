@@ -227,7 +227,7 @@ export function ProgramSetup() {
           </div>}
           {almostOffered && <SwitchRow label="Erinnerung vor der Prämie" sub={keepUnits(points ? `Wenn nur noch bis zu ${withUnit(almostGap("points"), "points")} fehlen` : `Wenn nur noch ${withUnit(almostGap("stamp"), "stamp")} fehlt`)} checked={extra.almost} onChange={almost => setExtra({ ...extra, almost })} />}
           <SwitchRow label="Willkommen zurück" sub={keepUnits(`Nach 30 Tagen Pause: ${withUnit(winbackBonusMax(f.type, cost ?? 0), f.type)} extra`)} checked={extra.winback} onChange={winback => setExtra({ ...extra, winback })} />
-          <p className="ow-hint">Erinnerungen gehen nur an Kunden mit Apple Wallet, die Nachrichten erlaubt haben.</p>
+          {almostOffered && <p className="ow-hint">Erinnerungen gehen nur an Kunden mit Apple Wallet, die Nachrichten erlaubt haben.</p>}
         </>}
         {step === LAST && <>
           <div className="ow-qpanel">
