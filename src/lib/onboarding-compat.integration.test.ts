@@ -127,3 +127,22 @@ describe("the Google shop search (ENG-323)", () => {
   });
 });
 
+// Reviewer N-1 on #392: setup's hint for an operator-made shop follows that shop's own creation day, like awaitsAbo after setup.
+describe("setup's Abo hint for a shop the operator created", () => {
+  it.each([["on", 0], ["before", -86_400_000]] as const)("matches awaitsAbo after setup for a shop created %s the cutoff day", async (_when, shift) => {
+    const env = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_test_${"k".repeat(24)}`, STRIPE_WEBHOOK_SECRET: `whsec_${"s".repeat(32)}`, STRIPE_PRICE_LIST: "price_list00000001", STRIPE_PRICE_TERMIN: "price_termin000001" };
+    const old: Record<string, string | undefined> = {};
+    for (const [k, v] of Object.entries(env)) { old[k] = process.env[k]; process.env[k] = v; }
+    try {
+      const { setupAwaitsAbo, awaitsAbo } = await import("./billing");
+      const { NO_FREE_MONTH_TERMS } = await import("./owner-contract");
+      const f = await awaitingShop();
+      await db.update(tenants).set({ createdAt: new Date(new Date(`${NO_FREE_MONTH_TERMS}T12:00:00Z`).getTime() + shift) }).where(eq(tenants.id, f.tenantId));
+      const before = await setupAwaitsAbo(f.userId);
+      await createMerchant(input(f.userId));
+      expect(before).toBe(await awaitsAbo(db, f.tenantId));
+      expect(before).toBe(shift === 0);
+    } finally { for (const [k, v] of Object.entries(old)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+  });
+});
+
