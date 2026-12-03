@@ -85,7 +85,10 @@ export default function RegisterPage() {
 
   return <AuthShell>
     <div key="form" className={styles.page}>
-      <PageHeader title="Leg los mit Loynara." description="Erstelle dein Konto. Danach richtest du dein erstes Treueprogramm ein." />
+      {/* From an invitation the page speaks to the team member, not the owner (sales review 11, Marketing 3 Dec). */}
+      {next
+        ? <PageHeader title="Erstelle deinen Teamzugang." description="Nimm dafür die E-Mail-Adresse aus deiner Einladung. Danach bestätigst du sie mit einem Link." />
+        : <PageHeader title="Leg los mit Loynara." description="Erstelle dein Konto. Danach richtest du dein erstes Treueprogramm ein." />}
       <div className={styles.sheet}>
         <form className={`auth-form ${styles.form}`} onSubmit={submit} onInput={fields.onInput} noValidate>
           <TextField id="rg-name" error={fields.error("rg-name")} label="Dein Name" name="name" autoComplete="name" autoCapitalize="words" enterKeyHint="next" required maxLength={120} placeholder="Vor- und Nachname" />
