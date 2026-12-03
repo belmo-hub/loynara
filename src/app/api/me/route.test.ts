@@ -9,6 +9,9 @@ vi.mock("@/lib/product", () => ({
   getMerchantContext: async () => ({ userId: "synthetic-owner", tenantId: "synthetic-tenant", programId: "synthetic-program", programSlug: "demo-program", role: "owner", cancellationEndDate: context.cancellationEndDate }),
 }));
 vi.mock("@/lib/contract-end", () => ({ plannedCancellationEnd: async () => ({ endDate: "2026-12-21", nextMonth: false }) }));
+// The booking switch is read from the database; this route test only covers the origin.
+vi.mock("@/lib/booking/setup", () => ({ bookingStateAt: async () => ({ bookingEnabled: false, bookingShown: false }) }));
+vi.mock("@/lib/booking-avv", () => ({ bookingAcceptance: async () => null, signedUpOnline: async () => true }));
 
 import { GET } from "./route";
 
