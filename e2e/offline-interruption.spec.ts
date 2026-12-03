@@ -189,3 +189,25 @@ test("no automatic sync while an online booking is unresolved, and its result is
   } finally { await f.close(); }
 });
 
+
+test("a reopened card with an unresolved online booking starts no automatic sync (CTO, 3 Dec)", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let syncs = 0;
+    await f.page.route("**/api/cashier/offline/sync", route => { syncs++; return route.abort("failed"); });
+    await f.page.getByLabel("Kartennummer oder Kartencode").fill(f.scanCode);
+    await f.page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect.poll(() => syncs).toBe(1); // the opened card's own sync, kept from the server here
+    // The booking's answer is a server error: the result is unclear, and its key is kept for the card.
+    await f.page.route("**/api/cashier/award", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Synthetic outage" }) }));
+    await f.page.locator(".cashier-award-now").click();
+    await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
+    await expect(f.page.getByText("Ergebnis unklar.", { exact: false })).toBeVisible();
+    await f.page.locator(".card-result-head").getByRole("button", { name: "Andere Karte" }).click();
+    await f.page.getByLabel("Kartennummer oder Kartencode").fill(f.scanCode);
+    await f.page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(f.page.getByText("hat ein unklares Ergebnis", { exact: false })).toBeVisible();
+    await f.page.waitForTimeout(1_000);
+    expect(syncs).toBe(1);
+  } finally { await f.close(); }
+});

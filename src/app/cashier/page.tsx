@@ -201,7 +201,6 @@ export default function CashierPage() {
       setPreview(null);
       activeCardId.current = result.membershipId;
       setCard(cashierCard(result, code));
-      offlineQueue.current.sync(true);
       const unresolved = unresolvedRef.current.get(result.membershipId);
       if (unresolved && Date.now() - unresolved.at < UNRESOLVED_TTL_MS) {
         pendingRef.current = unresolved.pending;
@@ -217,6 +216,8 @@ export default function CashierPage() {
           setMessage(locale === "fr" ? `Attention : cette carte a déjà été créditée il y a ${seconds}\u00a0s (${recent.detail}). N’ajoutez à nouveau que pour un nouvel achat.` : `Achtung: Auf dieser Karte wurde vor ${seconds}\u00a0s gebucht (${recent.detail}). Nur erneut vergeben, wenn es ein neuer Kauf ist.`);
         }
       }
+      // Only now: an unresolved booking restored above holds pendingRef, and the sync must see it (CTO, 3 Dec).
+      offlineQueue.current.sync(true);
       // The offline lease is only a fallback; the card is usable at once, without waiting for it.
       // The same membership can be reopened while an earlier view still has a lease request in flight.
       const cardGeneration = activeCardGeneration.current;
