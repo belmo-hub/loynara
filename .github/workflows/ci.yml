@@ -262,13 +262,19 @@ jobs:
       # Desktop project only, as above; the owner *.mobile.spec.ts files need WebKit. passkey.spec uses Chrome's virtual
       # authenticator (DevTools protocol), so no real key or device is involved.
       - name: Run the owner specs
-        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/owner-arrival e2e/owner-motion e2e/owner-screen-change e2e/owner-navigation-focus e2e/owner-rhythm e2e/guest-rhythm e2e/invite-register-return e2e/merchant-setup.spec.ts e2e/kasse-toast.spec.ts e2e/passkey.spec.ts e2e/large-text-rows.spec.ts e2e/program-rows.spec.ts e2e/large-text-200.spec.ts e2e/kasse-menu-closing-tap.spec.ts e2e/password-change.spec.ts e2e/fast-counter.spec.ts
+        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/owner-arrival e2e/owner-motion e2e/owner-screen-change e2e/owner-navigation-focus e2e/owner-rhythm e2e/guest-rhythm e2e/invite-register-return e2e/merchant-setup.spec.ts e2e/kasse-toast.spec.ts e2e/passkey.spec.ts e2e/large-text-rows.spec.ts e2e/program-rows.spec.ts e2e/large-text-200.spec.ts e2e/kasse-menu-closing-tap.spec.ts e2e/password-change.spec.ts
       # The shop search's phone pins on the runner's Chrome (Pixel 7). Playwright has no WebKit for this runner image, so
       # the iPhone engine stays a local check.
       - name: Run the shop search phone spec
         run: npx playwright test --config=playwright.returning.config.ts --project=mobile-pixel-7 e2e/merchant-setup-search.mobile.spec.ts
-      # The till's page-level pins (the camera counter, the booked screen, the notices) on the phone the cashier holds; the
-      # synthetic demo cashier from the seed step above. Same Chrome-only limit as the shop search spec.
+      # The till's page-level pins (the camera counter, the booked screen, the notices), after the owner specs and in steps of
+      # their own: fast-counter sets up three shops, which in the owner run pushed later specs over the sign-up peer limit
+      # (429). The limits of this throwaway database start over first. cashier.mobile signs in as the seeded demo cashier on
+      # the phone the cashier holds; same Chrome-only limit as the shop search spec.
+      - name: Start the till specs with fresh rate limits
+        run: psql -h 127.0.0.1 -p 54459 -U looplocal -d looplocal -v ON_ERROR_STOP=1 -q -c "DELETE FROM rate_limits"
+      - name: Run the till specs
+        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/fast-counter.spec.ts
       - name: Run the till phone spec
         run: npx playwright test --config=playwright.returning.config.ts --project=mobile-pixel-7 e2e/cashier.mobile.spec.ts
       - *app-log
