@@ -46,16 +46,18 @@ it("counts every shop once by billing state, with the month's revenue from the b
   const demo = await shop({ status: "active" });
   const erased = await shop({ status: "active" });
   await db.update(tenants).set({ createdAt: new Date(now - 30 * DAY) }).where(eq(tenants.id, old));
+  // ENG-382: `old`'s location has Termin + Treue, so it is charged 69 €, not 49 €.
+  await pool.query("INSERT INTO booking_settings (tenant_id, location_id, enabled) SELECT tenant_id, location_id, true FROM programs WHERE tenant_id = $1", [old]);
   await db.update(subscriptions).set({ currency: "MAD" }).where(eq(subscriptions.tenantId, dirham));
   await db.update(programs).set({ status: "ended" }).where(eq(programs.tenantId, cancelled));
   await db.update(tenants).set({ slug: `demo-${randomUUID()}` }).where(eq(tenants.id, demo));
   await db.insert(shopErasures).values({ erasedTenantId: erased, legalName: "Synthetic", endDate: "2026-11-01", exportUntil: "2026-12-01", actorUserId: operator, contract: {}, rowCounts: {}, external: {}, confirmationSendableAt: new Date() });
 
   const { numbers } = await operatorOverview(operator, { PLATE_OPERATOR_USER_IDS: operator });
-  const monthly = planCharge({ activeLocationCount: 2, currency: "EUR" })!.totalMinor + 2 * planCharge({ activeLocationCount: 1, currency: "EUR" })!.totalMinor;
+  const monthly = planCharge({ activeLocationCount: 2, currency: "EUR" })!.totalMinor + planCharge({ activeLocationCount: 1, currency: "EUR" })!.totalMinor + planCharge({ activeLocationCount: 1, currency: "EUR" }, 1)!.totalMinor;
   expect(planCharge({ activeLocationCount: 1, currency: "MAD" })).toBeNull();
   expect(numbers).toEqual({ shops: 11, live: 10, freeMonth: 1, paying: 4, failed: 2, open: 3, ended: 1, newThisWeek: 10, monthlyMinor: monthly });
-  expect(monthly).toBe(19_600); // 4 euro locations × 49 €; the dirham shop adds nothing
+  expect(monthly).toBe(21_600); // 3 euro locations × 49 € and one with Termin + Treue × 69 €; the dirham shop adds nothing
 });
 
 it("is the operator's alone", async () => {
