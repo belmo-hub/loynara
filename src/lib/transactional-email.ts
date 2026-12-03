@@ -70,6 +70,7 @@ export function mailgunEuProvider(env = process.env, http: typeof fetch = fetch,
     body.set("to", message.to);
     body.set("subject", message.subject);
     body.set("text", message.body);
+    if (message.html) body.set("html", message.html);
     body.set("v:job_id", message.jobId);
     body.set("o:tracking", "no");
     if (purpose === "promotional") {

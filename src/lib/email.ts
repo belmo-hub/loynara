@@ -12,7 +12,8 @@ const messageInput = z.object({
 });
 const payloadInput = messageInput.pick({ membershipId: true, subject: true, body: true }).extend({ actorUserId: z.string().min(1) });
 /** fromName: display name in front of the unchanged sender address (marketing mail: "Shop via Loynara"). */
-export type LocalMessage = { to: string; subject: string; body: string; jobId: string; unsubscribeUrl?: string; fromName?: string };
+/** `body` is the text part and always sent; `html`, where given, goes beside it. */
+export type LocalMessage = { to: string; subject: string; body: string; html?: string; jobId: string; unsubscribeUrl?: string; fromName?: string };
 export type LocalSender = (message: LocalMessage) => Promise<void>;
 
 export function localMailAllowed() {
@@ -68,6 +69,7 @@ export async function sendLocalMailpit(message: LocalMessage) {
       To: [{ Email: message.to }],
       Subject: `[LOCAL TEST] ${message.subject}`,
       Text: `${message.body}\n\nLokale Testnachricht. Keine externe Zustellung.`,
+      ...(message.html ? { HTML: message.html } : {}),
       Headers: { "X-LoopLocal-Job": message.jobId },
       Tags: ["looplocal-local-test"],
     }),
