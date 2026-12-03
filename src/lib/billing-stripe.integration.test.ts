@@ -7,7 +7,7 @@ import { createAdditionalLocation } from "./locations";
 import { DomainError } from "./loyalty";
 import { createMerchant, enroll } from "./product";
 import { operatorProgramme, requestCancellation, withdrawCancellation } from "./programme-end";
-import { contractFacts, factsLines } from "./contract-end";
+import { contractBasis, contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
 import { getBillingOverview, joinAwaitsAbo } from "./billing";
 import { operatorOverview, setBookingEnabled } from "./operator";
@@ -696,6 +696,26 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(update(s.subscriptionId)).toMatchObject({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "2", proration_behavior: "create_prorations" });
     expect(held(s.fake())).toEqual([["price_termin000001", 2]]);
     expect((await runBillingJob()).quantities).toBe(0);
+  });
+
+  it("a shop's added location is prorated from its own start, not from another shop's newer location (Reviewer N-1)", async () => {
+    const s = await subscribed();
+    const other = await subscribed();
+    const added = await createAdditionalLocation(s.ownerId, SECOND);
+    const start = new Date(Date.now() - 3 * 86_400_000);
+    await pool.query("UPDATE billing_location_plans SET created_at = $2 WHERE location_id = $1", [added.locationId, start]);
+    await createAdditionalLocation(other.ownerId, SECOND);
+    await runBillingJob();
+    const grown = stripe.calls.filter(call => call.method === "POST" && call.path === `/subscription_items/si_${s.subscriptionId}`).at(-1)!.params;
+    expect(grown).toMatchObject({ quantity: "2", proration_behavior: "create_prorations", proration_date: String(Math.floor(start.getTime() / 1000)) });
+  });
+
+  it("the contract-end figure counts a Termin + Treue location at 69 € (Reviewer N-2)", async () => {
+    const s = await subscribed();
+    await booking(s.tenantId, s.locationId, true);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(6900);
+    await booking(s.tenantId, s.locationId, false);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(4900);
   });
 
   it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
