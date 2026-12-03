@@ -88,8 +88,8 @@ test("real isolated email delivery verifies recovery contact and restores origin
       else await route.continue();
     });
     await page.getByRole("button", { name: "Diese Karte wiederherstellen" }).click();
-    await expect(page.getByRole("button", { name: "Mit meinem privaten Kartenlink anmelden" })).toBeVisible();
-    await page.getByRole("button", { name: "Mit meinem privaten Kartenlink anmelden" }).click();
+    await expect(page.getByRole("button", { name: "Karte auf diesem Gerät speichern" })).toBeVisible();
+    await page.getByRole("button", { name: "Karte auf diesem Gerät speichern" }).click();
     expect(bindingFailed).toBe(true);
     await expect(page.locator(".customer-card-number strong")).toHaveText(number);
     expect((await customer.request.get(`/api/card/${original.card_token}`)).status()).toBe(404);
@@ -131,8 +131,8 @@ test("real isolated email delivery verifies recovery contact and restores origin
     await fresh.getByRole("button", { name:"Meine Karten anzeigen" }).click();
     await expect(fresh.getByRole("button", { name:"Diese Karte wiederherstellen" })).toHaveCount(2);
     await fresh.locator(".recovery-options > div").filter({hasText:"Recovery A"}).getByRole("button").click();
-    await expect(fresh.getByRole("button", { name: "Mit meinem privaten Kartenlink anmelden" })).toBeVisible();
-    await fresh.getByRole("button", { name: "Mit meinem privaten Kartenlink anmelden" }).click();
+    await expect(fresh.getByRole("button", { name: "Karte auf diesem Gerät speichern" })).toBeVisible();
+    await fresh.getByRole("button", { name: "Karte auf diesem Gerät speichern" }).click();
     await expect(fresh.locator(".customer-card-number strong")).toHaveText(number);
     expect((await newDevice.request.post("/api/recover/confirm", { headers:origin,data:{action:"rotate",token:recoveryToken,membershipId:original.id} })).status()).toBe(400);
     await fresh.goto(pathOf(a.nextUrl()));
