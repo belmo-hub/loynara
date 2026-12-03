@@ -109,7 +109,9 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
   // After the jump focus is on the message, not on the page body (Design r2).
   // Focus follows once the target day's list has rendered (Design, 26 Nov), so it is awaited, not read at once.
   await expect.poll(() => flash.evaluate(element => element.parentElement === document.activeElement)).toBe(true);
-  // Design (26 Nov, r3): and it is scrolled at least 16 clear of the phone's tab bar (320×640 is the tight case).
+  // Design (26 Nov, r3): and it is scrolled at least 16 clear of the phone's tab bar (320×640 is the tight case), measured once the
+  // settle loop (at most ~0.7 s) and WebKit's late layout are over: focus is set before either (Design r5).
+  await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 900)));
   expect(await flash.evaluate(element => { const bar = document.querySelector(".ow-tabs"); const top = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight; return element.getBoundingClientRect().bottom <= top - 16; })).toBe(true);
   await expect(page).toHaveURL(new RegExp(`date=${date}$`));
   await expect(page.getByRole("button", { name: new RegExp(`${time}.*Haarschnitt`) })).toContainText("Jonas bei Lena");
