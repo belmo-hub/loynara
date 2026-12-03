@@ -6,11 +6,15 @@ import { acceptStaffInvite, createStaffInvite } from "../src/lib/staff";
 import { pool } from "../src/db";
 
 const database = new URL(process.env.DATABASE_URL ?? "http://invalid");
-if (process.env.NODE_ENV === "production" || database.hostname !== "localhost" || database.port !== "55433" || !["/looplocal_browser_offline_079a", "/looplocal_browser_offline_079b"].includes(database.pathname)) throw new Error("Owned synthetic interruption database required");
-const origin = "http://localhost:3000", eventKey = "looplocal.offline.events.v1", deviceKey = "looplocal.offline.device.v1";
+// Its own offline databases locally, or the CI browser job's throwaway database (the NFC helpers' rule, e2e/nfc-support.ts).
+const ownDatabase = database.hostname === "localhost" && database.port === "55433" && ["/looplocal_browser_offline_079a", "/looplocal_browser_offline_079b"].includes(database.pathname);
+const ciDatabase = ["localhost", "127.0.0.1"].includes(database.hostname) && database.port === "54459" && database.pathname === "/looplocal" && database.username === "looplocal";
+if (process.env.NODE_ENV === "production" || !(ownDatabase || ciDatabase)) throw new Error("Owned synthetic interruption database required");
+const eventKey = "looplocal.offline.events.v1", deviceKey = "looplocal.offline.device.v1";
 test.afterAll(async () => { await pool.end(); });
 async function fixture(browser: Browser, baseURL: string | undefined) {
-  if (baseURL !== origin) throw new Error("Loopback application required");
+  const app = new URL(baseURL ?? "http://invalid"), origin = app.origin;
+  if (app.hostname !== "localhost") throw new Error("Loopback application required");
   async function identity() {
     const email = `${randomUUID()}@example.test`, password = `Local!${randomUUID()}Aa`;
     const result = await auth.api.signUpEmail({ body: { name: "Synthetic interruption operator", email, password } });
@@ -46,7 +50,9 @@ async function fixture(browser: Browser, baseURL: string | undefined) {
   const automatic = page.waitForRequest(r => new URL(r.url()).pathname === "/api/cashier/offline/sync");
   await context.setOffline(false);
   await automatic;
-  await page.waitForTimeout(1_000); // Chromium reports „online“ twice, ~50 ms apart: keep the second sync from the server too
+  // Chromium reports „online“ twice, ~50 ms apart: keep the second sync from the server too. It is sent at once or not at all
+  // (the first one's guard), so a short bounded wait for it is enough.
+  await page.waitForRequest(r => new URL(r.url()).pathname === "/api/cashier/offline/sync", { timeout: 2_000 }).catch(() => undefined);
   await page.unroute("**/api/cashier/offline/sync");
   expect((await page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0], eventKey)).state).toBe("pending");
   return { context, ownerContext, customer, cashier, member, page, queued, scanCode: card.scanCode, async close() { await Promise.all([context.close(), ownerContext.close(), customer.close()]); } };

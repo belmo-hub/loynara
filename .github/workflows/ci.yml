@@ -271,6 +271,13 @@ jobs:
       # their own: fast-counter sets up three shops, which in the owner run pushed later specs over the sign-up peer limit
       # (429). The limits of this throwaway database start over first. cashier.mobile signs in as the seeded demo cashier on
       # the phone the cashier holds; same Chrome-only limit as the shop search spec.
+      # The offline queue (#399, the till's offline ledger path): queueing, the automatic sync, replay after a lost answer,
+      # and the guards around an unresolved booking. Before the till specs and after their own reset: in one run after
+      # fast-counter, offline-earning-browser missed its sync. offline-interruption checks its rows in this same database.
+      - name: Start the offline specs with fresh rate limits
+        run: psql -h 127.0.0.1 -p 54459 -U looplocal -d looplocal -v ON_ERROR_STOP=1 -q -c "DELETE FROM rate_limits"
+      - name: Run the offline specs
+        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/offline-interruption.spec.ts e2e/offline-earning-browser.spec.ts e2e/offline-earning-http.spec.ts
       - name: Start the till specs with fresh rate limits
         run: psql -h 127.0.0.1 -p 54459 -U looplocal -d looplocal -v ON_ERROR_STOP=1 -q -c "DELETE FROM rate_limits"
       - name: Run the till specs
