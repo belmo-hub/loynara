@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ClientApiError, postJson } from "@/components/client-api";
 import type { MeResponse } from "@/components/client-api";
-import { cancellationTimeline } from "@/lib/programme-end-date";
+import { cancellationTimeline, MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
 import { useOwner } from "./owner-context";
 
@@ -77,7 +77,7 @@ export function UndoCancellation({ onConfirm, busy, className = "ow-btn ow-btn--
   if (!asking) return <button ref={button} type="button" className={className} onClick={() => setAsking(true)}>Kündigung zurücknehmen</button>;
   return (
     <div className="ow-undo-confirm" onKeyDown={event => { if (event.key === "Escape") cancel(); }}>
-      <p ref={sentence} tabIndex={-1}>Dein Programm läuft dann weiter. Kündigst du später erneut, beginnt die Frist neu.</p>
+      <p ref={sentence} tabIndex={-1}>{`Dein Programm läuft dann ohne Enddatum weiter. Kündigst du später erneut, beginnt die Frist von ${MIN_NOTICE_DAYS} Tagen neu.`}</p>
       <div className="ow-row">
         <button type="button" className="ow-btn ow-btn--secondary" disabled={busy} aria-busy={busy} onClick={onConfirm}>Ja, zurücknehmen</button>
         <button type="button" className="ow-btn ow-btn--ghost" onClick={cancel}>Abbrechen</button>

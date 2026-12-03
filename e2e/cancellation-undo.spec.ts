@@ -24,7 +24,7 @@ for (const [where, path] of [["Übersicht", "/merchant"], ["the end page", "/mer
     const undo = page.getByRole("button", { name: "Kündigung zurücknehmen", exact: true });
     await expect(undo).toBeVisible({ timeout: 30_000 });
     await undo.click();
-    const sentence = page.getByText("Kündigst du später erneut, beginnt die Frist neu.", { exact: false });
+    const sentence = page.getByText("Dein Programm läuft dann ohne Enddatum weiter. Kündigst du später erneut, beginnt die Frist von 14 Tagen neu.", { exact: true });
     await expect(sentence).toBeFocused();
     expect(withdrawals).toEqual([]);
     await page.getByRole("button", { name: "Abbrechen", exact: true }).click();
