@@ -170,7 +170,9 @@ function ActiveBusiness({ me }: { me: MeResponse }) {
   const brought = !owned || !here || !a ? null
     : here.brought ? <Brought brought={here.brought} currency={owned.currency} all={here.brought.revenue && here.recent.realMinor > 0 && here.recent.estimatedMinor === 0 ? formatMinor(here.recent.realMinor, owned.currency) : SPEND_COPY.bookings(a.current.qualifyingCheckouts)} />
       // The suggestion stands once (Design): when „Als Nächstes“ already offers the bonus, „Vorschlag“ is left out.
-      : a.winbackSetting?.enabled === false && !offersBonus(next?.action) ? <BonusOffBand href={WINBACK_HREF} /> : null;
+      // F1 (Design, decision 36): only while a card is 30+ days gone; with nobody to win back it would be a standing ask.
+      // Only once „Als Nächstes“ is chosen (answered): before that it cannot yet say it offers the bonus, and the band would flash.
+      : answered && a.winbackSetting?.enabled === false && (r?.drifting ?? 0) > 0 && !offersBonus(next?.action) ? <BonusOffBand href={WINBACK_HREF} /> : null;
 
   const signFailed = signError && <p className={cx("ow-error ow-qerror", s.signError)} role="alert"><OwnerIcon name="alert" size={20} />{signError}</p>;
   // „Als Nächstes“ shows once the reads it is chosen from answered (its slot holds the place until then).
