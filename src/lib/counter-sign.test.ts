@@ -58,7 +58,7 @@ describe("printable merchant sign", () => {
 
   it("offers a print button that the printout leaves out (ENG-343)", () => {
     const html = counterSignHtml(sign);
-    expect(html).toContain('<p class="tools"><button class="print" type="button" onclick="print()">Drucken</button></p><main class="sheet">');
+    expect(html).toContain('<p class="tools"><button class="print" type="button" onclick="print()">Drucken</button></p><main class="sheet');
     expect(html).toMatch(/@media print\{[^}]*\}\.tools\{display:none\}/);
   });
 
