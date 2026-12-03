@@ -143,6 +143,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await page.waitForTimeout(2_500);
     await show(page, first.scanCode);
     await expect(page.getByRole("heading", { name: first.cardLocator })).toBeVisible();
+    await expect(page.locator(".cashier-status strong")).toHaveText("Gerade gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
 

@@ -55,6 +55,8 @@ export type CashierViewProps = {
   message?: string;
   /** The cause of a refusal, where the page knows it: the panel's title instead of the strip's own word. */
   rejectedTitle?: string;
+  /** A pending notice that is not a pending booking (a booking on this card seconds ago): its own title instead of „Ausstehend“. */
+  pendingTitle?: string;
   onLookup: (code: string) => void | Promise<void>;
   /** The typed card number was rejected (unknown or malformed): its field shakes once and is marked invalid until it is edited. */
   codeRejected?: boolean;
@@ -153,7 +155,7 @@ function previewMonth(isoMonth: string, locale: UiLocale) {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale === "fr" ? "fr-FR" : "de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export function CashierView({ locationName, businessName = "", brandColor, card, preview, booked, onUndo, onConfirmPreview, onCancelPreview, busy = false, status = "idle", message, rejectedTitle, onLookup, codeRejected = false, onCodeEdit, focusCodeInput = false, camera, nfcPanel, resetToken = 0, onStartCamera, onAward, onRedeem, onQueueOffline, offlineLeaseExpiresAt, offlinePanel, onClear, locale = "de", showOverview = true, role, logoutControl }: CashierViewProps) {
+export function CashierView({ locationName, businessName = "", brandColor, card, preview, booked, onUndo, onConfirmPreview, onCancelPreview, busy = false, status = "idle", message, rejectedTitle, pendingTitle, onLookup, codeRejected = false, onCodeEdit, focusCodeInput = false, camera, nfcPanel, resetToken = 0, onStartCamera, onAward, onRedeem, onQueueOffline, offlineLeaseExpiresAt, offlinePanel, onClear, locale = "de", showOverview = true, role, logoutControl }: CashierViewProps) {
   const [code, setCode] = useState("");
   // The access check answered: the next visit's wait starts its own clock (the waiting frame unmounts, it does not re-render).
   useEffect(() => { waitingSince = 0; }, []);
@@ -185,8 +187,8 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   // The notice an open card carries (a booking on it seconds ago, an unclear result) stays in its place through the
   // booking and „Gebucht“: it is still true, and the page must not move under the result. It leaves with the card
   // (Design, 18 Nov).
-  const [heldNotice, setHeldNotice] = useState<{ id: string; status: string; message: string }>();
-  const liveNotice = card && !booked && !busy && status === "pending" && message ? { id: card.id, status, message } : undefined;
+  const [heldNotice, setHeldNotice] = useState<{ id: string; status: string; message: string; title?: string }>();
+  const liveNotice = card && !booked && !busy && status === "pending" && message ? { id: card.id, status, message, title: pendingTitle } : undefined;
   const noticeCard = (card ?? booked?.card)?.id;
   if (liveNotice ? liveNotice.id !== heldNotice?.id || liveNotice.message !== heldNotice?.message : heldNotice && (noticeCard !== heldNotice.id || !(busy || booked))) setHeldNotice(liveNotice);
   // The open card's balance, so the closed card after its booking presses the ladder markers it crossed (points).
@@ -379,11 +381,11 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       {/* The open card's notice, kept in place while its booking runs and „Gebucht“ holds; already announced, so no live region. */}
       {keptNotice && <div className={cx("cashier-notice-kept", styles.outcome)} data-tone={keptNotice.status}>
         <span className={styles.outcomeIcon} aria-hidden="true"><Clock size={22} /></span>
-        <span className={styles.outcomeText}><strong>{t.pending}</strong><span>{keptNotice.message}</span></span>
+        <span className={styles.outcomeText}><strong>{keptNotice.title ?? t.pending}</strong><span>{keptNotice.message}</span></span>
       </div>}
       {status !== "idle" && !booked && <div className={cx(`cashier-status cashier-status--${status}`, awarding || redeeming ? styles.srOnly : styles.outcome)} data-tone={status} role="status" aria-live="polite">
         <span className={styles.outcomeIcon} aria-hidden="true">{status === "success" ? <Check size={22} /> : status === "offline" ? <WifiOff size={22} /> : status === "pending" ? <Clock size={22} /> : <ShieldAlert size={22} />}</span>
-        <span className={styles.outcomeText}><strong>{status === "success" ? t.success : status === "pending" ? t.pending : status === "offline" ? t.offline : rejectedTitle ?? t.rejected}</strong>{message && <span id="cashier-outcome-text">{message}</span>}</span>
+        <span className={styles.outcomeText}><strong>{status === "success" ? t.success : status === "pending" ? pendingTitle ?? t.pending : status === "offline" ? t.offline : rejectedTitle ?? t.rejected}</strong>{message && <span id="cashier-outcome-text">{message}</span>}</span>
       </div>}
     {/* One card element for the open card and, after a booking, the same card with its new balance: it stays mounted, so
         only the newly earned stamps pop (cashier-view.module.css › .kasse). */}
