@@ -141,3 +141,29 @@ test("the birthday's „Speichern“ names what is missing in one line, and the 
   await expect(line).toHaveCount(0);
   for (const select of [day, month]) await expect(select).not.toHaveAttribute("aria-invalid", "true");
 });
+
+// The card load's own tap-session call (CTO, 3 Dec): AUTHENTICATION_REQUIRED shows „Karte auf diesem Gerät speichern“.
+// A 503, a 429 or a lost connection shows nothing, since the next load tries again, unless a plate tap is waiting to be
+// finished here: then the guest gets the explicit way now.
+const unavailable = { status: 503, contentType: "application/json", body: JSON.stringify({ error: "Unavailable", code: "UNAVAILABLE" }) };
+for (const [name, answer, tapWaiting, shown] of [
+  ["a 503", unavailable, false, false],
+  ["a 503 while a tap waits", unavailable, true, true],
+  ["no browser access", { status: 401, contentType: "application/json", body: JSON.stringify({ error: "Bestätige den Zugang mit deinem privaten Kartenlink oder nutze die sichere Wiederherstellung.", code: "AUTHENTICATION_REQUIRED" }) }, false, true],
+] as const) {
+  test(`the card's automatic tap-session call answered with ${name}`, async ({ page }) => {
+    if (tapWaiting) await page.addInitScript(() => sessionStorage.setItem("loynara_tap_return", "/tap/not-a-real-tap"));
+    let answered = false;
+    await page.route("**/api/tap/card/*/session", route => { answered = true; return route.fulfill(answer); });
+    await page.goto(`/card/${encodeURIComponent(demo.cardToken)}`);
+    await expect(page.locator(".customer-qr img")).toBeVisible();
+    await expect.poll(() => answered).toBe(true);
+    await page.waitForTimeout(500);
+    const notice = page.getByRole("button", { name: "Karte auf diesem Gerät speichern", exact: true });
+    if (shown) await expect(notice).toBeVisible();
+    else {
+      await expect(notice).toHaveCount(0);
+      await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
+    }
+  });
+}

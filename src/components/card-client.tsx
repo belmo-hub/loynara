@@ -41,6 +41,9 @@ function cardError(cause: unknown) {
 }
 
 // A tap that found no card binding stored its path in this tab; once the card has bound this browser, continue it.
+/** A plate tap at the counter is waiting to be finished on this card. */
+const tapWaiting = () => { try { return sessionStorage.getItem("loynara_tap_return") !== null; } catch { return false; } };
+
 function continueTap() {
   const path = sessionStorage.getItem("loynara_tap_return");
   if (!path || !/^\/tap\/[A-Za-z0-9_-]{24}\?e=[a-fA-F0-9]{32}&c=[a-fA-F0-9]{16}$/.test(path)) return;
@@ -170,7 +173,7 @@ export function CardClient({ token }: { token: string }) {
   const [refreshFailed, setRefreshFailed] = useState(false);
   useEffect(() => {
     let mounted = true;
-    void apiJson<CardResponse>(`/api/enroll/card/${encodeURIComponent(token)}`).then(result => { if (mounted) { const back = takeJoined(); if (back) setReturned(true); const unseen = momentFor(result, { balance: null, seenAt: back ? new Date().toISOString() : readSeen(result.cardLocator) }, Date.now()); balanceSeen.current = result.balance; newestShown.current = unseen.newest; if (unseen.newest) markSeen(result.cardLocator, unseen.newest); if (unseen.credited > 0) playMoment(unseen.credited); setCard(noteShare(result, false)); setRefreshFailed(false); setLoading(false); live.current = true; gate.current.markLoaded(); startAutoRefresh.current(); } void apiJson(`/api/tap/card/${encodeURIComponent(token)}/session`, { method: "POST" }).then(() => { if (mounted) setSwitchRequired(false); continueTap(); }).catch(cause => { if (mounted) { if (cause instanceof ClientApiError && cause.code === "ACCOUNT_SWITCH_REQUIRED") setSwitchRequired(true); else setAuthenticationRequired(true); } }); }).catch(cause => { if (mounted) { setError(cardError(cause)); setLoading(false); } });
+    void apiJson<CardResponse>(`/api/enroll/card/${encodeURIComponent(token)}`).then(result => { if (mounted) { const back = takeJoined(); if (back) setReturned(true); const unseen = momentFor(result, { balance: null, seenAt: back ? new Date().toISOString() : readSeen(result.cardLocator) }, Date.now()); balanceSeen.current = result.balance; newestShown.current = unseen.newest; if (unseen.newest) markSeen(result.cardLocator, unseen.newest); if (unseen.credited > 0) playMoment(unseen.credited); setCard(noteShare(result, false)); setRefreshFailed(false); setLoading(false); live.current = true; gate.current.markLoaded(); startAutoRefresh.current(); } void apiJson(`/api/tap/card/${encodeURIComponent(token)}/session`, { method: "POST" }).then(() => { if (mounted) setSwitchRequired(false); continueTap(); }).catch(cause => { if (mounted) { if (cause instanceof ClientApiError && cause.code === "ACCOUNT_SWITCH_REQUIRED") setSwitchRequired(true); else if ((cause instanceof ClientApiError && cause.code === "AUTHENTICATION_REQUIRED") || tapWaiting()) setAuthenticationRequired(true); /* anything else (429, 5xx, no connection) only while a tap waits, so it can finish now; otherwise nothing, the next load tries again (CTO, 3 Dec) */ } }); }).catch(cause => { if (mounted) { setError(cardError(cause)); setLoading(false); } });
     return () => { mounted = false; };
   }, [token, playMoment, noteShare]);
   // The guest shows the phone and the cashier books on another device, often with no focus or visibility event in
