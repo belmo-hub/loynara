@@ -286,9 +286,9 @@ describe("a booking on the open card seconds ago (sales review 10)", () => {
   const warning = "Achtung: Auf dieser Karte wurde vor 9 s gebucht (1 Stempel). Nur erneut vergeben, wenn es ein neuer Kauf ist.";
   const open = (props: Record<string, unknown>) => renderToStaticMarkup(h(CashierView, { locationName: "Kassel", card, status: "pending", message: warning, onLookup: () => {}, onAward: () => {}, onRedeem: () => {}, onClear: () => {}, ...props }));
 
-  it("is titled „Gerade gebucht“, not the offline word „Ausstehend“", () => {
-    const html = open({ pendingTitle: "Gerade gebucht" });
-    expect(html).toContain(`<strong>Gerade gebucht</strong><span id="cashier-outcome-text">${warning}</span>`);
+  it("is titled „Schon gebucht“, not the offline word „Ausstehend“", () => {
+    const html = open({ pendingTitle: "Schon gebucht" });
+    expect(html).toContain(`<strong>Schon gebucht</strong><span id="cashier-outcome-text">${warning}</span>`);
     expect(html).not.toContain("<strong>Ausstehend</strong>");
   });
 
