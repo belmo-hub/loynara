@@ -213,7 +213,7 @@ export function ProgramSetup() {
             <CardLinePreview label="So sieht deine Karte aus" shop={f.businessName.trim()} brandColor={HEX.test(f.brandColor) ? f.brandColor : undefined} rules={shownRules}>{reward}</CardLinePreview>
           </div>
           <ul className="ow-rows">
-            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [points ? Coins : Stamp, "Kartenart", cardTypeLine(f.type, effectiveMode)], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)]] as const).map(([Icon, title, sub]) => (
+            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [points ? Coins : Stamp, "Kartenart", cardTypeLine(f.type)], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)]] as const).map(([Icon, title, sub]) => (
               <li key={title}><div className="ow-prog-row"><span className="ow-prog-icon"><Icon size={22} aria-hidden="true" /></span><span className="ow-prog-main"><span className="ow-prog-text"><strong>{title}</strong><small>{sub}</small></span></span></div></li>
             ))}
           </ul>
@@ -236,7 +236,10 @@ export function ProgramSetup() {
               {placeOffered && <ShopSearch label="Dein Geschäft (optional)" pickedLabel="Dein Geschäft" value={f.place} onChange={place => set({ place })} purpose="Nur die Position deines Geschäfts für Wallet-Hinweise. Es wird kein Kundenstandort gespeichert." />}
             </div>
           </details>
-          <p className="ow-hint">Das Programm startet mit dem Speichern (gültig ab {f.date.split("-").reverse().join(".")}). Kunden können sich dann anmelden.</p>
+          {/* A shop on the Fassung without the free month takes no cards before its Abo (#388); the read is the join gate's own. */}
+          <p className="ow-hint">{owner.setupAwaitsAbo
+            ? `Das Programm gilt ab ${f.date.split("-").reverse().join(".")}. Kunden können sich erst anmelden, wenn dein Abo abgeschlossen ist.`
+            : `Das Programm startet mit dem Speichern (gültig ab ${f.date.split("-").reverse().join(".")}). Kunden können sich dann anmelden.`}</p>
           <p className="ow-hint">Papierstempel werden nicht automatisch übernommen. Dein Team prüft und bestätigt jede Übertragung einzeln.</p>
           {error && <div ref={fail} className="ow-qfail"><Notice tone="danger" role="alert">{error} Deine Eingaben sind noch da.</Notice></div>}
         </>}
@@ -250,14 +253,10 @@ export function ProgramSetup() {
 const RULES_HINT = "Die Prämien kommen automatisch dazu.";
 
 /**
- * Step 4's „Kartenart“ row (sales review 6, Design 3 Dec): the card type is fixed after setup, so it is said here where
- * the owner reviews it, not as the last line before „Weiter“.
+ * Step 4's „Kartenart“ row (sales review 6; Marketing, 3 Dec): the type is fixed after setup, so it is said where the owner
+ * reviews it. The earning mode stays out: it can still change in Programm, only the type is locked.
  */
-function cardTypeLine(type: ProgramKind, mode: EarningMode) {
-  const kind = type === "stamp" ? "Stempelkarte" : mode === "purchase" ? "Punktekarte nach Einkaufswert" : "Punktekarte von Hand";
-  return `${kind}. ${CARD_TYPE_FINAL}`;
-}
-const CARD_TYPE_FINAL = "Die Kartenart kannst du nach der Einrichtung nicht mehr ändern.";
+const cardTypeLine = (type: ProgramKind) => `${type === "stamp" ? "Stempelkarte" : "Punktekarte"} · später nicht änderbar`;
 
 /** One field: on a panel of its own for a step's question (screen 19), plain inside „Weitere Einstellungen“. */
 function Field({ id, label, error, hint, panel = false, children }: { id: string; label: string; error?: string; hint?: string; panel?: boolean; children: ReactNode }) {

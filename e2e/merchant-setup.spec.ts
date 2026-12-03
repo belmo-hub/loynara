@@ -13,7 +13,7 @@ async function named(page: Page) {
   await weiter(page);
 }
 
-const CARD_TYPE_FINAL = "Die Kartenart kannst du nach der Einrichtung nicht mehr ändern.";
+const CARD_TYPE_FINAL = /nicht mehr ändern|nicht änderbar/;
 
 test("an operator draft whose location repeats the shop name is named after the city (ENG-336)", async ({ page }) => {
   let payload: Record<string, unknown> | undefined;
@@ -28,6 +28,19 @@ test("an operator draft whose location repeats the shop name is named after the 
   await expect(page.getByText("Café Nord · Kassel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Programm starten", exact: true }).click();
   await expect.poll(() => payload).toMatchObject({ businessName: "Café Nord", locationName: "Kassel", city: "Kassel" });
+});
+
+test("a shop that will wait for its Abo is told at the review that customers sign up only after it (CTO, 3 Dec)", async ({ page }) => {
+  await page.route("**/api/me", route => route.fulfill({ json: { userId: "synthetic-owner", tenantId: null, publicBaseUrl: "http://localhost:3000", awaitsAbo: true } }));
+  await page.route("**/api/merchant/onboard", route => route.abort());
+  await page.goto("/merchant/program");
+  await named(page);
+  await weiter(page);
+  await page.getByText("Kaffee aufs Haus", { exact: true }).click();
+  await weiter(page);
+  await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
+  await expect(page.getByText(/^Das Programm gilt ab \d{2}\.\d{2}\.\d{4}\. Kunden können sich erst anmelden, wenn dein Abo abgeschlossen ist\.$/)).toBeVisible();
+  await expect(page.getByText(/Kunden können sich dann anmelden/)).toHaveCount(0);
 });
 
 test("guided setup walks four questions, validates inline and previews the card before anything is saved", async ({ page }) => {
@@ -82,7 +95,9 @@ test("guided setup walks four questions, validates inline and previews the card 
 
   // Step 4: the card preview and the answers; nothing was sent yet. Back returns a step with the input kept.
   await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
-  await expect(page.getByText(CARD_TYPE_FINAL)).toBeVisible();
+  await expect(page.getByText("Stempelkarte · später nicht änderbar", { exact: true })).toBeVisible();
+  // An older Fassung (no Abo wait): the programme starts with saving.
+  await expect(page.getByText(/^Das Programm startet mit dem Speichern \(gültig ab .+\)\. Kunden können sich dann anmelden\.$/)).toBeVisible();
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("8 Stempel → Kaffee aufs Haus");
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("Ein Stempel pro Heißgetränk.");
   await page.goBack();

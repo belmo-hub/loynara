@@ -3,7 +3,7 @@ import { endedAccount } from "@/lib/programme-end";
 import { getMerchantContext, setupDraft } from "@/lib/product";
 import { respondError, sessionUser } from "@/lib/http";
 import { selectedLocationFromRequest } from "@/lib/locations";
-import { awaitsAbo } from "@/lib/billing";
+import { awaitsAbo, setupAwaitsAbo } from "@/lib/billing";
 import { db } from "@/db";
 
 export async function GET(request: Request) {
@@ -22,7 +22,8 @@ export async function GET(request: Request) {
     }
     // No context: an identity-only account, or the owner of a shop the operator created, whose draft prefills the assistant.
     // The owner sees why the Tresenschild waits (founder, 2 Dec: no new cards before the Abo).
-    const waiting = context?.role === "owner" ? await awaitsAbo(db, context.tenantId) : false;
+    // Before setup, whether the shop about to be created will wait (setup's last step says so, CTO 3 Dec).
+    const waiting = context?.role === "owner" ? await awaitsAbo(db, context.tenantId) : context ? false : await setupAwaitsAbo(user.id);
     return Response.json({ ...(context ?? { userId: user.id, tenantId: null, setupDraft: await setupDraft(user.id) }), publicBaseUrl, awaitsAbo: waiting }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return respondError(error); }
 }
