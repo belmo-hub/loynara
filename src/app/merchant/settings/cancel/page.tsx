@@ -3,13 +3,13 @@
 import { CalendarClock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { postJson } from "@/components/client-api";
+import { apiJson, postJson } from "@/components/client-api";
 import { copyText } from "@/components/copy-text";
 import { useOwner } from "@/components/owner/owner-context";
 import { PageTitle } from "@/components/owner/owner-rows";
 import { GuardedLink } from "@/components/owner/owner-shell";
 import { Notice } from "@/components/owner/owner-ui";
-import { cancellationEnd, MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
+import { MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
 
 const SETTINGS = "/merchant/settings";
@@ -28,6 +28,17 @@ export default function CancelProgrammePage() {
   // A failed save sits behind the two pinned buttons on a phone: bring it into view, as question-form.tsx does.
   const fail = useRef<HTMLDivElement>(null);
   useEffect(() => { if (error) fail.current?.scrollIntoView({ block: "nearest" }); }, [error]);
+  // The date a request would record comes from the server's billing-month rule, never from the browser's calendar (Design FC1).
+  const [planned, setPlanned] = useState<{ endDate: string; nextMonth: boolean } | null>(null);
+  const askFor = me?.role === "owner" && !me.cancellationEndDate ? me.programSlug : undefined;
+  useEffect(() => {
+    if (!askFor) return;
+    let live = true;
+    apiJson<{ endDate: string; nextMonth: boolean }>(`/api/merchant/program/cancel?programSlug=${encodeURIComponent(askFor)}`)
+      .then(result => { if (live) setPlanned(result); })
+      .catch(cause => { if (live) setError(cause instanceof Error ? cause.message : "Das Enddatum konnte nicht geladen werden."); });
+    return () => { live = false; };
+  }, [askFor]);
   if (!me) return null;
   const head = <PageTitle back={{ href: SETTINGS, label: "Geschäft" }} title="Programm beenden" />;
   if (me.role !== "owner") return <div className="ow-page ow-qpage">{head}<Notice>Die Einstellungen sind Inhaber:innen vorbehalten.</Notice></div>;
@@ -66,15 +77,14 @@ export default function CancelProgrammePage() {
     </div>
   );
 
-  const planned = cancellationEnd(new Date());
   return (
     <div className="ow-page ow-qpage">
       {head}
       <div className="ow-q">
-        <div className="ow-qpanel ow-qwhen">
+        {planned && <div className="ow-qpanel ow-qwhen">
           <CalendarClock size={24} aria-hidden="true" />
           <p><strong>Voraussichtlich bis zum {germanDate(planned.endDate)}.</strong> Wir bestätigen dir das genaue Enddatum per E-Mail.{planned.nextMonth ? ` Weil bis zum Monatsende weniger als ${MIN_NOTICE_DAYS} Tage bleiben, rechnen wir mit dem Ende des Folgemonats.` : ""}</p>
-        </div>
+        </div>}
         <div className="ow-qpanel"><p>Bis zum Enddatum läuft alles normal. Deine Kunden sammeln weiter {unit} und lösen Prämien ein, danach nicht mehr. Die {unit} bleiben gespeichert.</p></div>
         {failed}
         <div className="ow-qsave ow-qsave--pair">

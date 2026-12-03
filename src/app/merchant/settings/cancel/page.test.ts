@@ -23,4 +23,8 @@ describe("Programm beenden speaks the programme's unit (ENG-133, audit I-28)", (
     expect(page({ programType: "stamp", ...confirmed })).toContain("Unsere Stempelkarte läuft noch bis einschließlich 30.11.2026. Bis dahin kannst du weiter sammeln und Prämien einlösen. Danach geht das nicht mehr.");
     expect(page({ programType: "points", ...confirmed })).toContain("Unsere Punktekarte läuft noch bis einschließlich 30.11.2026.");
   });
+
+  it("names no end date of its own before the server's answer (Design FC1)", () => {
+    expect(page({ programType: "stamp" })).not.toContain("Voraussichtlich bis zum");
+  });
 });

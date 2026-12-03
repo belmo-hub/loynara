@@ -2,7 +2,7 @@ import { z } from "zod";
 import { jsonBody, requireSameOrigin, respondError, sessionUser } from "@/lib/http";
 import { DomainError } from "@/lib/loyalty";
 import { surfaceHidden } from "@/lib/pilot-surfaces";
-import { requestCancellation, withdrawCancellation } from "@/lib/programme-end";
+import { cancellationPreview, requestCancellation, withdrawCancellation } from "@/lib/programme-end";
 import { enforceRateLimit } from "@/lib/rate-limit";
 
 const input = z.object({ programSlug: z.string().min(1).max(120), withdraw: z.boolean().default(false) }).strict();
@@ -17,5 +17,15 @@ export async function POST(request: Request) {
     const { programSlug, withdraw } = input.parse(await jsonBody(request, 500));
     const result = await (withdraw ? withdrawCancellation : requestCancellation)({ actorUserId: user.id, programSlug });
     return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+  } catch (error) { return respondError(error); }
+}
+
+/** Owner only: the end date a request made now would record, so the confirm page names that date and no other. */
+export async function GET(request: Request) {
+  try {
+    if (surfaceHidden("cancellation")) throw new DomainError("NOT_FOUND", "Diese Funktion ist noch nicht verfügbar.");
+    const user = await sessionUser(request);
+    const programSlug = z.string().min(1).max(120).parse(new URL(request.url).searchParams.get("programSlug"));
+    return Response.json(await cancellationPreview({ actorUserId: user.id, programSlug }), { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return respondError(error); }
 }

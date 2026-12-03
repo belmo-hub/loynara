@@ -63,6 +63,17 @@ async function recordCancellation(tx: Transaction, input: { tenantId: string; re
 const syncAfter = (tenantId: string, now?: Date) => syncShopEnd(tenantId, now).catch(error =>
   console.error(`Billing: Stripe end not synced for tenant ${tenantId} after a cancellation change (${error instanceof Error && "code" in error ? String(error.code) : "error"}); the daily billing job retries`));
 
+/** The end a request made now would record, for the owner's confirm page: the same rule as recordCancellation (Design FC1). */
+export async function cancellationPreview(input: { actorUserId: string; programSlug: string; now?: Date }) {
+  const now = input.now ?? new Date();
+  const program = await db.transaction(tx => ownerProgramme(tx, input.actorUserId, input.programSlug, now));
+  const basis = await contractBasis(program.tenantId);
+  if (!basis) throw new DomainError("NOT_FOUND", "Dieses Programm haben wir nicht gefunden.");
+  const requestDay = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(now);
+  const { endDate, late } = noticeEnd({ requestDay, anchorDay: basis.anchorDay, lastFreeDay: basis.lastFreeDay });
+  return { endDate, nextMonth: late !== null };
+}
+
 /** The owner ends the programme („Programm beenden“): binding at once, for every location of the business. */
 export async function requestCancellation(input: { actorUserId: string; programSlug: string; now?: Date }) {
   const now = input.now ?? new Date();
