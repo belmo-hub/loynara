@@ -3,6 +3,10 @@ import { endedAccount } from "@/lib/programme-end";
 import { getMerchantContext, setupDraft } from "@/lib/product";
 import { respondError, sessionUser } from "@/lib/http";
 import { selectedLocationFromRequest } from "@/lib/locations";
+import { bookingStateAt } from "@/lib/booking/setup";
+import { bookingAcceptance, signedUpOnline } from "@/lib/booking-avv";
+
+const contracts = (accepted: Awaited<ReturnType<typeof bookingAcceptance>>) => ({ bookingContractsAcceptedAt: accepted?.acceptedAt ?? null, bookingContractsFassung: accepted ? { terms: accepted.terms, avv: accepted.avv } : null });
 import { awaitsAbo, setupAwaitsAbo } from "@/lib/billing";
 import { db } from "@/db";
 
@@ -24,6 +28,6 @@ export async function GET(request: Request) {
     // The owner sees why the Tresenschild waits (founder, 2 Dec: no new cards before the Abo).
     // Before setup, whether the shop about to be created will wait (setup's last step says so, CTO 3 Dec).
     const waiting = context?.role === "owner" ? await awaitsAbo(db, context.tenantId) : context ? false : await setupAwaitsAbo(user.id);
-    return Response.json({ ...(context ?? { userId: user.id, tenantId: null, setupDraft: await setupDraft(user.id) }), publicBaseUrl, awaitsAbo: waiting }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ...(context ? { ...context, ...await bookingStateAt(context), ...(context.role === "owner" && await signedUpOnline(context.tenantId) ? contracts(await bookingAcceptance(context.tenantId)) : {}) } : { userId: user.id, tenantId: null, setupDraft: await setupDraft(user.id) }), publicBaseUrl, awaitsAbo: waiting }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return respondError(error); }
 }

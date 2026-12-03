@@ -2,8 +2,8 @@
 export type BillingOverview = {
   status: string; currency: "EUR" | "MAD"; locationCount: number; monthlySubtotalMinor: number;
   currentPeriodEnd: string | null; cancelAtPeriodEnd: boolean; graceUntil: string | null;
-  liveBilling: boolean; charge: { planCode: "list"; unitMinor: number; quantity: number; totalMinor: number } | null; taxNote: string; planCode: "list" | null; paymentAccount: boolean; checkoutOpen: boolean; checkoutFirst: boolean; guaranteeApplied: boolean; fixtureAvailable: boolean; countingRule: string;
-  locations: Array<{ locationId: string; locationName: string; planCode: string; priceMinor: number; memberLimit: number; activeMembers: number }>;
+  liveBilling: boolean; charge: { planCode: "list"; unitMinor: number; quantity: number; lines: Array<{ key: "list" | "termin"; unitMinor: number; quantity: number }>; totalMinor: number } | null; taxNote: string; planCode: "list" | null; paymentAccount: boolean; checkoutOpen: boolean; checkoutFirst: boolean; guaranteeApplied: boolean; fixtureAvailable: boolean; countingRule: string;
+  locations: Array<{ locationId: string; locationName: string; planCode: string; priceMinor: number; memberLimit: number; bookingEnabled?: boolean; activeMembers: number }>;
   invoices: Array<{ id: string; providerInvoiceId: string; status: string; amountMinor: number; currency: "EUR" | "MAD"; taxMinor: null; periodEnd: string; createdAt: string }>;
 };
 
