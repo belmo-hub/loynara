@@ -56,9 +56,11 @@ export default function MerchantAnalyticsPage() {
   return (
     <div className="ow-page ow-results ow-column">
       {head}
-      <div className="ow-seg" role="group" aria-label="Zeitraum">
+      {/* Until the read says the gate is open, nothing hints at figures (Design, 3 Dec): the Board placeholder becomes the gate
+          card or the figures. A period pick needs an open gate, so after one the switch and the row skeletons stay. */}
+      {(r?.gate.open || switched) && <div className="ow-seg" role="group" aria-label="Zeitraum">
         {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={windowDays === days} onClick={() => { setWindowDays(days); setSwitched(true); }}>{days} Tage</button>)}
-      </div>
+      </div>}
       {report.state === "error" ? <ErrorNotice message={report.message} onRetry={reload} /> : (
         <Board label={`Bestätigte Buchungen, letzte ${windowDays} Tage`} busy={!r}>
           {!r ? <BoardPlaceholder /> : <>
@@ -69,7 +71,7 @@ export default function MerchantAnalyticsPage() {
           </>}
         </Board>
       )}
-      {report.state === "loading" && <LoadingBlock rows={3} height={64} />}
+      {report.state === "loading" && switched && <LoadingBlock rows={3} height={64} />}
       {r && <>
         <RowSection title="Karten und Buchungen" help={[{ text: `Zeitraum: ${date(r.from)} bis ${date(r.asOf)}` }, { text: `${r.countingRule} ${SPEND_COPY.bookingsNote}` }]}>
           <Rows rows={[

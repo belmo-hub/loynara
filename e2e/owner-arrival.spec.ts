@@ -290,6 +290,28 @@ for (const [where, url, read] of [["Übersicht", "/merchant", /\/api\/merchant\/
   await page.unroute(read);
 });
 
+test("below the data gate, a slow read never shows the period switch or row placeholders (Design, 3 Dec)", async () => {
+  let release = () => {};
+  const held = new Promise<void>(done => { release = done; });
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    await held;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: false, bookings: 3, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
+    await page.goto("/merchant/analytics");
+    await expect(page.locator(".ow-content .ow-board")).toHaveAttribute("aria-busy", "true");
+    await page.waitForTimeout(400);
+    await expect(page.locator(".ow-content .ow-seg"), "no switch while the read is out").toHaveCount(0);
+    await expect(page.locator(".ow-content .ow-loading"), "no row placeholders while the read is out").toHaveCount(0);
+    release();
+    await expect(page.locator(".ow-content .ow-gate")).toBeVisible();
+    await expect(page.locator(".ow-content .ow-seg")).toHaveCount(0);
+    await expect(page.locator(".ow-content .ow-loading")).toHaveCount(0);
+  } finally { await page.unroute(pattern); }
+});
+
 test("Back from a card and a filter chip are returns: nothing arrives again", async () => {
   await page.goto("/merchant/customers"); // opens on „Alle Karten“ since the mix (ENG-257)
   await expect(page.getByRole("heading", { name: "Alle Karten" })).toBeVisible();
