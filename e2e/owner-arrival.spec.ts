@@ -350,6 +350,13 @@ test("forced colours: the checkbox is the native control again", async () => {
 });
 
 test("a segmented control's pill slides after a pointer pick and not after keyboard picks", async () => {
+  // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
   await page.goto("/merchant/analytics");
   const segment = (days: number) => page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: `${days} Tage` });
   await expect(segment(90)).toBeVisible();
@@ -364,6 +371,7 @@ test("a segmented control's pill slides after a pointer pick and not after keybo
     await page.waitForTimeout(300);
     expect(await started("ow-slide"), `the keyboard pick of ${days} Tage changes at once`).toBe(1);
   }
+  } finally { await page.unroute(pattern); }
 });
 
 test("a keyboard toggle shows its state at once; a pointer toggle slides", async () => {
