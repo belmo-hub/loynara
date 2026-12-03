@@ -272,3 +272,39 @@ test("points by purchase amount post the whole onboarding body unchanged", async
     effectiveDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()), // the shop's day, as setup defaults (ENG-346)
   });
 });
+
+test("a stamp card can give its average bon in step 3, optional and never blocking (sales review 8)", async ({ page }) => {
+  let payload: Record<string, unknown> | undefined;
+  await stubbed(page, route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { programSlug: "synthetic-cafe" } }); });
+  await named(page);
+  await weiter(page);
+  await page.getByLabel("Name der Prämie").fill("Kaffee aufs Haus");
+  const bon = page.getByLabel("Durchschnittsbon pro Buchung (optional)");
+  await expect(bon).toHaveValue("");
+  await expect(bon).toHaveAttribute("inputmode", "decimal");
+  await expect(page.getByText("Was ein Kunde bei dir im Schnitt pro Einkauf ausgibt. Nur für die Umsatzschätzung. Du kannst es später ändern.")).toBeVisible();
+  // Only an unreadable amount stops „Weiter“.
+  await bon.fill("12,5,0");
+  await weiter(page);
+  await expect(page.getByText("Bitte einen Betrag von 0,01 bis 1.000,00 eingeben.")).toBeVisible();
+  await expect(bon).toBeFocused();
+  await bon.fill("12,50");
+  await weiter(page);
+  await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
+  await expect(page.getByText("Durchschnittsbon", { exact: false })).toHaveCount(0); // not part of the summary (Design, 3 Dec)
+  await page.getByRole("button", { name: "Programm starten", exact: true }).click();
+  await expect.poll(() => payload).toMatchObject({ programType: "stamp", averageVisitSpendMinor: 1250 });
+});
+
+test("an empty average bon is skipped and sent as nothing", async ({ page }) => {
+  let payload: Record<string, unknown> | undefined;
+  await stubbed(page, route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { programSlug: "synthetic-cafe" } }); });
+  await named(page);
+  await weiter(page);
+  await page.getByLabel("Name der Prämie").fill("Kaffee aufs Haus");
+  await weiter(page);
+  await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
+  await page.getByRole("button", { name: "Programm starten", exact: true }).click();
+  await expect.poll(() => payload).toBeDefined();
+  expect(payload).not.toHaveProperty("averageVisitSpendMinor");
+});

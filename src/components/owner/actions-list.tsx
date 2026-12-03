@@ -8,7 +8,7 @@ import { CAP_WINDOW_DAYS, SHOP_WEEKLY_CAP } from "@/lib/wallet-message-rules";
 import type { HiddenSurfaces } from "./nav";
 import { useOwner } from "./owner-context";
 import { GuardedLink } from "./owner-shell";
-import { PageHead } from "./owner-ui";
+import { nf, PageHead } from "./owner-ui";
 import { readReturn, writeReturn } from "./program-list";
 import { ACTIONS_HOME } from "./question-form";
 import { useLoad } from "./use-load";
@@ -18,16 +18,20 @@ import { germanDate } from "@/lib/german-date";
 /** Back to the Aktionen list, on the pages its rows open (Ergebnisse, Beratung, Nachricht). */
 export const BackToActions = () => <GuardedLink href="/merchant/actions" className="ow-back"><ChevronLeft size={20} aria-hidden="true" />Aktionen</GuardedLink>;
 
-/** The part of the wallet-message read the list needs: the rolling 7-day cap, as the message page enforces it. */
-export type MessageRoom = { remaining: number; nextAllowedAt: string | null; timezone: string };
+/** The part of the wallet-message read the list needs: who can get a message, and the rolling 7-day cap, as the message page enforces both. */
+export type MessageRoom = { reach: number; remaining: number; nextAllowedAt: string | null; timezone: string };
 
 /** „30. Oktober“ in the shop's time zone (Marketing R9/R12: the owner format), the shared date helper's long form. */
 export const ownerDay = (iso: string, timeZone: string, now = Date.now()) => germanDate(iso, "long", { timeZone, now: new Date(now) });
 
-/** R9 FINAL: how many messages are free in the rolling window, or from when one is again. */
-export const messageRoom = (room: MessageRoom) => room.remaining > 0
-  ? `Noch ${room.remaining} frei · höchstens ${SHOP_WEEKLY_CAP} in ${CAP_WINDOW_DAYS} Tagen`
-  : room.nextAllowedAt ? `Wieder möglich ab ${ownerDay(room.nextAllowedAt, room.timezone)}` : undefined;
+/**
+ * R9 (Marketing, 3 Dec; sales review 2): the first thing the send would stop on, in the send's own order (Design): the cap,
+ * then nobody who can get it; otherwise who it reaches and how many are free.
+ */
+export const messageRoom = (room: MessageRoom) => room.remaining === 0
+  ? room.nextAllowedAt ? `Wieder möglich ab ${ownerDay(room.nextAllowedAt, room.timezone)}` : undefined
+  : room.reach === 0 ? "Noch kann sie niemand bekommen"
+  : `${nf.format(room.reach)} ${room.reach === 1 ? "Kunde" : "Kunden"} erreichbar · noch ${room.remaining} frei`;
 
 /**
  * The day the shop may send again after using its last free message: the one message still counted in the rolling window

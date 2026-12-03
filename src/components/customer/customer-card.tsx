@@ -194,6 +194,16 @@ export function CustomerCard(props: CustomerCardProps) {
         {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
       </div> : null}
 
+      {/* What the visit brought comes before any ask (sales review 12, Design 3 Dec): card, „Letzte Aktivität“, then the notices. */}
+      <Section name="activity" title={t.activity} className="customer-activity">
+        {activity.length ? <div className={`${mix.panel} ${styles.activity}`}>
+          <ul className={`customer-activity-list ${styles.list} ${styles.activityRows}`}>{activity.slice(0, ACTIVITY_ROWS).map(activityRow)}</ul>
+          {/* The later rows open in place under the first three (Disclosure). */}
+          {allActivity ? <div className={styles.activityMore}><ul className={`${styles.list} ${styles.activityRows}`}>{activity.slice(ACTIVITY_ROWS).map(activityRow)}</ul></div> : null}
+          {activity.length > ACTIVITY_ROWS && !allActivity ? <button type="button" className={`${mix.more} ${styles.showAll}`} onClick={() => setAllActivity(true)}>{t.showAll}</button> : null}
+        </div> : <p className={`${mix.panel} ${mix.pad} ${styles.muted}`}>{t.activityEmpty}</p>}
+      </Section>
+
       {notices}
       {props.referral}
     </div>
@@ -225,15 +235,6 @@ export function CustomerCard(props: CustomerCardProps) {
       </Section> : null}
 
       {reviewUrl ? <p className={styles.links}><a href={reviewUrl} target="_blank" rel="noopener noreferrer">{t.review}</a></p> : null}
-
-      <Section name="activity" title={t.activity} className="customer-activity">
-        {activity.length ? <div className={`${mix.panel} ${styles.activity}`}>
-          <ul className={`customer-activity-list ${styles.list} ${styles.activityRows}`}>{activity.slice(0, ACTIVITY_ROWS).map(activityRow)}</ul>
-          {/* The later rows open in place under the first three (Disclosure). */}
-          {allActivity ? <div className={styles.activityMore}><ul className={`${styles.list} ${styles.activityRows}`}>{activity.slice(ACTIVITY_ROWS).map(activityRow)}</ul></div> : null}
-          {activity.length > ACTIVITY_ROWS && !allActivity ? <button type="button" className={`${mix.more} ${styles.showAll}`} onClick={() => setAllActivity(true)}>{t.showAll}</button> : null}
-        </div> : <p className={`${mix.panel} ${mix.pad} ${styles.muted}`}>{t.activityEmpty}</p>}
-      </Section>
 
       {contactPanel}
 

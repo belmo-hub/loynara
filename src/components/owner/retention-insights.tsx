@@ -18,6 +18,13 @@ const cards = (n: number) => `${nf.format(n)} ${n === 1 ? "Karte" : "Karten"}`;
  * Deterministic observations from recorded data, each with the rule that produced it and a real next step.
  * Campaign links appear only where the campaigns surface is offered and the viewer is the owner.
  */
+/**
+ * Whether insights may offer a campaign draft (Design, 3 Dec): the campaigns surface is shown and promotional e-mail can
+ * actually go out. The demo deployment shows Kampagnen without a promotional sender, so there the step would be a dead end.
+ */
+export const campaignDrafts = (me: { hiddenSurfaces?: readonly string[]; promotionalEmail?: boolean }) =>
+  !(me.hiddenSurfaces ?? []).includes("campaigns") && me.promotionalEmail === true;
+
 export function buildInsights(input: { summary: RetentionSummary; isOwner: boolean; campaigns: boolean; referrals: ReferralRow[] | null; winback?: WinbackState }): Insight[] {
   const { summary: s, isOwner, campaigns, referrals, winback } = input;
   const days = s.inactiveDays;

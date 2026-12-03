@@ -1065,6 +1065,9 @@ div.ow-prog-row:active { transform: none; }
 @media (max-width: 359px) { .ow-qnumber .ow-number { gap: var(--space-2); } .ow-qnumber .ow-number button { width: 56px; height: 56px; } }
 /* Save failed (screen 19): what failed in the danger colour, what is kept in ink. */
 .ow-qsave { margin-top: var(--space-3); }
+/* The invitation's result (sales review 11): the copy button full width on a phone, its natural width from 768. */
+.ow-invite-actions { display: grid; gap: var(--space-2); }
+@media (min-width: 768px) { .ow-invite-actions { justify-items: start; } }
 .ow-qsave .ow-btn { width: 100%; min-height: 52px; }
 /* The same button carries every step: a tap must not leave it in its hover colour on a phone. */
 @media (hover: none) { .ow-qsave .ow-btn--primary:hover { background: var(--color-action); } }
@@ -1100,6 +1103,8 @@ div.ow-prog-row:active { transform: none; }
 .ow-qcontrol .ow-seg button { flex: 1 1 auto; white-space: nowrap; }
 .ow-qpanel .ow-textarea { resize: none; }
 .ow-qmoney { position: relative; display: block; max-width: 12rem; }
+/* An optional field after a step's question (setup step 3's average bon): 24 under it, the column's 8 plus 16. */
+.ow-q > .ow-qafter { margin-top: var(--space-4); }
 .ow-qmoney .ow-input { padding-right: var(--space-10); font-size: var(--text-22); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .ow-qmoney span { position: absolute; top: 50%; right: var(--space-4); transform: translateY(-50%); font-size: var(--text-22); font-weight: var(--weight-strong); pointer-events: none; }
 /* A text action under the answer: „Vorteile pro Level“ opens more fields, „Neuigkeit entfernen“ saves at once. */
@@ -1476,6 +1481,8 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 :is(.ow-check, .ow-radio-card) input:disabled { border-color: var(--color-line-strong); cursor: not-allowed; }
 /* Forced colours paint backgrounds as the canvas, so a drawn check or dot would vanish: the native controls come back. */
 @media (forced-colors: active) {
+  /* The neutral chip has no icon: without its fill it would read as plain text, so it keeps an outline. */
+  .ow-chip:not([class*="ow-chip--"]) { border: 1px solid CanvasText; }
   /* The picked logo keeps its brand-colour plate, or a white logo disappears. */
   .ow-logo-thumb, .ow-prospect-mark { forced-color-adjust: none; }
   /* Filled buttons and the one green band stay filled; a disabled one is an outline in GrayText. */
