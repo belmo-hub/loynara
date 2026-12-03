@@ -85,8 +85,10 @@ describe("owner-only merchant analytics", () => {
     await reverseEntry({ userId: ownerId, locationId: shop.locationId, entryId: undone.entryId, reason: "Synthetic correction", idempotencyKey: randomUUID(), requestId: randomUUID() });
     const [{ ownerB }] = (await pool.query(`SELECT user_id AS "ownerB" FROM staff_roles WHERE tenant_id = $1 AND role = 'owner'`, [other.tenantId])).rows;
     for (let i = 0; i < 5; i++) await book(foreign.id, ownerB, other.locationId);
+    // A referral bonus is a ledger award but not a booking (Reviewer N-1): it must not make the 20th.
+    await db.insert(ledgerEntries).values({ tenantId: shop.tenantId, locationId: shop.locationId, membershipId: card.id, delta: 1, kind: "award", source: "referral_bonus", actorUserId: ownerId, requestId: randomUUID(), idempotencyKey: randomUUID() });
     const later = new Date(Date.now() + 15 * 86_400_000);
-    // 19 counted (the corrected one is not), the other shop's bookings are not ours: still closed after 15 days.
+    // 19 counted (the corrected one and the referral bonus are not), the other shop's bookings are not ours: still closed after 15 days.
     expect(await gate(later)).toMatchObject({ open: false, bookings: 19 });
     await book(card.id);
     const now = await gate(new Date(Date.now() + 1000));
