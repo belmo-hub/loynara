@@ -178,6 +178,9 @@ export async function setBookingEnabled(input: { actorUserId: string; env: Recor
   // ENG-382 (Legal § 8): the price follows the switch now, not at the next daily run, so a switch-off on the billing month's last
   // day reaches Stripe before the next invoice. A failure is left to the daily job; the switch itself stands.
   const { syncQuantities } = await import("./billing-stripe");
-  await syncQuantities(process.env, input.tenantId).catch(error => console.error(`Billing: Stripe quantities not synced for tenant ${input.tenantId} after the booking switch (${error instanceof Error && "code" in error ? String(error.code) : "error"}); the daily billing job retries`));
-  return result;
+  const synced = await syncQuantities(process.env, input.tenantId).then(sync => sync.failed === 0, error => {
+    console.error(`Billing: Stripe quantities not synced for tenant ${input.tenantId} after the booking switch (${error instanceof Error && "code" in error ? String(error.code) : "error"}); the daily billing job retries`);
+    return false;
+  });
+  return { ...result, stripeSynced: synced };
 }

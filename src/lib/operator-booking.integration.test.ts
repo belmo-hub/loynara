@@ -29,7 +29,7 @@ it("turns online booking on and off per location, leaving the owner's settings a
 
   const on = await toggle({ ...shop.scope, enabled: true }, operator.cookie);
   expect(on.status).toBe(200);
-  expect(await on.json()).toEqual({ ...shop.scope, enabled: true });
+  expect(await on.json()).toEqual({ ...shop.scope, enabled: true, stripeSynced: true }); // no live billing here: nothing to sync
   expect(await settings(shop.scope.locationId)).toMatchObject({ enabled: true, auto_confirm: false, setup_done_at: expect.any(Date) });
   expect(await cardView(token)).toMatchObject({ enabled: true, services: [{ name: "Haarschnitt" }] });
   expect((await operatorOverview(operator.userId)).rows).toMatchObject([{ locationId: shop.scope.locationId, bookingEnabled: true }]);

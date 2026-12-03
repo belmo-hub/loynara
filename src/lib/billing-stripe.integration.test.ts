@@ -653,14 +653,14 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     const s = await subscribed(); // the last shop's operator is the one the env names
     await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, terms_version, avv_version, privacy_version, text_version) VALUES ($1, $2, $3, $4, '2026-11-20', '2026-11-20')", [s.ownerId, s.tenantId, BOOKING_TERMS_VERSION, BOOKING_AVV_VERSION]);
     await booking(other.tenantId, other.locationId, true);
-    await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true });
+    expect(await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).toMatchObject({ stripeSynced: true });
     expect(update(s.subscriptionId)).toMatchObject({ "items[0][deleted]": "true", "items[1][quantity]": "1", proration_behavior: "create_prorations" });
     expect(update(other.subscriptionId)).toBeUndefined();
     await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: false });
     expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
     // A Stripe failure leaves the switch standing; the daily job retries.
     stripe.failing.add(`/subscriptions/${s.subscriptionId}`);
-    await expect(setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).resolves.toMatchObject({ enabled: true });
+    await expect(setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).resolves.toMatchObject({ enabled: true, stripeSynced: false });
     stripe.failing.clear();
     expect(await runBillingJob()).toMatchObject({ quantities: 2 });
     expect(held(s.fake())).toEqual([["price_termin000001", 1]]);

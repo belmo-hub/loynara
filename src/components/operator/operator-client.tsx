@@ -168,7 +168,12 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
   const [bookingError, setBookingError] = useState<{ locationId: string; text: string } | null>(null);
   async function setBooking(row: Row, enabled: boolean) {
     setBusy(true); setError(""); setBookingError(null);
-    try { await postJson("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled }); router.refresh(); }
+    try {
+      const { stripeSynced } = await postJson<{ stripeSynced: boolean }>("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled });
+      // CTO, 3 Dec: the switch stands, but the price change did not reach Stripe yet; the daily job retries.
+      if (!stripeSynced) setBookingError({ locationId: row.locationId, text: "Stripe noch nicht aktualisiert, nächster Versuch morgen." });
+      router.refresh();
+    }
     catch (cause) {
       // Design r2: the AVV refusal belongs on this shop's row, in words, not as „lade die Seite neu“ at the page top.
       if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Online-Termine bleiben aus." });
