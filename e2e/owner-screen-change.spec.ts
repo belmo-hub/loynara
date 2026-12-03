@@ -54,6 +54,17 @@ const watchLayers = () => page.evaluate(source => new Promise<{ old: number[]; n
 }), SCREEN.source);
 // WebKit keeps a finished layer animation after a change (#263), so only unfinished ones count.
 const settled = () => page.waitForFunction(() => !document.getAnimations().some(animation => animation.playState !== "finished" && (animation.effect as KeyframeEffect | null)?.pseudoElement?.startsWith("::view-transition")));
+/** Until the page's height and scroll stand still 100 ms apart (capped at 3 s): a card's sections can still be loading
+ *  after its face shows, and a page that shrinks pulls the scroll back up. */
+const stillPage = () => page.evaluate(async () => {
+  let last = "";
+  for (const started = performance.now(); performance.now() - started < 3_000;) {
+    await new Promise(done => setTimeout(done, 100));
+    const now = `${document.documentElement.scrollHeight} ${Math.round(window.scrollY)}`;
+    if (now === last) return;
+    last = now;
+  }
+});
 
 test("a step in fades to the end: a page that swaps its loading frame for its form does not cut the change short", async () => {
   await tab("Programm").click();
@@ -440,7 +451,9 @@ test("Back with the card scrolled out of view is a plain screen change; browser 
     await cardRow().click();
     await expect(page.locator("[data-card-face]")).toBeVisible();
     await settled();
+    await stillPage();
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await stillPage();
     expect(await page.evaluate(() => document.querySelector("[data-card-face]")!.getBoundingClientRect().top), "the card's top is above the screen").toBeLessThan(0);
     // The back link sits at the page's top, so a tap brings the card into view first; Enter from the keyboard does not.
     await page.evaluate(() => document.querySelector<HTMLElement>(".ow-content a.ow-back")!.focus({ preventScroll: true }));

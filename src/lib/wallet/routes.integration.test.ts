@@ -155,7 +155,10 @@ describe("Apple issuance: bearer in the body, short-lived ticket in the URL", ()
         const voided = passJsonFrom(await fetched.arrayBuffer(), apple.dir);
         expect(voided.voided).toBe(true);
         expect(voided.barcodes).toBeUndefined();
-        expect(JSON.stringify(voided)).not.toMatch(/sc_[A-Za-z0-9_-]{20,}/);
+        // No scan code of this shop, old or reissued. Not a pattern: the pass's random authentication token can spell „sc_…“.
+        const [{ scan_code: reissued }] = (await pool.query<{ scan_code: string }>("SELECT scan_code FROM memberships WHERE id = $1", [member.id])).rows;
+        expect(reissued).not.toBe(member.scanCode);
+        for (const code of [member.scanCode, reissued]) expect(JSON.stringify(voided)).not.toContain(code);
       });
     } finally { apple.cleanup(); }
   });
