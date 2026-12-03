@@ -49,6 +49,21 @@ test("registration: early input reaches the request, and a refusal is explained 
   await expect(page.getByLabel("E-Mail-Adresse", { exact: true })).toHaveValue("frueh@example.test");
 });
 
+test("registration: each empty field names what is missing, and a short password says how long (sales review 16)", async ({ page }) => {
+  test.skip(inviteServer, "Public registration is off on the invite-only server");
+  await page.goto("/register");
+  const submit = page.getByRole("button", { name: "Konto erstellen", exact: true });
+  await expect(submit).toBeEnabled({ timeout: 30_000 });
+  await submit.click();
+  for (const message of ["Bitte gib deinen Namen ein.", "Bitte gib die E-Mail-Adresse ein.", "Bitte gib ein Passwort mit mindestens 12 Zeichen ein.", "Bitte gib das Passwort noch einmal ein."]) {
+    await expect(page.getByText(message, { exact: true })).toBeVisible();
+  }
+  await expect(page.getByText("Bitte fülle dieses Feld aus.")).toHaveCount(0);
+  await page.getByLabel("Passwort", { exact: true }).fill("zu-kurz");
+  await submit.click();
+  await expect(page.getByText("Bitte gib ein Passwort mit mindestens 12 Zeichen ein.", { exact: true })).toBeVisible();
+});
+
 test("invitation: early input reaches the request, and a stale invitation asks for a new one", async ({ page, baseURL }) => {
   test.skip(!inviteServer, "Requires the invite-only server (public registration off, invite sign-up on)");
   const url = baseURL ?? "http://localhost:3000";

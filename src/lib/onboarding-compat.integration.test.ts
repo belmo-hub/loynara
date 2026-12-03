@@ -146,3 +146,21 @@ describe("setup's Abo hint for a shop the operator created", () => {
   });
 });
 
+
+// Reviewer N-1 on #394: the owner context's promotionalEmail follows the send's own mail mode, so the Übersicht offers
+// „Erinnerung vorbereiten“ only where such a mail can go out.
+describe("the owner context's promotional e-mail flag", () => {
+  it("is true with a working local mailer and false when promotional mail is switched off", async () => {
+    const keys = ["SMTP_HOST", "PUBLIC_BASE_URL", "PROMOTIONAL_EXTERNAL_EMAIL_ENABLED"] as const;
+    const old = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+    try {
+      const userId = await identity();
+      await createMerchant(input(userId));
+      Object.assign(process.env, { SMTP_HOST: "localhost", PUBLIC_BASE_URL: "http://localhost:3000" });
+      delete process.env.PROMOTIONAL_EXTERNAL_EMAIL_ENABLED;
+      expect(await getMerchantContext(userId)).toMatchObject({ promotionalEmail: true });
+      process.env.PROMOTIONAL_EXTERNAL_EMAIL_ENABLED = "true"; // external mail wanted but no Mailgun set up: disabled
+      expect(await getMerchantContext(userId)).toMatchObject({ promotionalEmail: false });
+    } finally { for (const key of keys) { if (old[key] === undefined) delete process.env[key]; else process.env[key] = old[key]; } }
+  });
+});

@@ -93,7 +93,7 @@ function Loaded({ slug, head, settings, list, reloadList }: { slug: string; head
       {error && <ErrorNotice message={error} />}
       <div className="ow-prog">
         {reviews.length > 0 && <Band icon={Users} title={`${nf.format(reviews.length)} ${reviews.length === 1 ? "Empfehlung braucht" : "Empfehlungen brauchen"} deine Prüfung`} sub="Ohne deine Entscheidung wird nichts gutgeschrieben." onClick={() => open(`review:${reviews[0].id}`)} />}
-        <Rows title="Bonusregel" helpTitle="So funktioniert es" note="Wenn die Regel aktiv ist, muss mindestens ein Bonus größer als null sein. Die Beträge werden bei der Anmeldung festgehalten; spätere Änderungen schreiben vorhandene Empfehlungen nicht um." help={<>
+        <Rows title="Bonusregel" helpTitle="So funktioniert es" note="Wenn die Regel aktiv ist, muss mindestens ein Bonus größer als null sein. Änderungen gelten für neue Anmeldungen über einen Link. Frühere Empfehlungen behalten ihre Boni." help={<>
           <ol className="ow-steps-list"><li>Eine Person teilt den Link ihrer Karte.</li><li>Eine neue Karte wird über diesen Link erstellt. Dafür gibt es noch keinen Bonus.</li><li>Die erste Buchung der neuen Karte wird an deiner Kasse bestätigt. Dann werden beide konfigurierten Boni einmalig im Buchungsjournal erfasst.</li></ol>
           <p>Melden sich zwei Karten mit derselben bestätigten E-Mail-Adresse an, hält Loynara die Empfehlung zur Prüfung an. Ganz ausschließen lässt sich Missbrauch nicht, weil Karten keine Namen haben.</p>
         </>}>

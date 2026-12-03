@@ -27,10 +27,21 @@ describe("Aktionen list (ENG-122d, screen 08)", () => {
   });
 
   it("counts free messages in the rolling 7 days (R9 FINAL)", () => {
-    expect(messageRoom({ remaining: 2, nextAllowedAt: null, timezone: BERLIN })).toBe("Noch 2 frei · höchstens 2 in 7 Tagen");
-    expect(messageRoom({ remaining: 1, nextAllowedAt: null, timezone: BERLIN })).toBe("Noch 1 frei · höchstens 2 in 7 Tagen");
+    expect(messageRoom({ reach: 18, remaining: 2, nextAllowedAt: null, timezone: BERLIN })).toBe("18 Kunden erreichbar · noch 2 frei");
+    expect(messageRoom({ reach: 18, remaining: 1, nextAllowedAt: null, timezone: BERLIN })).toBe("18 Kunden erreichbar · noch 1 frei");
     vi.useFakeTimers({ now: new Date("2026-10-28T12:00:00Z"), toFake: ["Date"] });
-    try { expect(messageRoom({ remaining: 0, nextAllowedAt: "2026-10-30T13:00:00Z", timezone: BERLIN })).toBe("Wieder möglich ab 30.\u00a0Oktober"); } finally { vi.useRealTimers(); }
+    try { expect(messageRoom({ reach: 18, remaining: 0, nextAllowedAt: "2026-10-30T13:00:00Z", timezone: BERLIN })).toBe("Wieder möglich ab 30.\u00a0Oktober"); } finally { vi.useRealTimers(); }
+  });
+});
+
+describe("reach before the tap (sales review 2)", () => {
+  it("says nobody can get a message yet instead of what is free, and names one customer in the singular", () => {
+    expect(messageRoom({ reach: 0, remaining: 2, nextAllowedAt: null, timezone: BERLIN })).toBe("Noch kann sie niemand bekommen");
+    expect(messageRoom({ reach: 1, remaining: 1, nextAllowedAt: null, timezone: BERLIN })).toBe("1 Kunde erreichbar · noch 1 frei");
+  });
+
+  it("keeps the cap first, as the send checks it first", () => {
+    expect(messageRoom({ reach: 0, remaining: 0, nextAllowedAt: null, timezone: BERLIN })).toBeUndefined();
   });
 });
 

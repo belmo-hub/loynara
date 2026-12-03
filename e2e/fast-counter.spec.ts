@@ -143,6 +143,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await page.waitForTimeout(2_500);
     await show(page, first.scanCode);
     await expect(page.getByRole("heading", { name: first.cardLocator })).toBeVisible();
+    await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
 
@@ -160,6 +161,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
     await page.getByRole("button", { name: "Ja, vergeben" }).press("Enter");
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
+    await expect(page.locator(".cashier-notice-kept strong")).toHaveText("Schon gebucht");
     // Confirmed from the keyboard, focus stays in the page (the opener is busy or gone), never on <body>.
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     expect(await balanceOf(url, first.cardToken)).toBe(3);
