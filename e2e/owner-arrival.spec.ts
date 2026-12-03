@@ -261,7 +261,7 @@ test("data that takes a placeholder's place fades in without a rise, and a new p
   expect(await entrances(), "the 90 days do not arrive").toBe(0);
   await expect(page.locator(".ow-content .ow-board-sub")).toContainText("90 Tage");
   expect(await started("ow-arrive", "ow-rise", "ow-row")).toBe(before);
-  await page.unroute(/\/api\/merchant\/analytics\?/);
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 // Design, #314: the Übersicht's board and next-step frame and the card's page hold their placeholders inside blocks of
@@ -312,7 +312,7 @@ test("below the data gate, a slow read never shows the period switch or row plac
     await expect(page.locator(".ow-content .ow-seg")).toHaveCount(0);
     await expect(page.locator(".ow-content .ow-loading")).toHaveCount(0);
     await expect(page.getByText("Umsatz deiner Loynara-Kunden")).toHaveCount(0);
-  } finally { await page.unroute(pattern); }
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 test("Back from a card and a filter chip are returns: nothing arrives again", async () => {
@@ -371,7 +371,7 @@ test("a segmented control's pill slides after a pointer pick and not after keybo
     await page.waitForTimeout(300);
     expect(await started("ow-slide"), `the keyboard pick of ${days} Tage changes at once`).toBe(1);
   }
-  } finally { await page.unroute(pattern); }
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 test("a keyboard toggle shows its state at once; a pointer toggle slides", async () => {
@@ -404,7 +404,7 @@ test("reduced motion: nothing arrives, slides, grows or loops", async () => {
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "90 Tage" }).click();
   await page.waitForTimeout(600);
   for (const name of ["ow-arrive", "ow-rise", "ow-row", "ow-fade", "ow-slide", "ow-grow", "ow-drop", "ow-shimmer", "ow-pulse"]) expect(await started(name), name).toBe(0);
-  } finally { await page.unroute(pattern); }
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 // Design, #314 re-checks: on a cold load the screen fades in from its loading frame and the list, split or greeting
