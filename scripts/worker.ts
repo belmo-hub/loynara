@@ -494,6 +494,7 @@ async function main() {
           const { runBillingJob } = await import("../src/lib/billing-stripe");
           const result = await runBillingJob();
           if (result.quantities) console.log(`Billing: location quantity updated for ${result.quantities} subscription(s)`);
+          if (result.failed) console.error(`Billing: ${result.failed} subscription(s) not synced, retried on the next run`);
           if (result.credited) console.log(`Billing: ${result.credited} owed start-guarantee credit(s) issued`);
           if (result.ends) console.log(`Billing: Stripe end updated for ${result.ends} shop(s) after a programme end`);
           billingCheckedAt = Date.now();

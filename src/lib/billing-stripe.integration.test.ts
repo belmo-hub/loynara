@@ -718,6 +718,19 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect((await contractBasis(s.tenantId))!.totalMinor).toBe(4900);
   });
 
+  it("one shop's Stripe error does not stop the next shop's sync; the failure is counted (Reviewer N-3)", async () => {
+    const a = await subscribed();
+    const b = await subscribed();
+    await booking(a.tenantId, a.locationId, true);
+    await booking(b.tenantId, b.locationId, true);
+    stripe.failing.add(`/subscriptions/${a.subscriptionId}`);
+    expect(await runBillingJob()).toMatchObject({ quantities: 1, failed: 1 });
+    expect(held(b.fake())).toEqual([["price_termin000001", 1]]);
+    stripe.failing.clear();
+    expect(await runBillingJob()).toMatchObject({ quantities: 1, failed: 0 });
+    expect(held(a.fake())).toEqual([["price_termin000001", 1]]);
+  });
+
   it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
     const s = await subscribed();
     await db.update(subscriptions).set({ freeUntil: new Date(Date.now() + 10 * 86_400_000) }).where(eq(subscriptions.tenantId, s.tenantId));
@@ -934,7 +947,8 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
     stripe.failing.add(`/subscription_items/si_${broken.subscriptionId}`);
     const ending = await subscribed();
     await db.update(programs).set({ cancellationEndDate: "2026-12-01", cancellationConfirmedAt: NOW }).where(eq(programs.id, ending.programId));
-    await expect(runBillingJob()).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
+    // A quantity failure is now counted per shop (N-3) instead of stopping the job; the end still went first.
+    expect(await runBillingJob()).toMatchObject({ failed: 1 });
     expect(ending.fake().cancel_at_period_end).toBe(true);
   });
 

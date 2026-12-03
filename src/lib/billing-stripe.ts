@@ -568,17 +568,17 @@ export async function runBillingJob(env: Env = process.env) {
     catch (error) { console.error(`Billing: Stripe end not synced for tenant ${shop.tenantId} (${error instanceof Error && "code" in error ? String(error.code) : "error"}); retried tomorrow`); }
   }
   const credited = await creditOwedGuarantees();
-  const quantities = await syncQuantities(env);
-  return { quantities, credited, ends };
+  const { quantities, failed } = await syncQuantities(env);
+  return { quantities, failed, credited, ends };
 }
 
 /**
  * Stripe's items equal the shop's locations: the list price for each, the termin price for each with „Termin + Treue“. Run
  * daily for every running shop, and at once for one shop when the operator switches booking (ENG-382, Legal § 8: a switch-off
- * on the billing month's last day must reach Stripe before the next invoice). Returns how many subscriptions changed.
+ * on the billing month's last day must reach Stripe before the next invoice). Returns how many subscriptions changed and how many failed.
  */
 export async function syncQuantities(env: Env = process.env, tenantId?: string) {
-  if (!stripeEnabled(env)) return 0;
+  if (!stripeEnabled(env)) return { quantities: 0, failed: 0 };
   let quantities = 0;
   // The subqueries name the outer row in full: a bare tenant_id resolved to their own table and read every shop's locations.
   // past_due too (CTO, 3 Dec): a shop behind on a payment that gets Termin + Treue switched off must not keep paying 69 €.
@@ -586,45 +586,54 @@ export async function syncQuantities(env: Env = process.env, tenantId?: string) 
     newestLocation: sql<Date>`(SELECT max(p.created_at) FROM billing_location_plans p WHERE p.tenant_id = "subscriptions"."tenant_id")`,
     newestTermin: sql<Date | null>`(SELECT max(b.updated_at) FROM booking_settings b JOIN billing_location_plans p ON p.tenant_id = b.tenant_id AND p.location_id = b.location_id WHERE b.tenant_id = "subscriptions"."tenant_id" AND b.enabled)` })
     .from(subscriptions).where(and(eq(subscriptions.provider, "stripe"), inArray(subscriptions.status, ["active", "past_due"]), isNotNull(subscriptions.providerSubscriptionId), tenantId ? eq(subscriptions.tenantId, tenantId) : undefined));
+  // One shop's Stripe error must not stop the others: the operator's switch relies on this job as its retry (Reviewer N-3).
+  // shortcut: the switch and this job at the same moment can both add the same price; Stripe refuses the second and the next run settles it.
+  let failed = 0;
   for (const shop of running) {
-    const items = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data;
-    const terminItem = items.find(item => item.price?.id === env[PLANS.termin.priceEnv]);
-    // Either item may be missing: a shop whose every location has Termin + Treue holds no list item (CTO review, 3 Dec).
-    const listItem = items.find(other => other !== terminItem);
-    const want = planCharge({ activeLocationCount: shop.locations, currency: "EUR" }, await terminLocations(db, shop.tenantId))!;
-    const termin = want.lines.find(line => line.key === "termin")?.quantity ?? 0, list = shop.locations - termin;
-    const had = terminItem?.quantity ?? 0, hadList = listItem?.quantity ?? 0;
-    if (hadList === list && had === termin) continue;
-    // K-09 (ENG-123): a location added later pays from its own start day, pro rata in the shop's running billing month, on the
-    // shop's one invoice; it gets no free month, also when it starts inside the shop's free month. Fewer locations change the
-    // quantity from the next invoice on.
-    const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), items[0].current_period_start ?? 0);
-    if (listItem && !terminItem && termin === 0) {
-      await client("POST", `/subscription_items/${listItem.id}`, listItem.quantity < shop.locations
-        ? { quantity: String(shop.locations), proration_behavior: "create_prorations", proration_date: String(since) }
-        : { quantity: String(shop.locations), proration_behavior: "none" });
+    try {
+      const items = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data;
+      const terminItem = items.find(item => item.price?.id === env[PLANS.termin.priceEnv]);
+      // Either item may be missing: a shop whose every location has Termin + Treue holds no list item (CTO review, 3 Dec).
+      const listItem = items.find(other => other !== terminItem);
+      const want = planCharge({ activeLocationCount: shop.locations, currency: "EUR" }, await terminLocations(db, shop.tenantId))!;
+      const termin = want.lines.find(line => line.key === "termin")?.quantity ?? 0, list = shop.locations - termin;
+      const had = terminItem?.quantity ?? 0, hadList = listItem?.quantity ?? 0;
+      if (hadList === list && had === termin) continue;
+      // K-09 (ENG-123): a location added later pays from its own start day, pro rata in the shop's running billing month, on the
+      // shop's one invoice; it gets no free month, also when it starts inside the shop's free month. Fewer locations change the
+      // quantity from the next invoice on.
+      const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), items[0].current_period_start ?? 0);
+      if (listItem && !terminItem && termin === 0) {
+        await client("POST", `/subscription_items/${listItem.id}`, listItem.quantity < shop.locations
+          ? { quantity: String(shop.locations), proration_behavior: "create_prorations", proration_date: String(since) }
+          : { quantity: String(shop.locations), proration_behavior: "none" });
+        quantities += 1;
+        continue;
+      }
+      // ENG-382, Vertragsbedingungen § 3 (5): switched on, the termin price applies from that day and the difference for the rest
+      // of the month is prorated onto the next invoice, never inside an older Fassung's free month (§ 2 (2) sentence 3); switched off, it applies from the
+      // next billing month. Both items change in one update, so Stripe credits the list price for the time it charges the termin price.
+      // The operator's switch syncs at once, so updated_at is the switch time. shortcut: if that sync failed, the daily retry reads
+      // updated_at, which an owner's setup save in between moves later (in the shop's favour); record the switch time if that matters.
+      const grew = hadList + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
+      const prorate = grew || (switchedOn && !free);
+      const from = Math.max(since, switchedOn && shop.newestTermin ? Math.floor(new Date(shop.newestTermin).getTime() / 1000) : 0);
+      // Each price's item: kept with its new quantity, added with the verified price, or deleted at zero (Stripe keeps no empty item).
+      const lines: Record<string, string> = {};
+      for (const [key, current, quantity] of [["list", listItem, list], ["termin", terminItem, termin]] as const) {
+        const at = `items[${Object.keys(lines).length / 2}]`;
+        if (current) Object.assign(lines, quantity > 0 ? { [`${at}[id]`]: current.id, [`${at}[quantity]`]: String(quantity) } : { [`${at}[id]`]: current.id, [`${at}[deleted]`]: "true" });
+        else if (quantity > 0) Object.assign(lines, { [`${at}[price]`]: (await verifiedPrice(key)).id, [`${at}[quantity]`]: String(quantity) });
+      }
+      await client("POST", `/subscriptions/${shop.subscriptionId}`, {
+        ...lines, ...(prorate ? { proration_behavior: "create_prorations", proration_date: String(from) } : { proration_behavior: "none" }),
+      });
       quantities += 1;
-      continue;
+    } catch (error) {
+      failed += 1;
+      // The message carries the HTTP status and Stripe's error code only, never a key or customer data.
+      console.error(`Billing: Stripe quantities not synced for tenant ${shop.tenantId} (${error instanceof DomainError ? error.message : "error"})`);
     }
-    // ENG-382, Vertragsbedingungen § 3 (5): switched on, the termin price applies from that day and the difference for the rest
-    // of the month is prorated onto the next invoice, never inside an older Fassung's free month (§ 2 (2) sentence 3); switched off, it applies from the
-    // next billing month. Both items change in one update, so Stripe credits the list price for the time it charges the termin price.
-    // The operator's switch syncs at once, so updated_at is the switch time. shortcut: if that sync failed, the daily retry reads
-    // updated_at, which an owner's setup save in between moves later (in the shop's favour); record the switch time if that matters.
-    const grew = hadList + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
-    const prorate = grew || (switchedOn && !free);
-    const from = Math.max(since, switchedOn && shop.newestTermin ? Math.floor(new Date(shop.newestTermin).getTime() / 1000) : 0);
-    // Each price's item: kept with its new quantity, added with the verified price, or deleted at zero (Stripe keeps no empty item).
-    const lines: Record<string, string> = {};
-    for (const [key, current, quantity] of [["list", listItem, list], ["termin", terminItem, termin]] as const) {
-      const at = `items[${Object.keys(lines).length / 2}]`;
-      if (current) Object.assign(lines, quantity > 0 ? { [`${at}[id]`]: current.id, [`${at}[quantity]`]: String(quantity) } : { [`${at}[id]`]: current.id, [`${at}[deleted]`]: "true" });
-      else if (quantity > 0) Object.assign(lines, { [`${at}[price]`]: (await verifiedPrice(key)).id, [`${at}[quantity]`]: String(quantity) });
-    }
-    await client("POST", `/subscriptions/${shop.subscriptionId}`, {
-      ...lines, ...(prorate ? { proration_behavior: "create_prorations", proration_date: String(from) } : { proration_behavior: "none" }),
-    });
-    quantities += 1;
   }
-  return quantities;
+  return { quantities, failed };
 }
