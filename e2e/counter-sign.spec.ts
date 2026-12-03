@@ -74,12 +74,14 @@ for (const [label, businessName, locationName, rewardTitle] of [
   ["a short sign", "Café Nord", "Mitte", "Kaffee gratis"],
   // The longest real text that stays out of the dense layout: a 24-character name, a 54-character location, a 31-character reward line.
   ["the longest sign that is not dense", "Metzgerei Wagner & Söhne", "Marktplatz 12, Eingang über den Hof neben der Apotheke", "Wurstbrot gratis"],
+  ["an all-capitals name that is not dense", "BARBERSHOP KING MUSTAFA!", "Friedrich-Ebert-Straße 112, gegenüber vom Hauptbahnhof", "Bartpflege gratis"],
 ] as const) {
   test(`prints ${label} on one A5 page`, async ({ page }) => {
     const joinUrl = "https://app.getloynara.com/join/cafe-nord-mitte";
     const qrSvg = await QRCode.toString(joinUrl, { type: "svg", margin: 1, width: 320, errorCorrectionLevel: "M" });
     await page.setContent(counterSignHtml({ businessName, locationName, joinUrl, qrSvg, programType: "stamp", rewardTitle, rewardCost: 10, fontSrc: MANROPE }));
     await page.evaluate(() => document.fonts.ready);
+    if (label.endsWith("not dense")) await expect(page.locator(".sheet--dense")).toHaveCount(0);
     const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1");
     expect((pdf.match(/\/Type\s*\/Page\b/g) ?? []).length).toBe(1);
   });
