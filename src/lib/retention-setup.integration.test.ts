@@ -49,6 +49,14 @@ describe("the retention extras chosen in setup", () => {
     expect(p).toMatchObject({ welcomeBonus: 10, winbackEnabled: true, winbackBonus: 25 });
   });
 
+  // Reviewer #406 N-1: a quarter of a large points reward is over what the win-back column takes (10 000).
+  it("sets up a points shop with a large reward, the win-back bonus held at 10 000", async () => {
+    for (const cost of [40_004, 100_000]) {
+      const p = await stored((await setup({ welcomeBonus: 0, winback: false, almost: false }, "points", cost)).programId);
+      expect(p).toMatchObject({ winbackEnabled: false, winbackBonus: 10_000 });
+    }
+  });
+
   it("refuses a Startbonus over the programme's limit and creates no shop", async () => {
     await expect(setup({ welcomeBonus: 4, winback: false, almost: false })).rejects.toMatchObject({ code: "INVALID_WELCOME_BONUS" });
     await expect(setup({ welcomeBonus: 51, winback: false, almost: false }, "points")).rejects.toMatchObject({ code: "INVALID_WELCOME_BONUS" });

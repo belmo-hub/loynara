@@ -139,7 +139,7 @@ export function ProgramSetup() {
         rulesText: rulesText.trim(), rewardTitle: f.rewardName.trim(), rewardCost: cost,
         ...location,
         brandColor: f.brandColor, effectiveDate: f.date, logoData: f.logoData,
-        extras: { welcomeBonus: bonus, ...(owner.setupHeadStart && bonus > 0 ? { welcomeBonusAt: "enrollment" } : {}), winback: extra.winback, almost: extra.almost },
+        extras: { welcomeBonus: bonus, ...(owner.setupHeadStart && bonus > 0 ? { welcomeBonusAt: "enrollment" } : {}), winback: extra.winback, almost },
       });
       if (!await owner.refresh()) throw new Error("Die Einrichtung konnte noch nicht geladen werden. Sie kann bereits gespeichert sein. Bitte prüfe den gespeicherten Stand, bevor du erneut startest.");
       router.replace("/merchant");
@@ -158,11 +158,13 @@ export function ProgramSetup() {
   // As the sign-up page shows the rules: by purchase amount the system's sentence opens and the owner's text adds to it.
   const shownRules = extras ? [purchaseRuleSentence(rate, currency), rulesText.trim()].filter(Boolean).join("\n\n") : rulesText.trim();
   // The Startbonus offers only what the cheapest reward allows (a quarter of it, ENG-207); the proposal is 1 Stempel or 10 Punkte.
+  // As on Programm (program-question.tsx): no reminder while the Wallet messages are hidden here; it is then not switched on.
+  const almostOffered = !owner.hiddenSurfaces.includes("walletMessages"), almost = almostOffered && extra.almost;
   const bonusCap = headStartCap(f.type, cost ? [cost] : []);
   const bonusOptions = (f.type === "points" ? [0, 10, 20] : [0, 1, 2]).filter(value => value <= bonusCap);
   const bonus = Math.min(extra.bonus ?? (f.type === "points" ? 10 : 1), bonusOptions.at(-1) ?? 0);
   const bonusLine = `${withUnit(bonus, f.type)} extra ${owner.setupHeadStart ? "bei der Anmeldung" : "mit der ersten Buchung"}`;
-  const extrasLine = [bonus > 0 && `Startbonus +${bonus}`, extra.almost && "Erinnerung", extra.winback && "Willkommen zurück"].filter(Boolean).join(", ") || "Keine Extras eingeschaltet";
+  const extrasLine = [bonus > 0 && `Startbonus +${bonus}`, almost && "Erinnerung", extra.winback && "Willkommen zurück"].filter(Boolean).join(", ") || "Keine Extras eingeschaltet";
   const points = f.type === "points", sample = f.preset !== "other" && PRESETS.find(preset => preset.id === f.preset)?.type === f.type; // only then did the preset bring its value
 
   return (
@@ -230,7 +232,7 @@ export function ProgramSetup() {
               {bonusOptions.map(value => { const label = value ? `+${value}` : "Aus"; return <button key={value} type="button" aria-pressed={bonus === value} onClick={() => setExtra({ ...extra, bonus: value })}><span data-label={label}>{label}</span></button>; })}
             </div>
           </div>}
-          <SwitchRow label="Erinnerung vor der Prämie" sub={points ? `Wenn nur noch bis zu ${withUnit(almostGap("points"), "points")} fehlen` : `Wenn nur noch ${withUnit(almostGap("stamp"), "stamp")} fehlt`} checked={extra.almost} onChange={almost => setExtra({ ...extra, almost })} />
+          {almostOffered && <SwitchRow label="Erinnerung vor der Prämie" sub={points ? `Wenn nur noch bis zu ${withUnit(almostGap("points"), "points")} fehlen` : `Wenn nur noch ${withUnit(almostGap("stamp"), "stamp")} fehlt`} checked={extra.almost} onChange={almost => setExtra({ ...extra, almost })} />}
           <SwitchRow label="Willkommen zurück" sub={`Nach 30 Tagen Pause: ${withUnit(winbackBonusMax(f.type, cost ?? 0), f.type)} extra`} checked={extra.winback} onChange={winback => setExtra({ ...extra, winback })} />
           <p className="ow-hint">Erinnerungen gehen nur an Kunden mit Apple Wallet, die Nachrichten erlaubt haben.</p>
         </>}

@@ -111,8 +111,8 @@ export function winbackRule(type: "stamp" | "points", days: number, bonus: numbe
 export const winbackCashierLine = (type: "stamp" | "points", bonus: number) => `Willkommen zurück: +${type === "stamp" ? `${bonus}\u00a0Stempel` : points(bonus).replace(" ", "\u00a0")} extra`;
 export const WINBACK_EXCLUSIONS = "Nicht auf Tabak, Presse, Bücher, Lotto, Handyguthaben.";
 
-/** Points bonus: 1 up to a quarter of the cheapest reward (Product); stamps: none or 1. */
-export const winbackBonusMax = (type: "stamp" | "points", cheapestReward: number) => type === "stamp" ? 1 : Math.max(1, Math.floor(cheapestReward / 4));
+/** Points bonus: 1 up to a quarter of the cheapest reward (Product), at most 10 000 as the win-back and birthday columns take; stamps: none or 1. */
+export const winbackBonusMax = (type: "stamp" | "points", cheapestReward: number) => type === "stamp" ? 1 : Math.min(10_000, Math.max(1, Math.floor(cheapestReward / 4)));
 
 // ---- "Fast geschafft" (ENG-045): Marketing 22 Oct, section 7. [Prämie] is the reward title as the owner typed it. ---------
 
