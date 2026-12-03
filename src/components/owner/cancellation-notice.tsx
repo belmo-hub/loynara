@@ -54,9 +54,35 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
       {settings && phase !== "past" && <div className="ow-row">
         <Link className="ow-btn ow-btn--secondary" href="/merchant/settings/cancel">{confirmed ? "Text für deine Kunden" : "Kündigung ansehen"}</Link>
         {/* The end page's own action, here as well (sales review 14, Design 3 Dec): the same request, nothing else. */}
-        <button type="button" className="ow-btn ow-btn--secondary" disabled={undo === "busy"} aria-busy={undo === "busy"} onClick={() => void withdraw()}>Kündigung zurücknehmen</button>
+        <UndoCancellation busy={undo === "busy"} onConfirm={() => void withdraw()} />
       </div>}
       <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? failure : undo === "done" ? DONE : ""}</p>
     </section>
   );
 }
+
+/**
+ * „Kündigung zurücknehmen“ with its in-place confirm (Design and Reviewer, 3 Dec): a slip would restart the notice and can
+ * cost the shop a paid month. The button gives way to one sentence and „Ja, zurücknehmen“ / „Abbrechen“; „Abbrechen“ and
+ * Escape bring the button back with the focus on it. Used in the end notice and on the end page alike.
+ */
+export function UndoCancellation({ onConfirm, busy, className = "ow-btn ow-btn--secondary" }: { onConfirm: () => void; busy: boolean; className?: string }) {
+  const [asking, setAsking] = useState(false);
+  const sentence = useRef<HTMLParagraphElement>(null), button = useRef<HTMLButtonElement>(null), returning = useRef(false);
+  useEffect(() => {
+    if (asking) sentence.current?.focus();
+    else if (returning.current) { returning.current = false; button.current?.focus(); }
+  }, [asking]);
+  const cancel = () => { returning.current = true; setAsking(false); };
+  if (!asking) return <button ref={button} type="button" className={className} onClick={() => setAsking(true)}>Kündigung zurücknehmen</button>;
+  return (
+    <div className="ow-undo-confirm" onKeyDown={event => { if (event.key === "Escape") cancel(); }}>
+      <p ref={sentence} tabIndex={-1}>Dein Programm läuft dann weiter. Kündigst du später erneut, beginnt die Frist neu.</p>
+      <div className="ow-row">
+        <button type="button" className="ow-btn ow-btn--secondary" disabled={busy} aria-busy={busy} onClick={onConfirm}>Ja, zurücknehmen</button>
+        <button type="button" className="ow-btn ow-btn--ghost" onClick={cancel}>Abbrechen</button>
+      </div>
+    </div>
+  );
+}
+

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { postJson } from "@/components/client-api";
 import { copyText } from "@/components/copy-text";
 import { useOwner } from "@/components/owner/owner-context";
+import { UndoCancellation } from "@/components/owner/cancellation-notice";
 import { PageTitle } from "@/components/owner/owner-rows";
 import { GuardedLink } from "@/components/owner/owner-shell";
 import { Notice } from "@/components/owner/owner-ui";
@@ -61,7 +62,7 @@ export default function CancelProgrammePage() {
           <div><button type="button" className="ow-btn ow-btn--secondary" onClick={() => void copy()}>{copied ? "Text kopiert" : "Text kopieren"}</button></div>
         </div>}
         {failed}
-        <button type="button" className="ow-qlink" disabled={saving} onClick={() => void send(true)}>Kündigung zurücknehmen</button>
+        <UndoCancellation className="ow-qlink" busy={saving} onConfirm={() => void send(true)} />
       </div>
     </div>
   );
