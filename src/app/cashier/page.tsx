@@ -109,6 +109,8 @@ export default function CashierPage() {
   const [booked, setBooked] = useState<Booked | null>(null);
   // The warning about a booking on this card seconds ago: titled „Schon gebucht“, apart from really pending bookings.
   const [recentWarning, setRecentWarning] = useState("");
+  // Whether that warning is on screen now: it is what stops a double award, so an automatic sync never replaces it.
+  const recentShown = useRef(false);
   // The booking shown on the booked screen, while it can still be undone; its key makes a retried undo reverse it once.
   const lastBooking = useRef<{ entryId: string; card: CashierCard; key: string } | null>(null);
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -258,6 +260,7 @@ export default function CashierPage() {
 
   useEffect(() => { counterFree.current = !card && !preview && !busy; }, [card, preview, busy]);
   useEffect(() => { bookedShown.current = booked !== null; }, [booked]);
+  useEffect(() => { recentShown.current = recentWarning !== "" && message === recentWarning; }, [recentWarning, message]);
 
   /** A read from the counter camera: opens the next card when the counter is free, ignores everything else. */
   const onCameraRead = useCallback((text: string) => {
@@ -361,7 +364,8 @@ export default function CashierPage() {
         }
         setOfflineEvents(readOfflineEvents(localStorage, actorUserId));
       }
-      if (rejected) { setStatus("rejected"); setMessage(`${rejected} Offline-Vergabe(n) abgelehnt. Grund und Prüfaktion stehen unten; abgelehnte Mengen zählen nicht zum Guthaben.`); }
+      // An automatic sync's refusal goes only to the panel while „Schon gebucht“ is showing (CTO, 3 Dec); a manual sync says it.
+      if (rejected && !(auto && recentShown.current)) { setStatus("rejected"); setMessage(`${rejected} Offline-Vergabe(n) abgelehnt. Grund und Prüfaktion stehen unten; abgelehnte Mengen zählen nicht zum Guthaben.`); }
       else if (accepted && !quiet()) { setStatus("success"); setMessage(`${accepted} Offline-Vergabe(n) bestätigt. Der Kontostand einer offenen Karte ist aktualisiert.`); }
     } catch (error) {
       if (isNetworkFailure(error)) setNetworkTrouble(true);
