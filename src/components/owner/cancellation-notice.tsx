@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { postJson } from "@/components/client-api";
+import { ClientApiError, postJson } from "@/components/client-api";
 import type { MeResponse } from "@/components/client-api";
 import { cancellationTimeline } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
@@ -16,6 +16,7 @@ import { useOwner } from "./owner-context";
 export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) {
   const { locations, refresh } = useOwner();
   const [undo, setUndo] = useState<"idle" | "busy" | "failed" | "done">("idle");
+  const [failure, setFailure] = useState("");
   // The undo's outcome stands in the notice's own status line and takes the focus (Design, 3 Dec), also once the notice is gone.
   const outcome = useRef<HTMLParagraphElement>(null);
   const gone = !me.cancellationEndDate;
@@ -36,7 +37,8 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
   async function withdraw() {
     setUndo("busy");
     try { await postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true }); setUndo("done"); await refresh(); }
-    catch { setUndo("failed"); }
+    // The server's own message where it sends one, as the end page shows it (Marketing, 3 Dec).
+    catch (cause) { setFailure(cause instanceof ClientApiError && cause.status > 0 && cause.message ? cause.message : "Die Kündigung konnte nicht zurückgenommen werden. Versuche es noch einmal."); setUndo("failed"); }
   }
   return (
     <section className="ow-card ow-next" aria-labelledby="ow-ends-title" data-state={confirmed ? "confirmed" : "requested"}>
@@ -49,7 +51,7 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
         {/* The end page's own action, here as well (sales review 14, Design 3 Dec): the same request, nothing else. */}
         <button type="button" className="ow-btn ow-btn--secondary" disabled={undo === "busy"} aria-busy={undo === "busy"} onClick={() => void withdraw()}>Kündigung zurücknehmen</button>
       </div>}
-      <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? "Das hat nicht geklappt. Bitte versuche es noch einmal." : ""}</p>
+      <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? failure : ""}</p>
     </section>
   );
 }
