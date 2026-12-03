@@ -56,7 +56,8 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
         {/* The end page's own action, here as well (sales review 14, Design 3 Dec): the same request, nothing else. */}
         <UndoCancellation busy={undo === "busy"} onConfirm={() => void withdraw()} />
       </div>}
-      <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? failure : undo === "done" ? DONE : ""}</p>
+      {/* Only with an outcome: an empty line would add a row to the notice's grid (Design, 3 Dec). */}
+      {(undo === "failed" || undo === "done") && <p ref={outcome} tabIndex={-1} role="status" className={undo === "failed" ? "ow-error" : "ow-muted"}>{undo === "failed" ? failure : DONE}</p>}
     </section>
   );
 }
