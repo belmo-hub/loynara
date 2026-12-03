@@ -72,6 +72,9 @@ export default function MerchantAnalyticsPage() {
         </Board>
       )}
       {report.state === "loading" && switched && <LoadingBlock rows={3} height={64} />}
+      {/* First load: an unseen placeholder in the page, so what the read brings in (switch, rows, Umsatz) takes its place and
+          fades in as one swap instead of rising in late (owner-shell's skeleton-to-content rule). */}
+      {report.state === "loading" && !switched && <span className="ow-ph" style={{ display: "none" }} />}
       {r && <>
         <RowSection title="Karten und Buchungen" help={[{ text: `Zeitraum: ${date(r.from)} bis ${date(r.asOf)}` }, { text: `${r.countingRule} ${SPEND_COPY.bookingsNote}` }]}>
           <Rows rows={[
