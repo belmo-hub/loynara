@@ -23,6 +23,7 @@ import { StampGrid, STAMP_GRID_MAX, stampColumns } from "./ui/stamp-grid";
 import { iphoneDevice, walletPlatform } from "./wallet-preparation";
 import { afterJoin, iphoneJoin, markJoinAsked, markWalletStep, readWalletStep, WalletStep } from "./wallet-step";
 import styles from "./customer/join.module.css";
+import { programmeEndDate } from "./customer/customer-card-copy";
 import cardStyles from "./customer/customer-card.module.css";
 import first from "./customer/first-page.module.css";
 
@@ -73,7 +74,7 @@ const CONSENT_CHANGED = "Der Text zum Häkchen hat sich geändert. Bitte lade di
 /** ENG-173: the Wallet-message box shows on an iPhone (not a touch iPad) where a pass can follow, while the walletMessages surface is on and the programme is open. */
 /** The join page's line for a confirmed programme end, in the card's date words (sales review 14). */
 export const joinEndLine = (endsOn: string | undefined) => endsOn
-  ? `Dieses Programm endet am ${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${endsOn}T00:00:00Z`))}.`
+  ? `Dieses Programm endet am ${programmeEndDate(endsOn)}.`
   : null;
 export const joinOffersMessages = (iphone: boolean, program: Pick<PublicProgram, "active" | "appleWallet" | "locale" | "walletMessages">) => iphone && iphoneJoin("ios", program) && program.walletMessages === true && program.active !== false;
 /** What the join sends for that box: only a shown, ticked box sends the version of the text it showed. */
