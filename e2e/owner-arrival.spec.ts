@@ -373,7 +373,12 @@ test("a cold load: content that replaces an inner placeholder shows at .4 first,
   for (const [url, read] of loads) for (const delay of [-1, 0, 30, 45, 120]) {
     await page.route(read, async route => {
       const key = route.request().url();
-      if (!answers.has(key)) { const response = await route.fetch(); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
+      // A read still in flight when the page moves on is cut off (ECONNRESET in CI): that one is dropped, not a test fault.
+      // A server that really fails leaves the screen without its content, which the checks below catch.
+      if (!answers.has(key)) {
+        try { const response = await route.fetch(); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
+        catch { await route.abort().catch(() => undefined); return; }
+      }
       if (delay > 0) await new Promise(done => setTimeout(done, delay));
       await route.fulfill(answers.get(key)!);
     });

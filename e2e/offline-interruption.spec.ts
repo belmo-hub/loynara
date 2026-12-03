@@ -217,3 +217,73 @@ test("a reopened card with an unresolved online booking starts no automatic sync
     expect(syncs).toBe(1);
   } finally { await f.close(); }
 });
+
+test("an automatic sync's refusal never replaces „Schon gebucht“ on a card booked minutes ago (CTO, 3 Dec)", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let refuse = false;
+    await f.page.route("**/api/cashier/offline/sync", route => refuse
+      ? route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ status: "rejected", reason: "LEASE_EXPIRED" }) })
+      : route.abort("failed"));
+    const open = async () => {
+      await f.page.getByLabel("Kartennummer oder Kartencode").fill(f.scanCode);
+      await f.page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    };
+    await open();
+    // An online booking on this card: it is now „Schon gebucht“ for the next minutes.
+    await f.page.locator(".cashier-award-now").click();
+    await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
+    await expect(f.page.locator(".cashier-booked")).toContainText("Gebucht");
+    refuse = true;
+    const refused = f.page.waitForResponse(r => new URL(r.url()).pathname === "/api/cashier/offline/sync");
+    await open();
+    await refused;
+    await expect(f.page.getByText("Abgelehnt:", { exact: false })).toBeVisible(); // the refusal shows in the panel
+    await expect(f.page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
+    await expect(f.page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
+  } finally { await f.close(); }
+});
+
+// Chromium (and Wi-Fi reconnects) report „online“ before traffic flows, then again ~50 ms later. A trigger that arrives
+// while a sync runs is remembered and runs once after it (CTO, 3 Dec), so the queue does not wait for the next card.
+test("a trigger during a failing sync runs one follow-up, which syncs without a card lookup", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let syncs = 0, release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await f.page.route("**/api/cashier/offline/sync", async route => {
+      syncs++;
+      if (syncs === 1) { await held; return route.abort("internetdisconnected"); }
+      return route.continue();
+    });
+    await online(f.page);
+    await expect.poll(() => syncs).toBe(1);
+    await online(f.page); // the second report while the first sync is still in flight
+    release();
+    await expect(f.page.getByText("Vom Server angenommen", { exact: false })).toBeVisible();
+    expect(syncs).toBe(2);
+    expect(await balanceOf(f.member)).toBe(1);
+  } finally { await f.close(); }
+});
+
+test("a follow-up that fails on the network does not chain: two attempts while the device stays offline", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let syncs = 0, release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await f.page.route("**/api/cashier/offline/sync", async route => {
+      syncs++;
+      if (syncs === 1) await held;
+      if (syncs === 2) await online(f.page); // a third report during the follow-up must not chain on a network failure
+      return route.abort("internetdisconnected");
+    });
+    await online(f.page);
+    await expect.poll(() => syncs).toBe(1);
+    await online(f.page);
+    release();
+    await expect.poll(() => syncs).toBe(2);
+    await f.page.waitForTimeout(1_500);
+    expect(syncs).toBe(2);
+    expect((await f.page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0], eventKey)).state).toBe("pending");
+  } finally { await f.close(); }
+});
