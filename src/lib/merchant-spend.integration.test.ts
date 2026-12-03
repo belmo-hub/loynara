@@ -71,6 +71,9 @@ describe("owner spend figures (ENG-070)", () => {
     const owner = await user();
     const shop = await createMerchant({ ...shopInput(owner, "Synthetic Setup Bon"), programName: "Setup Bon Karte", programType: "stamp", rulesText: "Ein Stempel pro bestätigtem Kassenvorgang.", rewardCost: 5, averageVisitSpendMinor: 1250 });
     expect((await db.select({ average: programs.averageVisitSpendMinor }).from(programs).where(eq(programs.id, shop.programId)))[0].average).toBe(1250);
+    // A points shop's setup never asks it, so the server drops it too (CTO, 3 Dec).
+    const points = await createMerchant({ ...shopInput(await user(), "Synthetic Points Bon"), programName: "Points Bon", programType: "points", earningMode: "manual", rulesText: "Ein Punkt pro bestätigtem Kassenvorgang.", rewardCost: 5, averageVisitSpendMinor: 1250 });
+    expect((await db.select({ average: programs.averageVisitSpendMinor }).from(programs).where(eq(programs.id, points.programId)))[0].average).toBeNull();
     const plain = await stampShop(await user(), "Synthetic No Bon");
     expect((await db.select({ average: programs.averageVisitSpendMinor }).from(programs).where(eq(programs.id, plain.programId)))[0].average).toBeNull();
   });
