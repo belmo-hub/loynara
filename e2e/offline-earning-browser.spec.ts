@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, request as apiRequest, test } from "@playwright/test";
 import { signUp } from "./support/sign-up";
 
-test("cashier queues an explicit offline award without credit, reloads, and syncs once online", async ({ baseURL, browser }) => {
+test("cashier queues an explicit offline award without credit, and it syncs by itself once online", async ({ baseURL, browser }) => {
   const url = baseURL ?? "http://localhost:3000";
   const headers = { Origin: new URL(url).origin };
   const owner = await apiRequest.newContext({ baseURL: url, extraHTTPHeaders: headers });
