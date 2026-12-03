@@ -305,10 +305,13 @@ test("below the data gate, a slow read never shows the period switch or row plac
     await page.waitForTimeout(400);
     await expect(page.locator(".ow-content .ow-seg"), "no switch while the read is out").toHaveCount(0);
     await expect(page.locator(".ow-content .ow-loading"), "no row placeholders while the read is out").toHaveCount(0);
+    // CI is not the demo environment, so revenue is a visible surface here: its section must still wait for the gate.
+    await expect(page.getByText("Umsatz deiner Loynara-Kunden"), "no revenue section while the read is out").toHaveCount(0);
     release();
     await expect(page.locator(".ow-content .ow-gate")).toBeVisible();
     await expect(page.locator(".ow-content .ow-seg")).toHaveCount(0);
     await expect(page.locator(".ow-content .ow-loading")).toHaveCount(0);
+    await expect(page.getByText("Umsatz deiner Loynara-Kunden")).toHaveCount(0);
   } finally { await page.unroute(pattern); }
 });
 
