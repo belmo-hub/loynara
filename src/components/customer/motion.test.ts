@@ -24,7 +24,7 @@ describe("guest page motion", () => {
   it("grows the ladder fill only on the card page's first paint, and not against a booking moment", () => {
     // The guest card marks the mix card's ladder before paint (GuestMixCard), so the server markup has no mark.
     const source = readFileSync(join(__dirname, "customer-card.tsx"), "utf8");
-    expect(source).toContain("grow={arriving && !moment}");
+    expect(source).toContain("grow={arriving && !moment && !quiet}"); // nor on a quiet return from the join page (ENG-207)
     expect(source).toContain('track.toggleAttribute("data-grow", Boolean(grow));');
     expect(renderToStaticMarkup(h(CardFace, card))).not.toContain("data-grow");
     expect(renderToStaticMarkup(h(PointsLadder, { balance: 120, rewards }))).not.toContain("data-grow");
