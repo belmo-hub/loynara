@@ -64,7 +64,11 @@ export function BookingDay({ readOnly = false }: { readOnly?: boolean } = {}) {
     // Only once the target day's list has rendered: it loads after the jump and would push the message back down (Design, 26 Nov).
     if (!flash?.focus || flash.date !== date || shown?.date !== date || !flashBox.current) return;
     flashBox.current.focus({ preventScroll: true });
+    // WebKit lets html { scroll-behavior: smooth } win over behavior: "instant" and stops short under the tab bar (Design r3).
+    const root = document.documentElement, before = root.style.scrollBehavior;
+    root.style.scrollBehavior = "auto";
     flashBox.current.scrollIntoView({ block: "nearest", behavior: "instant" });
+    root.style.scrollBehavior = before;
   }, [flash, date, shown?.date]);
   // Design (24 Nov): a booking for another day opens that day, so it doesn't seem to vanish; the flash names day, time and person.
   const booked = (text: string, row: OwnerAppointment, target: string) => {

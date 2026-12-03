@@ -30,14 +30,25 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
   const { programSlug } = await setup.json() as { programSlug: string };
   await pool.query("INSERT INTO booking_settings (tenant_id, location_id, enabled) SELECT tenant_id, location_id, true FROM programs WHERE slug = $1", [programSlug]);
   expect((await owner.put("/api/merchant/booking/setup", { data: {
-    settings: { shopType: "barber", leadTimeMin: 0, maxDaysAhead: 42, cancelDeadlineHours: 0, maxReschedulesPerMonth: 2, autoConfirm: false, noShowBlockAfter: 3, maxOpenPerCard: 2 },
+    settings: { shopType: "barber", leadTimeMin: 0, maxDaysAhead: 42, cancelDeadlineHours: 0, maxReschedulesPerMonth: 2, autoConfirm: false, noShowBlockAfter: 3, maxOpenPerCard: 2, goalText: "Mehr Stammkunden am Vormittag, damit die ruhigen Stunden sich füllen" },
     services: [{ name: "Haarschnitt", durationMin: 30, priceMinor: 2500 }], staff: [{ name: "Lena", workingHours: hours }, { name: "Mia", workingHours: hours }] } })).status()).toBe(200);
   const { cardToken } = await (await guest.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } })).json() as { cardToken: string };
   const number = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [cardToken])).rows[0].card_locator);
 
   const day = new Date(); day.setUTCDate(day.getUTCDate() + 2);
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(day);
-  const context = await browser.newContext({ baseURL, storageState: await owner.storageState(), viewport, hasTouch: viewport.width < 768 });
+  // A real salon's page: a goal line, a blocked customer and a busy day, so the jump has to scroll to the confirmation
+  // (Design r3 reproduced the WebKit fault on the seeded demo; an empty shop never scrolls).
+  await pool.query("INSERT INTO booking_blocked_customers (tenant_id, membership_id) SELECT tenant_id, id FROM memberships WHERE card_token = $1", [(await (await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin })).post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } }).then(response => response.json()) as { cardToken: string }).cardToken]);
+  const [{ serviceId, staffId }] = (await pool.query("SELECT sv.id AS \"serviceId\", st.id AS \"staffId\" FROM booking_services sv JOIN booking_staff st ON st.tenant_id = sv.tenant_id JOIN programs p ON p.tenant_id = sv.tenant_id WHERE p.slug = $1 AND st.name = 'Mia'", [programSlug])).rows;
+  for (let i = 0; i < 6; i += 2) {
+    const visitor = await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin });
+    const { cardToken: token } = await (await visitor.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } })).json() as { cardToken: string };
+    const card = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [token])).rows[0].card_locator);
+    for (const slot of [i, i + 1]) expect((await owner.post("/api/merchant/booking/caller", { data: { card, serviceId, staffId, start: new Date(Date.parse(`${date}T08:00:00Z`) + slot * 30 * 60_000).toISOString(), customerName: `Gast ${slot + 1}`, idempotencyKey: randomUUID() } })).status()).toBe(201);
+  }
+  // Motion on: reduced motion hid the WebKit scroll fault (Design r3).
+  const context = await browser.newContext({ baseURL, storageState: await owner.storageState(), viewport, hasTouch: viewport.width < 768, reducedMotion: "no-preference" });
   const page = await context.newPage();
   // From today's view, for a day two days ahead: afterwards the view opens that day (Design, 24 Nov).
   await page.goto("/merchant/termine");
@@ -95,8 +106,8 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
   // After the jump focus is on the message, not on the page body (Design r2).
   // Focus follows once the target day's list has rendered (Design, 26 Nov), so it is awaited, not read at once.
   await expect.poll(() => flash.evaluate(element => element.parentElement === document.activeElement)).toBe(true);
-  // Design (26 Nov): and it is scrolled clear of the phone's tab bar (320×640 is the tight case).
-  expect(await flash.evaluate(element => { const bar = document.querySelector(".ow-tabs"); const top = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight; return element.getBoundingClientRect().bottom <= top; })).toBe(true);
+  // Design (26 Nov, r3): and it is scrolled at least 16 clear of the phone's tab bar (320×640 is the tight case).
+  expect(await flash.evaluate(element => { const bar = document.querySelector(".ow-tabs"); const top = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight; return element.getBoundingClientRect().bottom <= top - 16; })).toBe(true);
   await expect(page).toHaveURL(new RegExp(`date=${date}$`));
   await expect(page.getByRole("button", { name: new RegExp(`${time}.*Haarschnitt`) })).toContainText("Jonas bei Lena");
   expect((await pool.query("SELECT status, customer_name, customer_phone FROM booking_appointments a JOIN memberships m ON m.id = a.membership_id WHERE m.card_token = $1", [cardToken])).rows)
