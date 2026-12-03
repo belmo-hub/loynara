@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
+import { postJson } from "@/components/client-api";
 import type { MeResponse } from "@/components/client-api";
 import { cancellationTimeline } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
@@ -12,7 +14,8 @@ import { useOwner } from "./owner-context";
  * works, redemptions included. The link to „Programm beenden“ appears only where that page is offered (withheld on production).
  */
 export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) {
-  const { locations } = useOwner();
+  const { locations, refresh } = useOwner();
+  const [undo, setUndo] = useState<"idle" | "busy" | "failed">("idle");
   if (!me.cancellationEndDate) return null;
   const endDate = me.cancellationEndDate;
   const confirmed = me.cancellationConfirmed === true;
@@ -26,13 +29,23 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
     // ENG-167: a cancellation binds from its arrival and is recorded confirmed, so the old past-due line („… bis wir das
     // Enddatum bestätigen“) can no longer arise; a date without a confirmation (only from before ENG-167) reads as pending.
     : "Wir bestätigen dir das genaue Enddatum per E-Mail. Bis dahin läuft alles normal, auch das Einlösen von Prämien.";
+  async function withdraw() {
+    setUndo("busy");
+    try { await postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true }); await refresh(); setUndo("idle"); }
+    catch { setUndo("failed"); }
+  }
   return (
     <section className="ow-card ow-next" aria-labelledby="ow-ends-title" data-state={confirmed ? "confirmed" : "requested"}>
       <h2 id="ow-ends-title">Programm endet{locations.length > 1 ? ` · ${me.locationName}` : ""}</h2>
       <p className="ow-next-text">{confirmed ? `Dein Programm endet am ${germanDate(endDate)}.` : `Voraussichtlich bis zum ${germanDate(endDate)}.`}</p>
       <p className="ow-muted">{running}</p>
       {confirmed && <p className="ow-muted">{phase !== "past" && "Sag es deinen Kunden, damit sie ihre Prämien noch einlösen."}{isOwner && `${phase !== "past" ? " " : ""}Deine Daten kannst du bis zum ${germanDate(exportUntil)} herunterladen.`}</p>}
-      {settings && phase !== "past" && <div><Link className="ow-btn ow-btn--secondary" href="/merchant/settings/cancel">{confirmed ? "Text für deine Kunden" : "Kündigung ansehen"}</Link></div>}
+      {settings && phase !== "past" && <div className="ow-row">
+        <Link className="ow-btn ow-btn--secondary" href="/merchant/settings/cancel">{confirmed ? "Text für deine Kunden" : "Kündigung ansehen"}</Link>
+        {/* The end page's own action, here as well (sales review 14, Design 3 Dec): the same request, nothing else. */}
+        <button type="button" className="ow-btn ow-btn--secondary" disabled={undo === "busy"} aria-busy={undo === "busy"} onClick={() => void withdraw()}>Kündigung zurücknehmen</button>
+      </div>}
+      {undo === "failed" && <p className="ow-error" role="alert">Das hat nicht geklappt. Bitte versuche es noch einmal.</p>}
     </section>
   );
 }

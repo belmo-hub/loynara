@@ -71,6 +71,10 @@ export function staleJoin(program: PublicProgram, fresh: PublicProgram | null, m
 const PRIVACY_LINK = "Mehr in den Datenschutzhinweisen.";
 const CONSENT_CHANGED = "Der Text zum Häkchen hat sich geändert. Bitte lade die Seite neu und lies ihn. Das Häkchen ist freiwillig; deine Karte bekommst du auch ohne.";
 /** ENG-173: the Wallet-message box shows on an iPhone (not a touch iPad) where a pass can follow, while the walletMessages surface is on and the programme is open. */
+/** The join page's line for a confirmed programme end, in the card's date words (sales review 14). */
+export const joinEndLine = (endsOn: string | undefined) => endsOn
+  ? `Dieses Programm endet am ${new Intl.DateTimeFormat("de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${endsOn}T00:00:00Z`))}.`
+  : null;
 export const joinOffersMessages = (iphone: boolean, program: Pick<PublicProgram, "active" | "appleWallet" | "locale" | "walletMessages">) => iphone && iphoneJoin("ios", program) && program.walletMessages === true && program.active !== false;
 /** What the join sends for that box: only a shown, ticked box sends the version of the text it showed. */
 export const joinConsent = (offered: boolean, ticked: boolean, version = JOIN_CONSENT_TEXT_VERSION) => offered && ticked ? { walletConsentVersion: version } : {};
@@ -247,6 +251,9 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const errorLine = (spot: typeof errorSpot) => error && errorSpot === spot ? <p id="join-error" className={styles.error} role="alert"><TriangleAlert size={20} aria-hidden="true" />{error}</p> : null;
   // German pages accept by the notice; a closed programme's button is disabled, so nothing can be accepted there.
   const notice = locale !== "fr" && program.active !== false;
+  // Above the join button, an info line like the card's own (Design, 3 Dec); German pages only (no new French copy).
+  const endText = locale === "fr" ? null : joinEndLine(program.endsOn);
+  const endLine = endText && <p className={styles.ends} role="note">{endText}</p>;
 
   const referralLines = <>
     {referralCode && <p className={styles.note}>{program.referral?.enabled && !referralUnavailable
@@ -305,6 +312,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       <div className={first.rules}>{rulesBlock}{referralLines}</div>
       {errorLine("rules")}
       <form className={first.form} onSubmit={submit} noValidate>
+        {endLine}
         <div className={first.terms}>{noticeLine}</div>
         {errorLine("form")}
         {/* Enabled while the returning check runs: the tap looks again itself, and the server refuses a silent second card. */}
@@ -364,6 +372,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         {/* The same tinted panel as the notice on the card. */}
         {program.demo && <div className={cardStyles.ending}><p>{program.demo.notice}</p></div>}
         {/* A demo card accepts no terms (Legal): the demo line and its privacy notice instead. */}
+        {endLine}
         {noticeLine}
         <Button type="submit" variant={existing ? "secondary" : "primary"} block loading={busy} aria-describedby={notice ? "join-notice" : undefined} disabled={program.active === false || returning.state === "checking"}>{busy ? t.submitting : existing ? t.anotherSubmit : t.submit}</Button>
         <p className={styles.muted}>{t.noEmail}</p>

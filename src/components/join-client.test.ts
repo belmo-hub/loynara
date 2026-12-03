@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProgram } from "./client-api";
-import { firstCardHeight, firstPage, firstTapHold, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
+import { firstCardHeight, firstPage, joinEndLine, firstTapHold, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
 
 describe("a join refused because the shop changed the programme (ENG-100 W58)", () => {
   const shown = { programName: "Alt" } as PublicProgram, fresh = { programName: "Neu" } as PublicProgram;
@@ -170,3 +170,15 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     expect(css).not.toContain("infinite");
   });
 });
+
+describe("the join page names a confirmed programme end (sales review 14)", () => {
+  it("in the card's date words, and nothing without a date", () => {
+    expect(joinEndLine("2026-12-21")).toBe("Dieses Programm endet am 21. Dezember 2026.");
+    expect(joinEndLine(undefined)).toBeNull();
+  });
+  it("stands above the join button in both join forms", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
+    expect(source.split("{endLine}").length - 1).toBe(2);
+  });
+});
+

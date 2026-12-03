@@ -20,6 +20,14 @@ const confirmed = { cancellationEndDate: "2026-11-30", cancellationConfirmed: tr
 const requested = { cancellationEndDate: "2026-10-31", cancellationConfirmed: false };
 
 describe("the end-date notice", () => {
+  it("offers the owner „Kündigung zurücknehmen“ right in the notice while the end is still ahead (sales review 14, Design 3 Dec)", () => {
+    expect(notice(confirmed)).toContain(">Kündigung zurücknehmen</button>");
+    expect(notice(requested, "2026-10-10T10:00:00Z")).toContain(">Kündigung zurücknehmen</button>");
+    expect(notice({ ...confirmed, role: "manager" })).not.toContain("Kündigung zurücknehmen");
+    expect(notice({ ...confirmed, hiddenSurfaces: ["cancellation"] })).not.toContain("Kündigung zurücknehmen");
+    expect(notice(confirmed, "2026-12-02T10:00:00Z")).not.toContain("Kündigung zurücknehmen");
+  });
+
   it("shows nothing without a cancellation", () => {
     expect(notice({})).toBe("");
     expect(notice({ cancellationEndDate: null })).toBe("");

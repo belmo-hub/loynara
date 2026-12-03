@@ -157,6 +157,8 @@ export type MeResponse = {
 export type EndedAccountResponse = { userId: string; tenantId: string; publicBaseUrl: string; programEnded: { role: "owner" | "manager" | "cashier"; businessName: string; endedOn: string; exportUntil: string; exportOpen: boolean } };
 
 export type PublicProgram = {
+  /** A confirmed programme end (YYYY-MM-DD). */
+  endsOn?: string;
   businessName: string;
   locationName: string;
   programName: string;
