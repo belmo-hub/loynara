@@ -387,6 +387,13 @@ test("a keyboard toggle shows its state at once; a pointer toggle slides", async
 });
 
 test("reduced motion: nothing arrives, slides, grows or loops", async () => {
+  // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/merchant/program");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -397,6 +404,7 @@ test("reduced motion: nothing arrives, slides, grows or loops", async () => {
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "90 Tage" }).click();
   await page.waitForTimeout(600);
   for (const name of ["ow-arrive", "ow-rise", "ow-row", "ow-fade", "ow-slide", "ow-grow", "ow-drop", "ow-shimmer", "ow-pulse"]) expect(await started(name), name).toBe(0);
+  } finally { await page.unroute(pattern); }
 });
 
 // Design, #314 re-checks: on a cold load the screen fades in from its loading frame and the list, split or greeting
