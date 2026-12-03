@@ -37,21 +37,24 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
 
   const day = new Date(); day.setUTCDate(day.getUTCDate() + 2);
   const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(day);
-  // A real salon's page: a goal line, a blocked customer and a busy day, so the jump has to scroll to the confirmation
-  // (Design r3 reproduced the WebKit fault on the seeded demo; an empty shop never scrolls).
-  await pool.query("INSERT INTO booking_blocked_customers (tenant_id, membership_id) SELECT tenant_id, id FROM memberships WHERE card_token = $1", [(await (await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin })).post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } }).then(response => response.json()) as { cardToken: string }).cardToken]);
+  // A real salon's page, like the seeded demo (Design r3/r4): a goal line, a blocked customer, and seven appointments on the
+  // day the page opens on and on the booked day. WebKit lays out the newly opened day late; an empty shop never shows it.
+  const fromDay = new Date(day); fromDay.setUTCDate(fromDay.getUTCDate() + 1);
+  const from = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(fromDay);
   const [{ serviceId, staffId }] = (await pool.query("SELECT sv.id AS \"serviceId\", st.id AS \"staffId\" FROM booking_services sv JOIN booking_staff st ON st.tenant_id = sv.tenant_id JOIN programs p ON p.tenant_id = sv.tenant_id WHERE p.slug = $1 AND st.name = 'Mia'", [programSlug])).rows;
-  for (let i = 0; i < 6; i += 2) {
-    const visitor = await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin });
-    const { cardToken: token } = await (await visitor.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } })).json() as { cardToken: string };
-    const card = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [token])).rows[0].card_locator);
-    for (const slot of [i, i + 1]) expect((await owner.post("/api/merchant/booking/caller", { data: { card, serviceId, staffId, start: new Date(Date.parse(`${date}T08:00:00Z`) + slot * 30 * 60_000).toISOString(), customerName: `Gast ${slot + 1}`, idempotencyKey: randomUUID() } })).status()).toBe(201);
+  const enrolled = async () => (await (await (await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin })).post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } })).json() as { cardToken: string }).cardToken;
+  await pool.query("INSERT INTO booking_blocked_customers (tenant_id, membership_id) SELECT tenant_id, id FROM memberships WHERE card_token = $1", [await enrolled()]);
+  for (let i = 0; i < 7; i++) {
+    const card = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [await enrolled()])).rows[0].card_locator);
+    for (const busy of [date, from]) expect((await owner.post("/api/merchant/booking/caller", { data: { card, serviceId, staffId, start: new Date(Date.parse(`${busy}T08:00:00Z`) + i * 30 * 60_000).toISOString(), customerName: `Gast ${i + 1}`, idempotencyKey: randomUUID() } })).status()).toBe(201);
   }
+  // The demo owner's unconfirmed address puts a tall notice above the day, which WebKit lays out late after the jump (Design r4).
+  await pool.query('UPDATE "user" SET "emailVerified" = false WHERE email = $1', [ownerEmail]);
   // Motion on: reduced motion hid the WebKit scroll fault (Design r3).
   const context = await browser.newContext({ baseURL, storageState: await owner.storageState(), viewport, hasTouch: viewport.width < 768, reducedMotion: "no-preference" });
   const page = await context.newPage();
-  // From today's view, for a day two days ahead: afterwards the view opens that day (Design, 24 Nov).
-  await page.goto("/merchant/termine");
+  // From a full day's view, for the day before it: afterwards the view opens that day (Design, 24 Nov).
+  await page.goto(`/merchant/termine?date=${from}`);
   await page.getByRole("button", { name: "Termin eintragen" }).click();
   const dialog = page.getByRole("dialog", { name: "Termin eintragen" });
   const field = dialog.getByLabel("Kartennummer");
