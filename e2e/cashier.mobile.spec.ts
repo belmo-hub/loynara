@@ -54,6 +54,8 @@ async function audit(page: Page) {
 /** Down the middle of the dock's 1 px top edge: the screen pixel 4 CSS px above it, the edge's brightest pixel, and the
  * pixel 5 CSS px under it (the edge is snapped to device pixels, so it is found, not computed). */
 async function topEdge(page: Page) {
+  // The clip is placed from the dock's top, and the screenshot ends running animations: read it once the dock stands still.
+  await dockSettled(page);
   const { x, y } = await page.evaluate(() => { const r = document.querySelector("[data-dock]")!.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.floor(r.top) }; });
   const png = await page.screenshot({ clip: { x, y: y - 4, width: 1, height: 10 }, animations: "disabled" });
   return page.evaluate(async b64 => {
