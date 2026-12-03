@@ -4,8 +4,9 @@ vi.mock("@/lib/http", () => ({
   sessionUser: async () => ({ id: "synthetic-owner" }),
   respondError: () => Response.json({ error: "Unavailable" }, { status: 500 }),
 }));
+const context = vi.hoisted(() => ({ cancellationEndDate: null as string | null }));
 vi.mock("@/lib/product", () => ({
-  getMerchantContext: async () => ({ userId: "synthetic-owner", tenantId: "synthetic-tenant", programId: "synthetic-program", programSlug: "demo-program", role: "owner", cancellationEndDate: null }),
+  getMerchantContext: async () => ({ userId: "synthetic-owner", tenantId: "synthetic-tenant", programId: "synthetic-program", programSlug: "demo-program", role: "owner", cancellationEndDate: context.cancellationEndDate }),
 }));
 vi.mock("@/lib/contract-end", () => ({ plannedCancellationEnd: async () => ({ endDate: "2026-12-21", nextMonth: false }) }));
 
@@ -36,5 +37,11 @@ describe("the owner's planned end date (Design FC1)", () => {
   it("rides on /api/me while nothing is cancelled", async () => {
     process.env.PUBLIC_BASE_URL = "https://loyalty.owned-domain.org";
     expect((await (await GET(new Request("http://127.0.0.1:3002/api/me"))).json()).cancellationPlannedEnd).toEqual({ endDate: "2026-12-21", nextMonth: false });
+  });
+  it("is null once a cancellation is recorded", async () => {
+    process.env.PUBLIC_BASE_URL = "https://loyalty.owned-domain.org";
+    context.cancellationEndDate = "2026-12-21";
+    try { expect((await (await GET(new Request("http://127.0.0.1:3002/api/me"))).json()).cancellationPlannedEnd).toBeNull(); }
+    finally { context.cancellationEndDate = null; }
   });
 });
