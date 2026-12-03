@@ -234,8 +234,13 @@ test("a content tap after a tab tap is dropped before 120 ms and lands from 120 
 test("data that takes a placeholder's place fades in without a rise, and a new period does not arrive", async () => {
   let release = () => {};
   const held = new Promise<void>(done => { release = done; });
-  // The page's own read (the shell needs none of it), so the screen stands with its placeholders until it answers.
-  await page.route(/\/api\/merchant\/analytics\?/, async route => { await held; await route.continue(); });
+  // The page's own read (the shell needs none of it), so the screen stands with its placeholders until it answers. The
+  // seed shop is below Ergebnisse' data gate (sales review 13): served open, so the figures replace the placeholders.
+  await page.route(/\/api\/merchant\/analytics\?/, async route => {
+    await held;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
   await page.goto("/merchant/actions");
   await page.locator('.ow-content a[href="/merchant/analytics"]').click();
   const board = page.locator(".ow-content .ow-board");
@@ -251,12 +256,12 @@ test("data that takes a placeholder's place fades in without a rise, and a new p
   await page.waitForTimeout(400);
   expect(await started("ow-swap"), "it fades in instead of cutting").toBeGreaterThan(fadesBefore);
   expect(await started("ow-arrive", "ow-rise", "ow-row"), "no rise and no stagger").toBe(before);
-  await page.unroute(/\/api\/merchant\/analytics\?/);
 
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "90 Tage" }).click();
   expect(await entrances(), "the 90 days do not arrive").toBe(0);
   await expect(page.locator(".ow-content .ow-board-sub")).toContainText("90 Tage");
   expect(await started("ow-arrive", "ow-rise", "ow-row")).toBe(before);
+  await page.unroute(/\/api\/merchant\/analytics\?/);
 });
 
 // Design, #314: the Übersicht's board and next-step frame and the card's page hold their placeholders inside blocks of
