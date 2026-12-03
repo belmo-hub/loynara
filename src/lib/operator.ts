@@ -1,10 +1,12 @@
 import { and, asc, desc, eq, isNotNull, max, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
-import { billingLocationPlans, ledgerEntries, locations, memberships, plateActivationCodes, plateActivationFailures, programmeCancellationEvents, programs, secureTags, subscriptions, tenants } from "@/db/schema";
+import { billingLocationPlans, bookingSettings, ledgerEntries, locations, memberships, ownerAcceptances, plateActivationCodes, plateActivationFailures, programmeCancellationEvents, programs, secureTags, subscriptions, tenants } from "@/db/schema";
 import { freeMonthsEndingSoon } from "./free-month-reminder";
 import { checkoutFirstSql } from "./billing";
 import { DEMO_SLUG_SQL } from "./demo-environment";
 import { DomainError } from "./loyalty";
+import { bookingAccepted } from "./booking-avv";
 import { shopsAwaitingOwner } from "./owner-invites";
 import { assertPlateOperator } from "./plates";
 import { PROGRAMME_END_ACTOR } from "./programme-end";
@@ -23,22 +25,25 @@ type NumberState = "freeMonth" | "paying" | "failed" | "open" | "ended";
  * never a second price table; a non-euro shop has none and adds nothing.
  */
 async function operatorNumbers(tx: Reader) {
-  const { rows } = await tx.execute<{ state: NumberState; currency: string | null; locationCount: number | null; shops: number; live: number; fresh: number }>(sql`
+  const { rows } = await tx.execute<{ state: NumberState; currency: string | null; locationCount: number | null; terminCount: number; shops: number; live: number; fresh: number }>(sql`
     SELECT CASE WHEN s.status IS NULL OR s.status IN ('manual_pending', 'pending_checkout') THEN 'open'
         WHEN s.status = 'cancelled' THEN 'ended'
         -- Billing keeps a suspended shop running: for the founder it is money owed, like a failed payment (CTO, #376).
         WHEN s.status IN ('past_due', 'grace_fixture', 'suspended', 'suspended_fixture') THEN 'failed'
         WHEN s.free_until > now() THEN 'freeMonth' ELSE 'paying' END AS state,
-      s.currency, s.active_location_count AS "locationCount", count(*)::int AS shops,
+      s.currency, s.active_location_count AS "locationCount",
+      -- ENG-382: billed locations with „Termin + Treue“ on, charged the termin price.
+      (SELECT count(*) FROM booking_settings b JOIN billing_location_plans bp ON bp.tenant_id = b.tenant_id AND bp.location_id = b.location_id
+        WHERE b.tenant_id = t.id AND b.enabled)::int AS "terminCount", count(*)::int AS shops,
       count(*) FILTER (WHERE EXISTS (SELECT 1 FROM programs p WHERE p.tenant_id = t.id AND p.status = 'active'))::int AS live,
       count(*) FILTER (WHERE t.created_at > now() - interval '7 days')::int AS fresh
     FROM tenants t LEFT JOIN subscriptions s ON s.tenant_id = t.id
     WHERE t.slug !~ ${DEMO_SLUG_SQL} AND NOT EXISTS (SELECT 1 FROM shop_erasures e WHERE e.erased_tenant_id = t.id)
-    GROUP BY 1, 2, 3`);
+    GROUP BY 1, 2, 3, 4`);
   const numbers = { shops: 0, live: 0, freeMonth: 0, paying: 0, failed: 0, open: 0, ended: 0, newThisWeek: 0, monthlyMinor: 0 };
   for (const group of rows) {
     numbers.shops += group.shops; numbers.live += group.live; numbers.newThisWeek += group.fresh; numbers[group.state] += group.shops;
-    const charge = group.state === "paying" && group.currency && group.locationCount ? planCharge({ activeLocationCount: group.locationCount, currency: group.currency }) : null;
+    const charge = group.state === "paying" && group.currency && group.locationCount ? planCharge({ activeLocationCount: group.locationCount, currency: group.currency }, group.terminCount) : null;
     numbers.monthlyMinor += (charge?.totalMinor ?? 0) * group.shops;
   }
   return numbers;
@@ -63,10 +68,11 @@ export async function operatorOverview(actorUserId: string, env: Record<string, 
       locationId: locations.id, location: locations.name, city: locations.city, latitude: locations.latitude, longitude: locations.longitude,
       programId: programs.id, programme: programs.name, status: programs.status, tapMode: programs.tapMode,
       endDate: programs.cancellationEndDate, requestedAt: programs.cancellationRequestedAt, confirmedAt: programs.cancellationConfirmedAt,
-      cards: sql<number>`coalesce(${cards.cards}, 0)`, lastAward: awards.last,
+      cards: sql<number>`coalesce(${cards.cards}, 0)`, lastAward: awards.last, bookingEnabled: sql<boolean>`coalesce(${bookingSettings.enabled}, false)`,
     }).from(programs)
       .innerJoin(tenants, eq(tenants.id, programs.tenantId))
       .innerJoin(locations, and(eq(locations.id, programs.locationId), eq(locations.tenantId, programs.tenantId)))
+      .leftJoin(bookingSettings, and(eq(bookingSettings.tenantId, programs.tenantId), eq(bookingSettings.locationId, programs.locationId)))
       .leftJoin(cards, eq(cards.programId, programs.id)).leftJoin(awards, eq(awards.programId, programs.id))
       .orderBy(asc(tenants.name), asc(locations.name), asc(programs.name));
     const plates = await tx.select({
@@ -152,4 +158,29 @@ export async function setLocationCoordinates(input: { actorUserId: string; env: 
     }
     return { ...point, changed };
   });
+}
+
+export const BOOKING_AVV_MISSING = "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen.";
+
+/** The plan gate: turns online booking on or off for one location. Writes only `enabled`; a missing row starts with the defaults. */
+export async function setBookingEnabled(input: { actorUserId: string; env: Record<string, string | undefined>; tenantId: string; locationId: string; enabled: boolean }) {
+  if (!z.uuid().safeParse(input.tenantId).success || !z.uuid().safeParse(input.locationId).success) throw new DomainError("NOT_FOUND", "Standort nicht gefunden");
+  const result = await db.transaction(async tx => {
+    await assertPlateOperator(tx, input.actorUserId, input.env);
+    const [shop] = await tx.select({ id: locations.id }).from(locations).where(and(eq(locations.id, input.locationId), eq(locations.tenantId, input.tenantId)));
+    if (!shop) throw new DomainError("NOT_FOUND", "Standort nicht gefunden");
+    // Legal, 22 Nov (B-1) and § 5 (23 Nov): booking puts names and phone numbers into the AVV and its price into the terms, so the shop must have accepted both Fassungen or later ones.
+    if (input.enabled && !(await tx.select({ id: ownerAcceptances.id }).from(ownerAcceptances).where(bookingAccepted(input.tenantId)).limit(1)).length) throw new DomainError("AVV_NOT_ACCEPTED", BOOKING_AVV_MISSING);
+    await tx.insert(bookingSettings).values({ tenantId: input.tenantId, locationId: input.locationId, enabled: input.enabled })
+      .onConflictDoUpdate({ target: [bookingSettings.tenantId, bookingSettings.locationId], set: { enabled: input.enabled, updatedAt: new Date() } });
+    return { tenantId: input.tenantId, locationId: input.locationId, enabled: input.enabled };
+  });
+  // ENG-382 (Legal § 8): the price follows the switch now, not at the next daily run, so a switch-off on the billing month's last
+  // day reaches Stripe before the next invoice. A failure is left to the daily job; the switch itself stands.
+  const { syncQuantities } = await import("./billing-stripe");
+  const synced = await syncQuantities(process.env, input.tenantId).then(sync => sync.failed === 0, error => {
+    console.error(`Billing: Stripe quantities not synced for tenant ${input.tenantId} after the booking switch (${error instanceof Error && "code" in error ? String(error.code) : "error"}); the daily billing job retries`);
+    return false;
+  });
+  return { ...result, stripeSynced: synced };
 }

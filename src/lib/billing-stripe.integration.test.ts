@@ -7,23 +7,23 @@ import { createAdditionalLocation } from "./locations";
 import { DomainError } from "./loyalty";
 import { createMerchant, enroll } from "./product";
 import { operatorProgramme, requestCancellation, withdrawCancellation } from "./programme-end";
-import { contractFacts, factsLines } from "./contract-end";
+import { contractBasis, contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
-import { getBillingOverview, joinAwaitsAbo } from "./billing";
-import { operatorOverview } from "./operator";
+import { awaitsAbo, getBillingOverview, joinAwaitsAbo, setupAwaitsAbo } from "./billing";
+import { operatorOverview, setBookingEnabled } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
-import { NO_FREE_MONTH_TERMS } from "./owner-contract";
+import { BOOKING_AVV_VERSION, BOOKING_TERMS_VERSION, NO_FREE_MONTH_TERMS } from "./owner-contract";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Stripe billing tests require looplocal_test");
 
 // Synthetic placeholders shaped like Stripe identifiers. No test ever reaches the Stripe API: the HTTP client refuses NODE_ENV=test.
 const WEBHOOK_SECRET = `whsec_${"s".repeat(32)}`;
-const STRIPE_ENV = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_test_${"k".repeat(24)}`, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET, STRIPE_PRICE_LIST: "price_list00000001", PUBLIC_BASE_URL: "http://localhost:3000" };
+const STRIPE_ENV = { LIVE_BILLING_ENABLED: "true", STRIPE_SECRET_KEY: `sk_test_${"k".repeat(24)}`, STRIPE_WEBHOOK_SECRET: WEBHOOK_SECRET, STRIPE_PRICE_LIST: "price_list00000001", STRIPE_PRICE_TERMIN: "price_termin000001", PUBLIC_BASE_URL: "http://localhost:3000" };
 const saved: Record<string, string | undefined> = {};
 const setEnv = (values: Record<string, string | undefined>) => { for (const [name, value] of Object.entries(values)) { if (!(name in saved)) saved[name] = process.env[name]; if (value === undefined) delete process.env[name]; else process.env[name] = value; } };
 
-type FakeSub = { id: string; customer: string; status: keyof typeof STRIPE_STATUS; cancel_at_period_end: boolean; cancel_at: number | null; ended_at: number | null; start_date: number; metadata: { tenant_id: string }; items: { data: Array<{ id: string; quantity: number; current_period_end: number }> } };
+type FakeSub = { id: string; customer: string; status: keyof typeof STRIPE_STATUS; cancel_at_period_end: boolean; cancel_at: number | null; ended_at: number | null; start_date: number; metadata: { tenant_id: string }; items: { data: Array<{ id: string; price?: { id: string }; quantity: number; current_period_end: number }> } };
 
 /** An in-memory Stripe that answers only the calls the provider makes, and records them. */
 function fakeStripe() {
@@ -34,6 +34,7 @@ function fakeStripe() {
     // A real Stripe price at another amount: naming it as the list price must be refused, never charged.
     price_wrong000001: { id: "price_wrong000001", active: true, currency: "eur", unit_amount: 4500, recurring: { interval: "month", interval_count: 1 } },
     price_list00000001: { id: "price_list00000001", active: true, currency: "eur", unit_amount: 4900, recurring: { interval: "month", interval_count: 1 } },
+    price_termin000001: { id: "price_termin000001", active: true, currency: "eur", unit_amount: 6900, recurring: { interval: "month", interval_count: 1 } },
   };
   const invoices = new Map<string, object>();
   const failing = new Set<string>();
@@ -52,7 +53,7 @@ function fakeStripe() {
       const id = `sub_test${++next}`;
       // billing_cycle_anchor_config: the given day of the month at the given UTC time, the next one after now (Stripe's month rule).
       const anchor = clock.anchorOverride ?? Math.floor(expectedFreeUntil(clock.now).getTime() / 1000);
-      const sub: FakeSub = { id, customer: params.customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: Math.floor(clock.now.getTime() / 1000), metadata: { tenant_id: params["metadata[tenant_id]"] }, items: { data: [{ id: `si_${id}`, quantity: Number(params["items[0][quantity]"]), current_period_end: anchor }] } };
+      const sub: FakeSub = { id, customer: params.customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: Math.floor(clock.now.getTime() / 1000), metadata: { tenant_id: params["metadata[tenant_id]"] }, items: { data: [0, 1].filter(i => params[`items[${i}][price]`]).map(i => ({ id: i ? `si_${id}_${i}` : `si_${id}`, price: { id: params[`items[${i}][price]`] }, quantity: Number(params[`items[${i}][quantity]`]), current_period_end: anchor })) } };
       subs.set(id, sub);
       return { ...structuredClone(sub), billing_cycle_anchor: anchor };
     }
@@ -64,7 +65,16 @@ function fakeStripe() {
     if (method === "POST" && (match = /^\/checkout\/sessions\/([^/]+)\/expire$/.exec(path))) { const session = sessions.get(match[1])!; session.status = "expired"; return session; }
     if (method === "POST" && path === "/billing_portal/sessions") return { url: "https://billing.stripe.com/p/session/test_portal" };
     if (method === "GET" && (match = /^\/subscriptions\/([^/]+)$/.exec(path))) return structuredClone(subs.get(match[1])) ?? notFound();
-    if (method === "POST" && (match = /^\/subscriptions\/([^/]+)$/.exec(path))) { const sub = subs.get(match[1]); if (sub && "cancel_at" in params) sub.cancel_at = params.cancel_at ? Number(params.cancel_at) : null; if (sub && "cancel_at_period_end" in params) sub.cancel_at_period_end = params.cancel_at_period_end === "true"; return sub ? structuredClone(sub) : {}; }
+    if (method === "POST" && (match = /^\/subscriptions\/([^/]+)$/.exec(path))) { const sub = subs.get(match[1]); if (sub && "cancel_at" in params) sub.cancel_at = params.cancel_at ? Number(params.cancel_at) : null; if (sub && "cancel_at_period_end" in params) sub.cancel_at_period_end = params.cancel_at_period_end === "true";
+      const periodEnd = sub?.items.data[0].current_period_end ?? 0;
+      for (let i = 0; sub && (`items[${i}][id]` in params || `items[${i}][price]` in params); i++) {
+        const found = sub.items.data.find(item => item.id === params[`items[${i}][id]`]);
+        if (found && params[`items[${i}][deleted]`] === "true") sub.items.data.splice(sub.items.data.indexOf(found), 1);
+        else if (params[`items[${i}][id]`] && !found) throw new DomainError("PROVIDER_ERROR", "Stripe request failed (400, resource_missing)");
+        else if (found) found.quantity = Number(params[`items[${i}][quantity]`]);
+        else sub.items.data.push({ id: `si_test${++next}`, price: { id: params[`items[${i}][price]`] }, quantity: Number(params[`items[${i}][quantity]`]), current_period_end: periodEnd });
+      }
+      return sub ? structuredClone(sub) : {}; }
     if (method === "GET" && (match = /^\/invoices\/([^/]+)$/.exec(path))) return invoices.get(match[1]) ?? notFound();
     // The month-two invoices of a subscription (ENG-167: voided when a free-month cancellation came in time).
     if (method === "GET" && path === "/invoices") return { data: [...invoices.values()].filter(invoice => (invoice as { subscription?: string }).subscription === params.subscription) };
@@ -132,7 +142,7 @@ async function subscribed(state: Partial<FakeSub> = {}, made?: Awaited<ReturnTyp
   await createStripeCheckout(s.ownerId);
   const customer = (await sub(s.tenantId)).providerCustomerId!;
   const subscriptionId = `sub_test${randomUUID().replaceAll("-", "").slice(0, 12)}`;
-  stripe.subs.set(subscriptionId, { id: subscriptionId, customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: seconds(START), metadata: { tenant_id: s.tenantId }, items: { data: [{ id: `si_${subscriptionId}`, quantity: 1, current_period_end: seconds(PERIOD_END) }] }, ...state });
+  stripe.subs.set(subscriptionId, { id: subscriptionId, customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: seconds(START), metadata: { tenant_id: s.tenantId }, items: { data: [{ id: `si_${subscriptionId}`, price: { id: "price_list00000001" }, quantity: 1, current_period_end: seconds(PERIOD_END) }] }, ...state });
   expect(await deliver(eventFor("customer.subscription.created", subscriptionId))).toEqual({ status: "applied" });
   // Billing for this location starts with the subscription, whatever today's date is.
   await pool.query("UPDATE billing_location_plans SET created_at = $1 WHERE tenant_id = $2", [new Date("2026-10-01T09:00:00.000Z"), s.tenantId]);
@@ -228,7 +238,7 @@ describe("plans and checkout", () => {
     await createAdditionalLocation(s.ownerId, { name: "Second counter", city: "Berlin", country: "DE", timezone: "Europe/Berlin", programName: "Second card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Tea", rewardCost: 5 });
     const page = await getBillingOverview(s.ownerId);
     expect(page).toMatchObject({ liveBilling: true, planCode: null });
-    expect(page.charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 2, totalMinor: 9800 });
+    expect(page.charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 2, lines: [{ key: "list", unitMinor: 4900, quantity: 2 }], totalMinor: 9800 });
     await createStripeCheckout(s.ownerId);
     // The page's amount is what Stripe charges: the handoff total, the line quantity, and the verified Stripe unit price.
     const [handoff] = await db.select().from(billingHandoffs).where(eq(billingHandoffs.tenantId, s.tenantId));
@@ -243,7 +253,7 @@ describe("plans and checkout", () => {
     const s = await checkoutShop();
     await pool.query("UPDATE subscriptions SET plan_code = 'founding', price_minor = 3900 WHERE tenant_id = $1", [s.tenantId]);
     await pool.query("UPDATE billing_location_plans SET price_minor = 3900 WHERE tenant_id = $1", [s.tenantId]);
-    expect((await getBillingOverview(s.ownerId)).charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 1, totalMinor: 4900 });
+    expect((await getBillingOverview(s.ownerId)).charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 1, lines: [{ key: "list", unitMinor: 4900, quantity: 1 }], totalMinor: 4900 });
     await createStripeCheckout(s.ownerId);
     expect(stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!.params["line_items[0][price]"]).toBe("price_list00000001");
     expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 4900 });
@@ -291,6 +301,21 @@ describe("plans and checkout", () => {
     expect(second.url).not.toBe(first.url);
     expect([...stripe.sessions.values()].map(session => session.status)).toEqual(["expired", "open"]);
     expect(stripe.calls.filter(call => call.method === "POST" && call.path === "/checkout/sessions").map(call => call.params["line_items[0][quantity]"])).toEqual(["1", "2"]);
+  });
+
+  it("tells setup's last step the same as the join gate says once the shop exists, on either Fassung (CTO, 3 Dec)", async () => {
+    for (const [termsVersion, waits] of [[NO_FREE_MONTH_TERMS, true], ["2026-11-20", false]] as const) {
+      const ownerId = await user();
+      await pool.query("INSERT INTO owner_acceptances (user_id, path, terms_version, avv_version, privacy_version, text_version) VALUES ($1, 'register', $2, '2026-11-20', '2026-11-20', $2)", [ownerId, termsVersion]);
+      expect(await setupAwaitsAbo(ownerId), termsVersion).toBe(waits);
+      const merchant = await createMerchant({ userId: ownerId, businessName: "Synthetic Setup Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic Card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Coffee", rewardCost: 5 });
+      expect(await awaitsAbo(db, merchant.tenantId), termsVersion).toBe(waits);
+    }
+    // Without live billing nobody can pay, so nobody waits.
+    const ownerId = await user();
+    await pool.query("INSERT INTO owner_acceptances (user_id, path, terms_version, avv_version, privacy_version, text_version) VALUES ($1, 'register', $2, '2026-11-20', '2026-11-20', $2)", [ownerId, NO_FREE_MONTH_TERMS]);
+    setEnv({ LIVE_BILLING_ENABLED: undefined });
+    expect(await setupAwaitsAbo(ownerId)).toBe(false);
   });
 
   it("offers a new shop no checkout before go-live: the free month starts with the operator's billing start", async () => {
@@ -590,6 +615,157 @@ describe("start guarantee (per location, decided on the month-2 invoice)", () =>
   });
 });
 
+describe("Termin + Treue is billed at the termin price per location (ENG-382, Vertragsbedingungen § 3 (1) and (5))", () => {
+  const SECOND = { name: "Second counter", city: "Berlin", country: "DE" as const, timezone: "Europe/Berlin", programName: "Second card", programType: "stamp" as const, rulesText: "One stamp per confirmed checkout.", rewardTitle: "Tea", rewardCost: 5 };
+  const booking = (tenantId: string, locationId: string, enabled: boolean, at = new Date()) => pool.query(
+    "INSERT INTO booking_settings (tenant_id, location_id, enabled, updated_at) VALUES ($1, $2, $3, $4) ON CONFLICT (tenant_id, location_id) DO UPDATE SET enabled = $3, updated_at = $4", [tenantId, locationId, enabled, at]);
+  const update = (subscriptionId: string) => stripe.calls.filter(call => call.method === "POST" && call.path === `/subscriptions/${subscriptionId}` && ("items[0][id]" in call.params || "items[0][price]" in call.params)).at(-1)?.params;
+  const held = (fake: FakeSub) => fake.items.data.map(item => [item.price?.id, item.quantity]);
+
+  it("charges 69 € for the location with Termin + Treue and 49 € for the other, as two checkout lines", async () => {
+    const s = await checkoutShop();
+    await createAdditionalLocation(s.ownerId, SECOND);
+    await booking(s.tenantId, s.locationId, true);
+    const overview = await getBillingOverview(s.ownerId);
+    expect(overview.charge).toMatchObject({ quantity: 2, totalMinor: 11800, lines: [{ key: "list", unitMinor: 4900, quantity: 1 }, { key: "termin", unitMinor: 6900, quantity: 1 }] });
+    expect(overview.locations.map(location => [location.bookingEnabled, location.priceMinor])).toEqual([[true, 6900], [false, 4900]]);
+    expect(overview.monthlySubtotalMinor).toBe(11800);
+    await createStripeCheckout(s.ownerId);
+    expect(stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!.params).toMatchObject({ "line_items[0][price]": "price_list00000001", "line_items[0][quantity]": "1", "line_items[1][price]": "price_termin000001", "line_items[1][quantity]": "1" });
+    expect((await db.select().from(billingHandoffs).where(eq(billingHandoffs.tenantId, s.tenantId)))[0].amountMinor).toBe(11800);
+  });
+
+  it("refuses a termin price that is not 69 € a month, and charges nothing", async () => {
+    setEnv({ STRIPE_PRICE_TERMIN: "price_wrong000001" });
+    const s = await checkoutShop();
+    await booking(s.tenantId, s.locationId, true);
+    await expect(createStripeCheckout(s.ownerId)).rejects.toMatchObject({ code: "PLAN_MISCONFIGURED" });
+    expect(stripe.calls.some(call => call.path === "/checkout/sessions")).toBe(false);
+  });
+
+  it("switched on: the difference pro rata from that day on the next invoice; switched off: back to 49 € from the next month", async () => {
+    const s = await subscribed();
+    const on = new Date(Date.now() - 3_600_000);
+    await booking(s.tenantId, s.locationId, true, on);
+    expect((await runBillingJob()).quantities).toBe(1);
+    // One update: Stripe credits the list price for the time it charges the termin price.
+    expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "1", proration_behavior: "create_prorations", proration_date: String(Math.floor(on.getTime() / 1000)) });
+    expect(held(s.fake())).toEqual([["price_termin000001", 1]]);
+    expect((await runBillingJob()).quantities).toBe(0);
+    expect((await getBillingOverview(s.ownerId)).charge?.totalMinor).toBe(6900);
+    await booking(s.tenantId, s.locationId, false);
+    expect((await runBillingJob()).quantities).toBe(1);
+    // Its one location back to the list price: the list item comes back, the termin item goes, from the next invoice.
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
+    expect(held(s.fake())).toEqual([["price_list00000001", 1]]);
+    expect((await runBillingJob()).quantities).toBe(0);
+    expect((await getBillingOverview(s.ownerId)).charge).toMatchObject({ totalMinor: 4900, lines: [{ key: "list", quantity: 1 }] });
+    expect((await getBillingOverview(s.ownerId)).locations[0].priceMinor).toBe(4900);
+  });
+
+  it("the operator's switch reaches Stripe at once, for that shop only, so a switch-off on the month's last day beats the invoice (Legal § 8)", async () => {
+    const other = await subscribed();
+    const s = await subscribed(); // the last shop's operator is the one the env names
+    await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, terms_version, avv_version, privacy_version, text_version) VALUES ($1, $2, $3, $4, '2026-11-20', '2026-11-20')", [s.ownerId, s.tenantId, BOOKING_TERMS_VERSION, BOOKING_AVV_VERSION]);
+    await booking(other.tenantId, other.locationId, true);
+    expect(await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).toMatchObject({ stripeSynced: true });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][deleted]": "true", "items[1][quantity]": "1", proration_behavior: "create_prorations" });
+    expect(update(other.subscriptionId)).toBeUndefined();
+    await setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: false });
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
+    // A Stripe failure leaves the switch standing; the daily job retries.
+    stripe.failing.add(`/subscriptions/${s.subscriptionId}`);
+    await expect(setBookingEnabled({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, locationId: s.locationId, enabled: true })).resolves.toMatchObject({ enabled: true, stripeSynced: false });
+    stripe.failing.clear();
+    expect(await runBillingJob()).toMatchObject({ quantities: 2 });
+    expect(held(s.fake())).toEqual([["price_termin000001", 1]]);
+  });
+
+  it("a one-location shop with Termin + Treue from checkout holds only the termin item, and the daily job leaves it so", async () => {
+    const s = await checkoutShop();
+    await booking(s.tenantId, s.locationId, true);
+    await createStripeCheckout(s.ownerId);
+    expect(stripe.calls.find(call => call.path === "/checkout/sessions")!.params).toMatchObject({ "line_items[0][price]": "price_termin000001", "line_items[0][quantity]": "1" });
+    expect(stripe.calls.find(call => call.path === "/checkout/sessions")!.params).not.toHaveProperty("line_items[1][price]");
+    // Stripe makes the subscription from that checkout: one item, at the termin price.
+    const subscriptionId = `sub_test${randomUUID().replaceAll("-", "").slice(0, 12)}`, customer = (await sub(s.tenantId)).providerCustomerId!;
+    stripe.subs.set(subscriptionId, { id: subscriptionId, customer, status: "active", cancel_at_period_end: false, cancel_at: null, ended_at: null, start_date: seconds(START), metadata: { tenant_id: s.tenantId }, items: { data: [{ id: `si_${subscriptionId}`, price: { id: "price_termin000001" }, quantity: 1, current_period_end: seconds(PERIOD_END) }] } });
+    expect(await deliver(eventFor("customer.subscription.created", subscriptionId))).toEqual({ status: "applied" });
+    expect((await runBillingJob()).quantities).toBe(0);
+    expect(stripe.calls.some(call => call.method === "POST" && call.path.startsWith(`/subscriptions/${subscriptionId}`) && Object.keys(call.params).some(name => name.startsWith("items")))).toBe(false);
+    // A second location joins at the list price, pro rata from its start: the list item comes back.
+    await createAdditionalLocation(s.ownerId, SECOND);
+    expect((await runBillingJob()).quantities).toBe(1);
+    expect(update(subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][id]": `si_${subscriptionId}`, "items[1][quantity]": "1", proration_behavior: "create_prorations" });
+    expect(held(stripe.subs.get(subscriptionId)!)).toEqual([["price_termin000001", 1], ["price_list00000001", 1]]);
+  });
+
+  it("a two-location shop going all Termin + Treue drops the list item; a past_due shop is synced too", async () => {
+    const s = await subscribed();
+    const second = await createAdditionalLocation(s.ownerId, SECOND);
+    expect((await runBillingJob()).quantities).toBe(1);
+    await db.update(subscriptions).set({ status: "past_due" }).where(eq(subscriptions.tenantId, s.tenantId));
+    await booking(s.tenantId, s.locationId, true);
+    await booking(s.tenantId, second.locationId, true);
+    expect((await runBillingJob()).quantities).toBe(1);
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "2", proration_behavior: "create_prorations" });
+    expect(held(s.fake())).toEqual([["price_termin000001", 2]]);
+    expect((await runBillingJob()).quantities).toBe(0);
+  });
+
+  it("a shop's added location is prorated from its own start, not from another shop's newer location (Reviewer N-1)", async () => {
+    const s = await subscribed();
+    const other = await subscribed();
+    const added = await createAdditionalLocation(s.ownerId, SECOND);
+    const start = new Date(Date.now() - 3 * 86_400_000);
+    await pool.query("UPDATE billing_location_plans SET created_at = $2 WHERE location_id = $1", [added.locationId, start]);
+    await createAdditionalLocation(other.ownerId, SECOND);
+    await runBillingJob();
+    const grown = stripe.calls.filter(call => call.method === "POST" && call.path === `/subscription_items/si_${s.subscriptionId}`).at(-1)!.params;
+    expect(grown).toMatchObject({ quantity: "2", proration_behavior: "create_prorations", proration_date: String(Math.floor(start.getTime() / 1000)) });
+  });
+
+  it("the contract-end figure counts a Termin + Treue location at 69 € (Reviewer N-2)", async () => {
+    const s = await subscribed();
+    await booking(s.tenantId, s.locationId, true);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(6900);
+    await booking(s.tenantId, s.locationId, false);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(4900);
+  });
+
+  it("one shop's Stripe error does not stop the next shop's sync; the failure is counted (Reviewer N-3)", async () => {
+    const a = await subscribed();
+    const b = await subscribed();
+    await booking(a.tenantId, a.locationId, true);
+    await booking(b.tenantId, b.locationId, true);
+    stripe.failing.add(`/subscriptions/${a.subscriptionId}`);
+    expect(await runBillingJob()).toMatchObject({ quantities: 1, failed: 1 });
+    expect(held(b.fake())).toEqual([["price_termin000001", 1]]);
+    stripe.failing.clear();
+    expect(await runBillingJob()).toMatchObject({ quantities: 1, failed: 0 });
+    expect(held(a.fake())).toEqual([["price_termin000001", 1]]);
+  });
+
+  it("switched on inside the free month: nothing extra for it, the termin price from the first invoice", async () => {
+    const s = await subscribed();
+    await db.update(subscriptions).set({ freeUntil: new Date(Date.now() + 10 * 86_400_000) }).where(eq(subscriptions.tenantId, s.tenantId));
+    await booking(s.tenantId, s.locationId, true);
+    await runBillingJob();
+    expect(update(s.subscriptionId)).toMatchObject({ "items[0][deleted]": "true", "items[1][quantity]": "1", proration_behavior: "none" });
+    expect(update(s.subscriptionId)).not.toHaveProperty("proration_date");
+  });
+
+  it("starts billing at go-live with both prices when a location already has Termin + Treue", async () => {
+    const s = await shop();
+    await createAdditionalLocation(s.ownerId, SECOND);
+    await booking(s.tenantId, s.locationId, true);
+    const at = new Date("2026-11-10T10:00:00Z");
+    stripe.clock.now = at;
+    await startBilling({ actorUserId: s.operatorId, env: process.env, tenantId: s.tenantId, billing: { name: "Synthetische Inhaberin", line1: "Beispielweg 2", postalCode: "34117", city: "Kassel", email: "rechnung@example.test" }, at });
+    expect(stripe.calls.find(call => call.method === "POST" && call.path === "/subscriptions")!.params).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][price]": "price_termin000001", "items[1][quantity]": "1" });
+  });
+});
+
 describe("billing starts at go-live with the free first month (ENG-123)", () => {
   const GO_LIVE = new Date("2026-11-10T10:00:00Z"); // 11:00 Berlin
   const RECIPIENT = { name: "Synthetische Inhaberin", line1: "Beispielweg 2", postalCode: "34117", city: "Kassel", email: "rechnung@example.test" };
@@ -786,7 +962,8 @@ describe("the operator's confirmed shop end ends the Stripe subscription (ENG-12
     stripe.failing.add(`/subscription_items/si_${broken.subscriptionId}`);
     const ending = await subscribed();
     await db.update(programs).set({ cancellationEndDate: "2026-12-01", cancellationConfirmedAt: NOW }).where(eq(programs.id, ending.programId));
-    await expect(runBillingJob()).rejects.toMatchObject({ code: "PROVIDER_ERROR" });
+    // A quantity failure is now counted per shop (N-3) instead of stopping the job; the end still went first.
+    expect(await runBillingJob()).toMatchObject({ failed: 1 });
     expect(ending.fake().cancel_at_period_end).toBe(true);
   });
 
@@ -1112,6 +1289,21 @@ describe("checkout before go-live for the Fassung without the free month (founde
     setEnv({ LIVE_BILLING_ENABLED: undefined });
     const unbilled = await onFassung(NO_FREE_MONTH_TERMS);
     expect((await join(unbilled)).cardToken).toMatch(/^card_/);
+  });
+
+  // CTO, 3 Dec (ENG-207): the Abo refusal comes before the card and its Startbonus in the same transaction.
+  it("a shop awaiting its Abo with a Startbonus at sign-up creates no card and no head_start row; once paid the join gets it", async () => {
+    setEnv({ FIRST_TAP_HOOK_ENABLED: "true", HEAD_START_ENABLED: "true" });
+    const fresh = await onFassung(NO_FREE_MONTH_TERMS);
+    await pool.query("UPDATE programs SET welcome_bonus = 1, welcome_bonus_at = 'enrollment' WHERE id = $1", [fresh.programId]);
+    const slug = (await programme(fresh.programId)).slug;
+    const count = async (table: string, extra = "") => (await pool.query(`SELECT count(*)::int AS n FROM ${table} WHERE tenant_id = $1${extra}`, [fresh.tenantId])).rows[0].n;
+    await expect(enroll({ slug, acceptedTerms: true })).rejects.toMatchObject({ code: "NOT_AVAILABLE" });
+    expect(await count("memberships")).toBe(0);
+    expect(await count("ledger_entries", " AND source = 'head_start'")).toBe(0);
+    await subscribed({}, fresh);
+    expect((await enroll({ slug, acceptedTerms: true })).cardToken).toMatch(/^card_/);
+    expect(await count("ledger_entries", " AND source = 'head_start'")).toBe(1);
   });
 
   it("a shop the operator made after the cutoff checks out first, gets no free month at go-live and takes no card before its Abo; one made before is unchanged", async () => {

@@ -10,6 +10,7 @@ import { ClientApiError, postJson } from "@/components/client-api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useFormCheck } from "@/components/ui/form-check";
 import { TextField } from "@/components/ui/field";
 import { PageHeader } from "@/components/ui/page-header";
@@ -27,7 +28,7 @@ import { handTypedPoint, pickedPoint, pointRequest, ShopSearch, type ShopPlace }
 import fieldStyles from "@/components/ui/field.module.css";
 import { DemoMode, type DemoProspect, type DemoRunning, type ProspectImport } from "./demo-mode";
 
-type Row = { latitude: number | null; longitude: number | null; walletTemplate: { templateId: string; source: "table" | "env" } | null; googleClass: { status: string; lastError: string | null } | null; walletMessages: { messages: number; sent: number; removed: number; warn: boolean } | null; tenantId: string; tenant: string; weeklyReport: boolean; locationId: string; location: string; city: string; programId: string; programme: string; status: string; tapMode: string; cards: number; lastAward: Date | string | null; endDate: string | null; confirmed: boolean; requestedDays: number | null; cancellationHistory: { action: string; by: string; at: Date | string; oldEndDate: string | null; newEndDate: string | null }[] };
+type Row = { bookingEnabled: boolean; latitude: number | null; longitude: number | null; walletTemplate: { templateId: string; source: "table" | "env" } | null; googleClass: { status: string; lastError: string | null } | null; walletMessages: { messages: number; sent: number; removed: number; warn: boolean } | null; tenantId: string; tenant: string; weeklyReport: boolean; locationId: string; location: string; city: string; programId: string; programme: string; status: string; tapMode: string; cards: number; lastAward: Date | string | null; endDate: string | null; confirmed: boolean; requestedDays: number | null; cancellationHistory: { action: string; by: string; at: Date | string; oldEndDate: string | null; newEndDate: string | null }[] };
 type Plate = { plateLabel: string | null; status: string; everTapped: boolean; code: "none" | "open" | "locked" | "used"; alertedAt: Date | string | null; programId: string | null; merchant: string | null; location: string | null; programme: string | null };
 type Shop = { merchant: string; location: string; programme: string } | null;
 type EndPreview = { result: string; end: string | null; endDate?: string };
@@ -164,6 +165,22 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     catch (cause) { setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt."); }
     finally { setBusy(false); }
   }
+  const [bookingError, setBookingError] = useState<{ locationId: string; text: string } | null>(null);
+  async function setBooking(row: Row, enabled: boolean) {
+    setBusy(true); setError(""); setBookingError(null);
+    try {
+      const { stripeSynced } = await postJson<{ stripeSynced: boolean }>("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled });
+      // CTO, 3 Dec: the switch stands, but the price change did not reach Stripe yet; the daily job retries.
+      if (!stripeSynced) setBookingError({ locationId: row.locationId, text: "Stripe noch nicht aktualisiert, nächster Versuch morgen." });
+      router.refresh();
+    }
+    catch (cause) {
+      // Design r2: the AVV refusal belongs on this shop's row, in words, not as „lade die Seite neu“ at the page top.
+      if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Online-Termine bleiben aus." });
+      else setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt.");
+    }
+    finally { setBusy(false); }
+  }
 
   // Codes are shown once, for printing the box cards: the server keeps only their hashes.
   async function sendCodes(body: Record<string, unknown>) {
@@ -257,7 +274,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     </Card> : null}
 
     <Card as="section" aria-labelledby="op-billing">
-      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat. Neue Geschäfte, auch von dir angelegte, schließen das Abo vor dem Go-live im Inhaberbereich ab. Ältere Geschäfte: am Go-live-Tag die Abrechnung starten, ihr erster Monat ist kostenlos.`} />
+      <CardHeader id="op-billing" title="Abrechnung" description={`Jedes Geschäft zahlt ${money(PLANS.list.priceMinor, "EUR")} je Standort und Monat, mit Termin + Treue ${money(PLANS.termin.priceMinor, "EUR")}. Neue Geschäfte, auch von dir angelegte, schließen das Abo vor dem Go-live im Inhaberbereich ab. Ältere Geschäfte: am Go-live-Tag die Abrechnung starten, ihr erster Monat ist kostenlos.`} />
       <ul style={{ listStyle: "none", margin: 0, padding: 0, display: "grid", gap: 8 }}>
         {billing.filter(b => b.currency === "EUR").map(b => <li key={b.tenantId} style={{ display: "grid", gap: 4 }}>
           <span><strong>{b.tenant}</strong> · <Badge tone={b.status === "active" ? "success" : "neutral"}>{BILLING_STATUS[b.status] ?? b.status}</Badge></span>
@@ -338,6 +355,10 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {r.cancellationHistory.length ? <details><summary className="ow-muted">Kündigungsverlauf ({r.cancellationHistory.length})</summary>
             <ol className="ow-muted">{r.cancellationHistory.map((e, i) => <li key={i}>{when(e.at)} · {e.by}: {STEP[e.action] ?? e.action} · {e.oldEndDate ? germanDate(e.oldEndDate) : "kein Datum"} → {e.newEndDate ? germanDate(e.newEndDate) : "kein Datum"}</li>)}</ol>
           </details> : null}
+          <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => void setBooking(r, event.target.checked)}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
+          {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. */}
+          {r.bookingEnabled && <p className="ow-muted">Zurück zu 49 €: erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
+          {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
           {r.status === "active" ? <div><Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button></div> : null}
           {/* Rows are per programme, the point per location: only its first row carries it. */}
           {rows.findIndex(other => other.locationId === r.locationId) === index ? <div>
