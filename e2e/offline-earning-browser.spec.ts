@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, request as apiRequest, test } from "@playwright/test";
 import { signUp } from "./support/sign-up";
 
-test("cashier queues an explicit offline award without credit, reloads, and syncs once online", async ({ baseURL, browser }) => {
+test("cashier queues an explicit offline award without credit, and it syncs by itself once online", async ({ baseURL, browser }) => {
   const url = baseURL ?? "http://localhost:3000";
   const headers = { Origin: new URL(url).origin };
   const owner = await apiRequest.newContext({ baseURL: url, extraHTTPHeaders: headers });
@@ -43,11 +43,14 @@ test("cashier queues an explicit offline award without credit, reloads, and sync
       await expect(page.locator(".cashier-award-now")).toHaveCount(0);
       await page.screenshot({ path: "screenshots/platform-after-offline-pending.png", fullPage: true });
       expect((await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json()).balance).toBe(0);
+      let syncs = 0;
+      page.on("request", request => { if (new URL(request.url()).pathname === "/api/cashier/offline/sync") syncs++; });
+      // The connection's return syncs by itself (sales review 9); two more triggers in the same tick send nothing twice (CTO, 3 Dec).
       await context.setOffline(false);
-      await page.reload();
-      await expect(page.getByText("1 ausstehend", { exact: false })).toBeVisible();
-      await page.getByRole("button", { name: "Ausstehende Vergaben synchronisieren" }).click();
+      await page.evaluate(() => { window.dispatchEvent(new Event("online")); window.dispatchEvent(new Event("online")); });
       await expect(page.getByText("Vom Server angenommen", { exact: false })).toBeVisible();
+      await expect(page.getByText("0 ausstehend", { exact: false })).toBeVisible();
+      expect(syncs).toBe(1);
       await page.screenshot({ path: "screenshots/platform-after-offline-accepted.png", fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(page.getByText("Vom Server angenommen", { exact: false })).toBeVisible();
@@ -58,6 +61,11 @@ test("cashier queues an explicit offline award without credit, reloads, and sync
       expect(report.qualifyingCheckouts).toBe(1);
       const audience = await (await owner.get(`/api/merchant/audiences/preview?programSlug=${encodeURIComponent(programSlug)}&kind=recently_active&withinDays=30`)).json() as { total: number };
       expect(audience.total).toBe(1);
+      // At the next card the accepted row leaves the panel, and the panel with it (Design, 3 Dec).
+      await page.getByLabel("Kartennummer oder Kartencode").fill(scanCode);
+      await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Offline-Vergaben" })).toHaveCount(0);
+      expect(syncs).toBe(1);
     } finally { await context.close(); }
   } finally { await Promise.all([owner.dispose(), guest.dispose()]); }
 });
