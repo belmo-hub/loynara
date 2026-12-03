@@ -67,12 +67,12 @@ export function counterSignHtml(input: CounterSignInput): string {
   .instruction{margin:7mm 0 2mm;font-size:18px;line-height:1.2;font-weight:800;letter-spacing:-.02em}.needs{margin:0;font-size:14px}
   .join-url{width:100%;margin:7mm 0 0;padding:3mm;border-top:1px solid ${c["--color-line"]};border-bottom:1px solid ${c["--color-line"]};overflow-wrap:anywhere;font-size:12px;font-weight:700}
   .note{margin:auto 0 0;padding-top:5mm;color:${c["--color-ink-muted"]};font-size:9px;line-height:1.4;text-align:left}.attribution{align-self:flex-end;margin:4mm 0 0;color:${c["--color-ink-muted"]};font-size:10px;font-weight:700}
-  .sheet--dense{height:210mm;min-height:0;padding:9mm 10mm 7mm}
-  .sheet--dense h1{margin-top:1mm;font-size:20px;line-height:1.08}
-  .sheet--dense .location{margin:1mm 0 0;font-size:12px;line-height:1.14}.sheet--dense .reward{margin:3mm 0 4mm;font-size:18px}
-  .sheet--dense .qr{width:72mm;height:auto;padding:7mm}.sheet--dense .instruction{margin:4mm 0 1mm;font-size:16px}.sheet--dense .needs{font-size:12px}
-  .sheet--dense .join-url{margin:4mm 0 0;padding:1.5mm;font-size:12px;line-height:1.15}
-  .sheet--dense .note{padding-top:2mm;font-size:8px;line-height:1.2}.sheet--dense .attribution{margin:2mm 0 0;font-size:9px}
+  .sheet--dense{height:210mm;min-height:0;padding:7mm 10mm 5mm}
+  .sheet--dense h1{margin-top:1mm;font-size:20px;line-height:1.03}
+  .sheet--dense .location{margin:1mm 0 0;font-size:12px;line-height:1.14}.sheet--dense .reward{margin:2mm 0 3mm;font-size:18px;line-height:1.1}
+  .sheet--dense .qr{width:72mm;height:auto;padding:7mm}.sheet--dense .instruction{margin:3mm 0 1mm;font-size:16px}.sheet--dense .needs{font-size:12px}
+  .sheet--dense .join-url{margin:3mm 0 0;padding:1.5mm;font-size:12px;line-height:1.15}
+  .sheet--dense .note{padding-top:1mm;font-size:8px;line-height:1.2}.sheet--dense .attribution{margin:1mm 0 0;font-size:9px}
   .tools{display:flex;justify-content:center;margin:16px 16px 0}.print{min-height:48px;padding:0 28px;border:0;border-radius:24px;background:${c["--color-action"]};color:#FFFFFF;font:inherit;font-size:16px;font-weight:720;cursor:pointer;transition:transform 120ms ease-out,background-color 120ms ease-out}
   .print:active{transform:scale(.97)}@media (hover:hover) and (pointer:fine){.print:hover{background:${c["--color-action-hover"]}}}@media (prefers-reduced-motion:reduce){.print{transition:none}.print:active{transform:none}}
   .print:focus-visible{outline:2px solid ${c["--color-ink"]};outline-offset:2px}
