@@ -1097,6 +1097,8 @@ div.ow-prog-row:active { transform: none; }
 .ow-qcontrol .ow-seg button { flex: 1 1 auto; white-space: nowrap; }
 .ow-qpanel .ow-textarea { resize: none; }
 .ow-qmoney { position: relative; display: block; max-width: 12rem; }
+/* An optional field after a step's question (setup step 3's average bon): 24 under it, the column's 8 plus 16. */
+.ow-q > .ow-qafter { margin-top: var(--space-4); }
 .ow-qmoney .ow-input { padding-right: var(--space-10); font-size: var(--text-22); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
 .ow-qmoney span { position: absolute; top: 50%; right: var(--space-4); transform: translateY(-50%); font-size: var(--text-22); font-weight: var(--weight-strong); pointer-events: none; }
 /* A text action under the answer: „Vorteile pro Level“ opens more fields, „Neuigkeit entfernen“ saves at once. */
