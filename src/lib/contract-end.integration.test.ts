@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { db, pool } from "@/db";
 import { outboxJobs, subscriptions } from "@/db/schema";
 import { setStripeClient } from "./billing-stripe";
-import { contractFacts, factsLines } from "./contract-end";
+import { contractFacts, factsLines, plannedCancellationEnd } from "./contract-end";
 import { contractEndEmailText, deliverContractEndEmail } from "./contract-end-email";
 import { createAdditionalLocation } from "./locations";
 import { createMerchant } from "./product";
@@ -82,6 +82,14 @@ describe("the three facts (ENG-167, one function for screens and emails)", () =>
     expect(factsLines(facts, "kleinunternehmer", {}).exportUntil.sub).not.toMatch(/innerhalb|DS-05|\{/);
     expect(factsLines(facts, "kleinunternehmer", { SHOP_ERASURE_DELAY_DAYS: "14" }).exportUntil.sub).toBe("Danach löschen wir innerhalb von 14 Tagen alle Daten deines Geschäfts und deiner Kunden. Rechnungen und Vertragsunterlagen bewahren wir auf, solange das Gesetz es verlangt.");
     expect(plain(factsLines(facts, "standard", {}).lastInvoice.sub)).toContain("49 € zzgl. USt");
+  });
+});
+
+describe("the confirm page's planned end (Design FC1, sales review 14)", () => {
+  it("in the free month it is the later of the last free day and request + 14, the same date the request records", async () => {
+    const s = await shop("2026-08-28", "2026-09-28");
+    expect(await plannedCancellationEnd(s.tenantId, at("2026-09-20T10:00:00Z"))).toEqual({ endDate: "2026-10-04", nextMonth: false });
+    expect(await requestCancellation({ actorUserId: s.ownerId, programSlug: s.programSlug, now: at("2026-09-20T10:00:00Z") })).toEqual({ endDate: "2026-10-04", confirmed: true });
   });
 });
 

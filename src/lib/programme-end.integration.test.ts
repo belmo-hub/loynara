@@ -48,7 +48,6 @@ async function shop() {
   const tap = (counter: number) => processSecureTap({ tagRef: tag.publicRef, fields: sdmFor({ uid: UID, counter, keys }), keyProvider: new DerivedTapKeyProvider(VERIFY), cardToken: f.member.cardToken });
   return { ...f, tag, book, tap };
 }
-const planned = (me: Awaited<ReturnType<typeof getMerchantContext>>) => me && "cancellationPlannedEnd" in me ? me.cancellationPlannedEnd : undefined;
 const programme = async (id: string) => (await db.select().from(programs).where(eq(programs.id, id)))[0];
 
 describe("owner request and withdrawal", () => {
@@ -59,10 +58,9 @@ describe("owner request and withdrawal", () => {
     const now = at("2026-12-01T10:00:00Z");
     expect(await plannedCancellationEnd(f.tenant.id, now)).toEqual({ endDate: "2026-12-21", nextMonth: false });
     expect(await plannedCancellationEnd(f.tenant.id, at("2026-12-10T10:00:00Z"))).toEqual({ endDate: "2027-01-21", nextMonth: true });
-    // The owner's /api/me carries it while nothing is cancelled, and drops it once the request is recorded.
-    expect(planned(await getMerchantContext(f.userId))).toMatchObject({ endDate: expect.any(String) });
+    // The request day is the Berlin day: 23:30 UTC on 7 Dec is already the 8th, one day short of the 14 days' notice.
+    expect(await plannedCancellationEnd(f.tenant.id, at("2026-12-07T23:30:00Z"))).toEqual({ endDate: "2027-01-21", nextMonth: true });
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-12-21", confirmed: true });
-    expect(planned(await getMerchantContext(f.userId))).toBeNull();
   });
 
   it("records the end date, keeps it when repeated, and lets the owner withdraw", async () => {
