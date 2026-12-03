@@ -54,6 +54,8 @@ describe("the retention extras chosen in setup", () => {
     for (const cost of [40_004, 100_000]) {
       const p = await stored((await setup({ welcomeBonus: 0, winback: false, almost: false }, "points", cost)).programId);
       expect(p).toMatchObject({ winbackEnabled: false, winbackBonus: 10_000 });
+      const on = await stored((await setup({ welcomeBonus: 10, winback: true, almost: true }, "points", cost)).programId);
+      expect(on).toMatchObject({ welcomeBonus: 10, winbackEnabled: true, winbackBonus: 10_000, almostEnabled: true });
     }
   });
 

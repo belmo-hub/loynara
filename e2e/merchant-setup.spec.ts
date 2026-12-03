@@ -337,3 +337,24 @@ test("a reward too small for a Startbonus leaves its panel out and sends 0; with
   await page.getByRole("button", { name: "Programm starten", exact: true }).click();
   await expect.poll(() => payload?.extras).toEqual({ welcomeBonus: 0, winback: true, almost: true });
 });
+
+// Design #406 FIX 1: a pick made for stamps is not carried over as points; the points proposal takes its place.
+test("a Startbonus picked for stamps falls back to the points proposal when the card type changes", async ({ page }) => {
+  let payload: Record<string, unknown> | undefined;
+  await stubbed(page, route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { programSlug: "synthetic-cafe" } }); });
+  await named(page);
+  await weiter(page);
+  await page.getByText("Kaffee aufs Haus", { exact: true }).click();
+  await weiter(page);
+  await page.getByRole("button", { name: "+2" }).click();
+  await page.goBack(); await page.goBack();
+  await page.getByText("Punktekarte", { exact: true }).click();
+  await weiter(page);
+  await page.getByText("Dessert aufs Haus", { exact: true }).click();
+  await weiter(page);
+  await expect(page.getByRole("button", { name: "+10" })).toHaveAttribute("aria-pressed", "true");
+  await weiter(page);
+  await expect(page.getByText("Startbonus +10, Erinnerung, Willkommen zurück", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Programm starten", exact: true }).click();
+  await expect.poll(() => payload?.extras).toMatchObject({ welcomeBonus: 10 });
+});
