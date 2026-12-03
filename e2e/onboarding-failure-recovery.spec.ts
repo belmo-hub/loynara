@@ -17,7 +17,7 @@ async function fixture(browser: Browser, baseURL: string | undefined, width: num
   const name = `Synthetic Café ${randomUUID().slice(0,8)}`;
   const weiter = () => page.getByRole("button", { name: "Weiter", exact: true }).click();
   await page.getByLabel("Geschäftsname").fill(name); await page.getByLabel("Stadt").fill("Kassel");
-  await weiter(); await weiter(); await page.getByText("Kaffee aufs Haus", { exact: true }).click(); await weiter();
+  await weiter(); await weiter(); await page.getByText("Kaffee aufs Haus", { exact: true }).click(); await weiter(); await weiter(); // the Extras step keeps its proposal
   await page.getByText("Weitere Einstellungen", { exact: true }).click();
   await page.getByLabel("Programmname", { exact: true }).fill("Synthetic persisted programme");
   return { context, page, name, userId: account.user.id, submit: page.getByRole("button", { name: "Programm starten", exact: true }) };

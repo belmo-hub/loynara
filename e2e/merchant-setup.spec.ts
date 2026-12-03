@@ -25,6 +25,7 @@ test("an operator draft whose location repeats the shop name is named after the 
   await weiter(page); await weiter(page);
   await page.getByText("Kaffee aufs Haus", { exact: true }).click();
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
   await expect(page.getByText("Café Nord · Kassel", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Programm starten", exact: true }).click();
   await expect.poll(() => payload).toMatchObject({ businessName: "Café Nord", locationName: "Kassel", city: "Kassel" });
@@ -38,16 +39,17 @@ test("a shop that will wait for its Abo is told at the review that customers sig
   await weiter(page);
   await page.getByText("Kaffee aufs Haus", { exact: true }).click();
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
   await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
   await expect(page.getByText(/^Das Programm gilt ab \d{2}\.\d{2}\.\d{4}\. Kunden können sich erst anmelden, wenn dein Abo abgeschlossen ist\.$/)).toBeVisible();
   await expect(page.getByText(/Kunden können sich dann anmelden/)).toHaveCount(0);
 });
 
-test("guided setup walks four questions, validates inline and previews the card before anything is saved", async ({ page }) => {
+test("guided setup walks five questions, validates inline and previews the card before anything is saved", async ({ page }) => {
   let onboardCalls = 0;
   await stubbed(page, route => { onboardCalls++; return route.abort(); });
   await expect(page.getByRole("heading", { name: "Wie heißt dein Geschäft?", level: 1 })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 1 von 4" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 1 von 5" })).toBeVisible();
 
   // Step 1: required fields are validated inline and focus moves to the first problem.
   await weiter(page);
@@ -64,7 +66,7 @@ test("guided setup walks four questions, validates inline and previews the card 
 
   // Step 2: stamps by default with the proposed rule; who confirms is stated separately.
   await expect(page.getByRole("heading", { name: "Wie sammeln deine Kunden?" })).toBeVisible();
-  await expect(page.getByRole("img", { name: "Schritt 2 von 4" })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 2 von 5" })).toBeVisible();
   await expect(page.getByRole("radio", { name: /Stempelkarte/ })).toBeChecked();
   await expect(page.getByText("Wer bestätigt?")).toBeVisible();
   // Sales review 6: the card type's finality is asked at the review step, not right before „Weiter“ here.
@@ -92,6 +94,7 @@ test("guided setup walks four questions, validates inline and previews the card 
   await expect(page.getByText("Gib eine ganze Zahl ab 1 ein.")).toBeVisible();
   await page.getByLabel("Einlösbar ab").fill("8");
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
 
   // Step 4: the card preview and the answers; nothing was sent yet. Back returns a step with the input kept.
   await expect(page.getByRole("heading", { name: "Passt das so?" })).toBeVisible();
@@ -100,6 +103,8 @@ test("guided setup walks four questions, validates inline and previews the card 
   await expect(page.getByText(/^Das Programm startet mit dem Speichern \(gültig ab .+\)\. Kunden können sich dann anmelden\.$/)).toBeVisible();
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("8 Stempel → Kaffee aufs Haus");
   await expect(page.getByRole("group", { name: "So sieht deine Karte aus" })).toContainText("Ein Stempel pro Heißgetränk.");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Welche Extras sollen dabei sein?" })).toBeVisible();
   await page.goBack();
   await expect(page.getByLabel("Name der Prämie")).toHaveValue("Kaffee aufs Haus");
   expect(onboardCalls).toBe(0);
@@ -116,6 +121,7 @@ for (const scenario of [
     await weiter(page);
     await page.getByText("Kaffee aufs Haus", { exact: true }).click();
     await weiter(page);
+    await weiter(page); // the Extras step keeps its proposal
     await page.getByText("Weitere Einstellungen", { exact: true }).click();
     await page.getByLabel(scenario.field, { exact: true }).fill(scenario.value);
     // Closed again: the failed check opens it and focuses the field.
@@ -134,6 +140,7 @@ async function toSearch(page: Page) {
   await weiter(page);
   await page.getByText("Kaffee aufs Haus", { exact: true }).click();
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
   await page.getByText("Weitere Einstellungen", { exact: true }).click();
   const search = page.getByRole("combobox", { name: "Dein Geschäft (optional)" });
   test.skip(!await search.count(), "the app runs without GOOGLE_MAPS_API_KEY, so setup offers no shop search");
@@ -264,11 +271,69 @@ test("points by purchase amount post the whole onboarding body unchanged", async
   await weiter(page);
   await page.getByText("Dessert aufs Haus", { exact: true }).click();
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
   await page.getByRole("button", { name: "Programm starten", exact: true }).click();
   await expect.poll(() => payload).toEqual({
     businessName: "Synthetisches Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR",
     programName: "Synthetisches Café Treuekarte", programType: "points", earningMode: "purchase", pointsPerCurrencyUnit: 2,
     rulesText: "", rewardTitle: "Dessert aufs Haus", rewardCost: 100, locationName: "Kassel", brandColor: "#1F4A3A",
     effectiveDate: new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(new Date()), // the shop's day, as setup defaults (ENG-346)
+    extras: { welcomeBonus: 10, winback: true, almost: true }, // the proposal, accepted (CTO D1–D5, 3 Dec)
   });
+});
+
+// Sales review 3, CTO D1–D5 and Design (3 Dec): setup proposes the extras in a step of their own, after the reward.
+test("the Extras step proposes the Startbonus, the reminder and win-back, and the review names what is on", async ({ page }) => {
+  let payload: Record<string, unknown> | undefined;
+  await stubbed(page, route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { programSlug: "synthetic-cafe" } }); });
+  await named(page);
+  await weiter(page);
+  await page.getByText("Kaffee aufs Haus", { exact: true }).click();
+  await weiter(page);
+  await expect(page.getByRole("heading", { name: "Welche Extras sollen dabei sein?", level: 1 })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Schritt 4 von 5" })).toBeVisible();
+  // One panel per extra, in this order; the consent line once, under the two messages.
+  const form = page.locator("form.ow-q");
+  await expect(form.locator(".ow-qpanel strong")).toHaveText(["Startbonus", "Erinnerung vor der Prämie", "Willkommen zurück"]);
+  await expect(page.getByText("1 Stempel extra mit der ersten Buchung", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "+1" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("Nach 30 Tagen Pause: 1 Stempel extra", { exact: true })).toBeVisible();
+  await expect(page.getByText("Erinnerungen gehen nur an Kunden mit Apple Wallet, die Nachrichten erlaubt haben.", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "+2" }).click();
+  await expect(page.getByText("2 Stempel extra mit der ersten Buchung", { exact: true })).toBeVisible();
+  await weiter(page);
+  await expect(page.getByText("Startbonus +2, Erinnerung, Willkommen zurück", { exact: true })).toBeVisible();
+  // Back, everything off: the review says so and that is what is sent.
+  await page.goBack();
+  await page.getByRole("button", { name: "Aus" }).click();
+  await page.getByRole("switch", { name: /Erinnerung vor der Prämie/ }).click();
+  await page.getByRole("switch", { name: /Willkommen zurück/ }).click();
+  await weiter(page);
+  await expect(page.getByText("Keine Extras eingeschaltet", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Programm starten", exact: true }).click();
+  await expect.poll(() => payload?.extras).toEqual({ welcomeBonus: 0, winback: false, almost: false });
+});
+
+test("a reward too small for a Startbonus leaves its panel out and sends 0; with the switch on the panel offers it at sign-up", async ({ page }) => {
+  let payload: Record<string, unknown> | undefined;
+  await page.route("**/api/me", route => route.fulfill({ json: { userId: "synthetic-owner", tenantId: null, publicBaseUrl: "http://localhost:3000", setupHeadStart: true } }));
+  await page.route("**/api/merchant/onboard", route => { payload = route.request().postDataJSON(); return route.fulfill({ json: { programSlug: "synthetic-cafe" } }); });
+  await page.goto("/merchant/program");
+  await named(page);
+  await weiter(page);
+  await page.getByText("Kaffee aufs Haus", { exact: true }).click();
+  await page.getByLabel("Einlösbar ab").fill("3"); // a quarter of 3 is under 1 Stempel
+  await weiter(page);
+  await expect(page.getByText("Startbonus", { exact: true })).toHaveCount(0);
+  await weiter(page);
+  await expect(page.getByText("Erinnerung, Willkommen zurück", { exact: true })).toBeVisible();
+  await page.goBack(); await page.goBack();
+  await page.getByLabel("Einlösbar ab").fill("8");
+  await weiter(page);
+  await expect(page.getByText("1 Stempel extra bei der Anmeldung", { exact: true })).toBeVisible();
+  await page.goBack();
+  await page.getByLabel("Einlösbar ab").fill("3");
+  await weiter(page); await weiter(page);
+  await page.getByRole("button", { name: "Programm starten", exact: true }).click();
+  await expect.poll(() => payload?.extras).toEqual({ welcomeBonus: 0, winback: true, almost: true });
 });

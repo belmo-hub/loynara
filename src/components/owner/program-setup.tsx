@@ -162,7 +162,7 @@ export function ProgramSetup() {
   const bonusOptions = (f.type === "points" ? [0, 10, 20] : [0, 1, 2]).filter(value => value <= bonusCap);
   const bonus = Math.min(extra.bonus ?? (f.type === "points" ? 10 : 1), bonusOptions.at(-1) ?? 0);
   const bonusLine = `${withUnit(bonus, f.type)} extra ${owner.setupHeadStart ? "bei der Anmeldung" : "mit der ersten Buchung"}`;
-  const extrasLine = [bonus > 0 && "Startbonus", extra.almost && "Erinnerung", extra.winback && "Willkommen zurück"].filter(Boolean).join(", ") || "Keine Extras eingeschaltet";
+  const extrasLine = [bonus > 0 && `Startbonus +${bonus}`, extra.almost && "Erinnerung", extra.winback && "Willkommen zurück"].filter(Boolean).join(", ") || "Keine Extras eingeschaltet";
   const points = f.type === "points", sample = f.preset !== "other" && PRESETS.find(preset => preset.id === f.preset)?.type === f.type; // only then did the preset bring its value
 
   return (
