@@ -159,7 +159,7 @@ function ContactQuestion({ location, active, home }: QuestionProps) {
           <input id="sd-phone" className="ow-input" type="tel" inputMode="tel" autoComplete="tel" placeholder="z. B. 0561 739 2214" value={draft.contactPhone} {...aria("sd-phone", q.error("sd-phone"))} onChange={event => set({ contactPhone: event.target.value })} />
           <FieldError id="sd-phone-error">{q.error("sd-phone")}</FieldError></div>
         <p className="ow-hint">Was du einträgst, steht nach „Kontakt:“ unter jeder Erinnerung und Kampagne.</p>
-        {/* Opened from „Fehlt für {Standort}“ (A15): name the location this edits, as Anschrift does. */}
+        {/* Opened from „Offen für {Standort}“ (A15): name the location this edits, as Anschrift does. */}
         {location.id !== active.id && <p className="ow-hint">{where(location, active)}</p>}
       </div>
     </QuestionForm>
