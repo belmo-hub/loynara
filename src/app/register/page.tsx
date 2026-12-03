@@ -31,7 +31,9 @@ export default function RegisterPage() {
   const [error, setError] = useState("");
   const [sent, setSent] = useState<string | null>(null);
   const [resend, setResend] = useState<"idle" | "busy" | "sent" | "limited" | "failed">("idle");
-  const fields = useFormCheck();
+  // One pattern: every empty field names what is missing (sales review 16, Marketing 3 Dec). The password line is also
+  // the too-short line, so it says how long.
+  const fields = useFormCheck({ "rg-name": "Bitte gib deinen Namen ein.", "rg-password": `Bitte gib ein Passwort mit mindestens ${PASSWORD_MIN} Zeichen ein.`, "rg-confirmation": "Bitte gib das Passwort noch einmal ein." });
   // The new state is announced: its title takes focus, as on „Passwort vergessen“.
   useEffect(() => { const title = sent ? page.current?.querySelector("h1") : null; if (title) { title.tabIndex = -1; title.focus(); } }, [sent]);
 
