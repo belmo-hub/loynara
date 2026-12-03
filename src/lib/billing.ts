@@ -114,6 +114,10 @@ export async function awaitsAbo(tx: Transaction | typeof db, tenantId: string) {
  */
 export async function setupAwaitsAbo(userId: string) {
   if (!stripeEnabled()) return false;
+  // A shop the operator created already exists: its own rule decides, as awaitsAbo will after setup (Reviewer N-1, 3 Dec).
+  const [owned] = await db.select({ tenantId: staffRoles.tenantId }).from(staffRoles)
+    .where(and(eq(staffRoles.userId, userId), eq(staffRoles.role, "owner"), eq(staffRoles.active, true))).limit(1);
+  if (owned) return checkoutFirst(db, owned.tenantId);
   const { rows: [row] } = await db.execute<{ first: boolean }>(sql`select ${checkoutFirstOf(sql`a.user_id = ${userId} and a.tenant_id is null`, sql`select now()`)} as first`);
   return row.first === true;
 }
