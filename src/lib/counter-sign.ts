@@ -18,6 +18,8 @@ const escapeHtml = (value: string) => value.replace(/[&<>"']/g, character => ({
 })[character] ?? character);
 
 export const SIGN_FONT = "/fonts/manrope-latin.woff2";
+/** Characters that fit one line on the A5 sheet in Manrope: the name at 31 px, the reward line at 24 px (e2e/counter-sign.spec.ts prints the edges). */
+const NAME_ONE_LINE = 24, REWARD_ONE_LINE = 32;
 
 /** The sign is standalone HTML, so it carries the house tokens' light values; counter-sign.test.ts holds them to tokens.css. */
 export const SIGN_COLOURS = {
@@ -43,10 +45,11 @@ export function counterSignHtml(input: CounterSignInput): string {
   }
   const font = input.fontSrc && (input.fontSrc === SIGN_FONT || /^data:font\/woff2;base64,[A-Za-z0-9+/]+=*$/.test(input.fontSrc))
     ? `@font-face{font-family:Manrope;src:url(${input.fontSrc}) format("woff2");font-weight:200 800;font-display:block}` : "";
-  const dense = Math.max(input.businessName.length, input.locationName.length, input.rewardTitle.length) > 55
-    || input.businessName.length + input.locationName.length + input.rewardTitle.length > 120;
   // Reward first (print-kit v2; Design 12 Nov item 26): the reason to scan, in the join page's shape „{Prämie} für {n Stempel}“.
-  const reward = `<p class="reward">${escapeHtml(input.rewardTitle)} für ${withUnit(input.rewardCost ?? 0, input.programType ?? "stamp")}</p>`;
+  const rewardLine = `${input.rewardTitle} für ${withUnit(input.rewardCost ?? 0, input.programType ?? "stamp")}`;
+  const reward = `<p class="reward">${escapeHtml(rewardLine)}</p>`;
+  // Dense as soon as the name (31 px) or the reward line (24 px) would wrap: the sheet never passes one A5 page (Design, 3 Dec).
+  const dense = input.businessName.length > NAME_ONE_LINE || rewardLine.length > REWARD_ONE_LINE || input.locationName.length > 55;
   const address = escapeHtml(input.joinUrl.replace(/^https:\/\//, ""));
   // 7.5 mm (dense: 7 mm) of white padding plus the QR's one-module margin: at least four modules of quiet zone, even
   // for the smallest code a join link gives (25 modules from /api/qr at level M). On a phone screen the sheet takes the
@@ -57,9 +60,9 @@ export function counterSignHtml(input: CounterSignInput): string {
   :root{color-scheme:light}
   *{box-sizing:border-box}body{margin:0;background:${c["--color-bg"]};color:${c["--color-ink"]};font-family:Manrope,Arial,Helvetica,sans-serif}
   .sheet{width:min(148mm,100%);min-height:210mm;margin:16px auto;padding:12mm 13mm 9mm;background:${c["--color-surface"]};box-shadow:0 14px 40px #17291F22;display:flex;flex-direction:column;align-items:center;text-align:center}
-  h1{margin:7mm 0 0;color:${c["--color-action-hover"]};font-size:31px;line-height:1.06;letter-spacing:-.025em;overflow-wrap:anywhere}
+  h1{margin:3mm 0 0;color:${c["--color-action-hover"]};font-size:31px;line-height:1.06;letter-spacing:-.025em;overflow-wrap:anywhere}
   .location{margin:2mm 0 0;font-size:14px;font-weight:700;overflow-wrap:anywhere}
-  .reward{margin:6mm 0 7mm;color:${c["--color-accent-text"]};font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
+  .reward{margin:5mm 0 5mm;color:${c["--color-accent-text"]};font-size:24px;line-height:1.15;font-weight:800;letter-spacing:-.02em;overflow-wrap:anywhere;text-wrap:balance}
   .qr{width:83mm;max-width:100%;height:auto;aspect-ratio:1;padding:7.5mm;border:2px solid ${c["--color-action"]};border-radius:8mm;background:#FFFFFF}.qr svg{display:block;width:100%;height:auto}
   .instruction{margin:7mm 0 2mm;font-size:18px;line-height:1.2;font-weight:800;letter-spacing:-.02em}.needs{margin:0;font-size:14px}
   .join-url{width:100%;margin:7mm 0 0;padding:3mm;border-top:1px solid ${c["--color-line"]};border-bottom:1px solid ${c["--color-line"]};overflow-wrap:anywhere;font-size:12px;font-weight:700}

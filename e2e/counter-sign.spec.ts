@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { expect, test } from "@playwright/test";
@@ -31,7 +32,7 @@ test("maximum accepted merchant details and join link remain complete on one A5 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(businessName);
   await expect(page.locator(".location")).toHaveText(locationName);
   await expect(page.locator(".reward")).toContainText(rewardTitle);
-  await expect(page.locator(".join-url")).toHaveText(joinUrl);
+  await expect(page.locator(".join-url")).toHaveText(joinUrl.replace("https://", "")); // printed without the scheme (#393)
   const positions = await page.evaluate(() => {
     const sheet = document.querySelector(".sheet")!.getBoundingClientRect();
     return {
@@ -62,3 +63,24 @@ test("maximum accepted merchant details and join link remain complete on one A5 
   expect(Number(mediaBox![3]) - Number(mediaBox![1])).toBeCloseTo(420, 0);
   expect(Number(mediaBox![4]) - Number(mediaBox![2])).toBeCloseTo(595, 0);
 });
+
+// Design, 3 Dec (#393): with the reward leading, ordinary signs must still print on one A5 page, in the house font.
+const MANROPE = `data:font/woff2;base64,${readFileSync(resolve("public/fonts/manrope-latin.woff2")).toString("base64")}`;
+for (const [label, businessName, locationName, rewardTitle] of [
+  ["a 32-character reward", "Café Nord", "Mitte", "Ein großer Kaffee mit Kuchen dazu"],
+  ["a 40-character reward and a 29-character name", "Friseursalon Schnittwerk Nord", "Innenstadt", "Haarschnitt mit Bartpflege und Augenbrauen"],
+  ["a two-line shop name", "Pizzeria und Ristorante Da Michele am Bahnhof", "Mitte", "Pizza gratis"],
+  ["the case just under the old dense limit", "N".repeat(54), "L".repeat(10), "R".repeat(55)],
+  ["a short sign", "Café Nord", "Mitte", "Kaffee gratis"],
+  // The longest real text that stays out of the dense layout: a 24-character name, a 54-character location, a 31-character reward line.
+  ["the longest sign that is not dense", "Metzgerei Wagner & Söhne", "Marktplatz 12, Eingang über den Hof neben der Apotheke", "Wurstbrot gratis"],
+] as const) {
+  test(`prints ${label} on one A5 page`, async ({ page }) => {
+    const joinUrl = "https://app.getloynara.com/join/cafe-nord-mitte";
+    const qrSvg = await QRCode.toString(joinUrl, { type: "svg", margin: 1, width: 320, errorCorrectionLevel: "M" });
+    await page.setContent(counterSignHtml({ businessName, locationName, joinUrl, qrSvg, programType: "stamp", rewardTitle, rewardCost: 10, fontSrc: MANROPE }));
+    await page.evaluate(() => document.fonts.ready);
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1");
+    expect((pdf.match(/\/Type\s*\/Page\b/g) ?? []).length).toBe(1);
+  });
+}
