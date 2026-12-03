@@ -446,8 +446,37 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 /* Dialog */
 .ow-dialog-scrim { position: fixed; inset: 0; z-index: var(--z-dialog); display: grid; place-items: center; padding: var(--space-4); background: var(--color-scrim); animation: ow-fade var(--dur-press) linear; }
 .ow-dialog { width: min(100%, 460px); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; overscroll-behavior: contain; background: var(--color-raised); border-radius: var(--radius-xl); padding: var(--space-5); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; gap: var(--space-3); animation: ow-in var(--dur-ui) var(--ease-out); }
+/* A sheet's next mode fades in where the last one was (Design, 22 Nov); a long body scrolls under pinned actions. */
+.ow-dialog-view { animation: ow-fade var(--dur-ui) var(--ease-out) both; }
+.ow-dialog--scroll { overflow-y: hidden; }
+.ow-dialog--scroll > .ow-stack { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) { .ow-dialog-view { animation: none; } }
 .ow-dialog h2 { font-size: var(--text-22); letter-spacing: -.01em; }
-.ow-dialog p { color: var(--color-ink-muted); }
+/* Dialog text is muted, but an error keeps its own colour (Design, 24 Nov). */
+.ow-dialog p:not(.ow-error) { color: var(--color-ink-muted); }
+/* A long word or a link with its comma breaks inside the dialog at 200 %, never past its edge (Design r2). */
+.ow-dialog p { overflow-wrap: break-word; hyphens: auto; -webkit-hyphenate-limit-before: 6; -webkit-hyphenate-limit-after: 6; hyphenate-limit-chars: 12 5 5; }
+/* ENG-372 (Design r2): the caller dialog's primary names day, time and person; narrow or at large text it says „Eintragen“ and
+   a summary line above the buttons names them, so the times keep their room. */
+.ow-dialog:has(.ow-caller-long) { container-type: inline-size; }
+.ow-caller-short, .ow-dialog p.ow-caller-summary { display: none; }
+@container (max-width: 16em) {
+  .ow-caller-long { display: none; }
+  .ow-caller-short { display: inline; }
+  .ow-dialog p.ow-caller-summary { display: block; flex-basis: 100%; margin: 0; color: var(--color-ink); font-weight: var(--weight-strong); }
+}
+/* The day view's title row (Design r2): the day and „Einrichtung“ share a wrapping row, the date has its own line, and under
+   ~20em the link is the gear alone (its name stays „Einrichtung“, its target 44 px). */
+.ow-dayhead { container-type: inline-size; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+.ow-dayhead > p { flex-basis: 100%; }
+.ow-dayhead-link { margin-left: auto; min-width: var(--target); }
+/* Design r3: stacked at 320, the two day actions each take the full width. */
+@media (max-width: 359px) { .ow-dayactions > .ow-btn { flex-basis: 100%; } }
+/* The booked message takes focus after the jump: it stops above the phone's tab bar, not under it (Design r3). */
+.ow-flash { scroll-margin-bottom: calc(var(--ow-tabbar, 0px) + var(--space-4)); }
+/* The caller dialog's times: picked is the house pressed style (as .ow-days), which forced colours outline below. */
+.ow-btn.ow-slot[aria-pressed="true"] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-bg); }
+@container (max-width: 20em) { .ow-dayhead-label { display: none; } } /* an error keeps its colour inside a dialog (Design, 24 Nov) */
 .ow-dialog-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap-reverse; margin-top: var(--space-3); }
 .ow-dialog-actions .ow-btn { min-height: 48px; }
 /* Buttons share the row, or each takes the full width once they wrap, never a ragged stack of two widths. */
@@ -653,7 +682,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-prog { max-width: 40rem; }
 /* One section head (SF-4): 14/800 muted on the grey, on the rows' left edge, 8 above its rows and 20 below the block
    above. Every label over a group wears it; its margins come from where it stands. */
-.owner-app .ow-section-head, .ow-prog h2:where(:not(dialog *)), .owner-app .ow-tiles-title, .ow-diary h2, .ow-group > legend, .ow-qlegend, .ow-q .ow-qsub, .ow-q .ow-qlabel, .ow-cardline-label {
+.owner-app .ow-section-head, .ow-prog h2:where(:not(dialog *):not(.ow-dialog *)), .owner-app .ow-tiles-title, .ow-diary h2, .ow-group > legend, .ow-qlegend, .ow-q .ow-qsub, .ow-q .ow-qlabel, .ow-cardline-label {
   /* 14 px at 1.3: .ow-rows-head's --label-line repeats this line for the „?“ overhang. */
   padding: 0; font-size: var(--text-14); font-weight: var(--weight-heavy); line-height: 1.3; letter-spacing: 0; color: var(--color-ink-muted);
 }
@@ -663,8 +692,8 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 :is(.ow-page, .ow-stack, .ow-dash, .ow-dash-side) > .ow-pagehead + :where(.ow-section-head, .ow-rows-head, .ow-rows-section, .ow-diary, .ow-prog) { margin-top: 0; }
 .owner-app .ow-stack > .ow-section-head { margin-bottom: 0; } /* the stack's gap is the 8 */
 /* Not a Sheet's own title, which keeps the Sheet's style. */
-.ow-prog h2:where(:not(dialog *)) { margin: var(--space-5) 0 0; }
-.ow-prog > div:first-child h2:where(:not(dialog *)) { margin-top: 0; }
+.ow-prog h2:where(:not(dialog *):not(.ow-dialog *)) { margin: var(--space-5) 0 0; }
+.ow-prog > div:first-child h2:where(:not(dialog *):not(.ow-dialog *)) { margin-top: 0; }
 .ow-prog ul { display: grid; gap: var(--space-2); margin: var(--space-2) 0 0; padding: 0; list-style: none; }
 .ow-prog .ow-rows-section > ul { margin-top: 0; } /* the section's own 8 gap stands under its label */
 /* 12/16 with gap 12 (SF-7). Long titles („Google-Bewertung“, „Durchschnittsbon“) stay whole at 360 because the value
@@ -681,7 +710,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-prog-main { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3); }
 .ow-prog-text { flex: 1 1 0; max-width: 100%; overflow-wrap: break-word; }
 .ow-prog-text strong { display: block; font-weight: var(--weight-strong); line-height: 1.35; }
-.ow-prog-text small { display: block; margin-top: var(--space-1); color: var(--color-ink-muted); line-height: 1.4; }
+.ow-prog-text small { display: block; margin-top: var(--space-1); color: var(--color-ink-muted); line-height: 1.4; hyphens: auto; -webkit-hyphenate-limit-before: 6; -webkit-hyphenate-limit-after: 6; hyphenate-limit-chars: 12 5 5; } /* at 200 % a long word breaks at a hyphen, not mid-letter (Design, 24 Nov) */
 .ow-prog-sub { animation: ow-fade var(--dur-ui) var(--ease-out); }
 @media (prefers-reduced-motion: reduce) { .ow-prog-sub { animation: none; } }
 .ow-prog-value { flex: none; font-size: var(--text-14); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -1092,6 +1121,28 @@ div.ow-prog-row:active { transform: none; }
 .ow-when p { margin-top: var(--space-1); color: var(--color-ink-muted); text-wrap: pretty; }
 .ow-q > .ow-hint[data-later] { color: var(--color-warning); font-weight: var(--weight-label); }
 .ow-qchoices-lead { margin: 0 0 var(--space-2); }
+/* ENG-207 (Design § 4): an answer this shop cannot pick stays on the page, muted, with its reason; and the quiet panel
+   with the cost sentence under the amount. */
+.ow-qchoice:has(:disabled) { cursor: default; }
+.ow-qchoice:has(:disabled) strong { color: var(--color-ink-muted); }
+.ow-qchoice:has(:disabled) .ow-prog-icon { color: var(--color-ink-faint); }
+.ow-qchoice:has(:disabled):is(:active, :hover) { transform: none; box-shadow: none; }
+/* Two questions on one page (when, then how much; groups in .ow-stack): an answer with a sub-line and one without are the same height. */
+.ow-qeven .ow-qchoice { min-height: 72px; }
+/* A live region that takes no place of its own, so an empty one adds no gap. */
+.ow-qlive { display: contents; }
+/* A changed amount is a new line: it fades in, the old one leaves at once (the Saved line rule). */
+.ow-qcost { margin: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-fill); font-size: var(--text-16); color: var(--color-ink); animation: ow-fade var(--dur-ui) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .ow-qcost { animation: none; } }
+/* The points' „Wie viel?“ is a group label like „Wann …?“ above it: on the rows' left edge, 8 over its stepper. */
+.ow-q .ow-qamount { padding-top: 0; }
+.ow-q .ow-qamount > label { justify-self: start; font-weight: var(--weight-heavy); line-height: 1.3; color: var(--color-ink-muted); }
+/* One muted line under the button, 8 below it; the pinned bar on a phone grows by it and the page keeps the room. */
+.ow-qsave .ow-qsave-note { margin: var(--space-2) 0 0; }
+@media (max-width: 1023px) {
+  .ow-content:has(.ow-qsave-note) { padding-bottom: calc(var(--space-12) + var(--ow-tabbar) + 128px); }
+  .ow-content:has(.ow-qsave-note) .ow-qfail { scroll-margin-bottom: calc(var(--ow-tabbar) + 128px + var(--space-3)); }
+}
 .ow-cardline-link { color: var(--color-ink); font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
 .ow-qsave .ow-btn + .ow-btn { margin-top: var(--space-2); }
 /* The list's chip for a change waiting for its date sits on its own line under the row's text (Design gaps §1). */
@@ -1460,7 +1511,7 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
   .ow-options [aria-selected="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
   .ow-swatch[aria-pressed="true"] { outline: 3px solid Highlight; outline-offset: 2px; }
   /* A picked weekday too; while it has the keyboard, the focus ring stays the one outline. */
-  .ow-days button[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
+  :is(.ow-days button, .ow-slot)[aria-pressed="true"]:not(:focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   /* A transparent border is drawn here, so every sub-tab was underlined: only the current one keeps its line. */
   .ow-subnav a:not([aria-current="page"], [data-pending]) { border-bottom-color: Canvas; }
 }
@@ -1498,3 +1549,12 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 .ow-place-status:empty, .ow-place-status:has(> .ow-sr) { margin-top: calc(-1 * var(--space-2)); } /* always there for screen readers, no gap while silent */
 .ow-place-status > span { display: block; }
 .ow-place-status > [data-alert] { color: var(--color-ink); }
+
+/* The booking day's quick switch (Design, 26 Nov): „Gestern / Heute / Morgen“ stay whole words at 320 and 360, and stack one
+   per line when the shell is narrower than 19.5em (320 at 200 %). Only this row: other .ow-seg groups keep their layout. */
+.ow-dayseg { flex: 1 1 auto; min-width: 0; }
+.ow-dayseg > button { flex: 1 1 0; min-width: 0; padding-inline: var(--space-2); white-space: nowrap; hyphens: manual; }
+@container ow-shell (max-width: 19.5em) {
+  .ow-dayseg { flex-direction: column; }
+  .ow-dayseg > button { flex: none; white-space: normal; }
+}

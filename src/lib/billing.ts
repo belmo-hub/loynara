@@ -1,10 +1,10 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, sql, type SQLWrapper } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { billingHandoffs, billingInvoices, billingLocationPlans, billingWebhookEvents, locations, memberships, programs, staffRoles, subscriptions } from "@/db/schema";
+import { billingHandoffs, billingInvoices, billingLocationPlans, bookingSettings, billingWebhookEvents, locations, memberships, programs, staffRoles, subscriptions } from "@/db/schema";
 import { DomainError } from "./loyalty";
-import { checkoutOpen, planCharge, stripeEnabled, vatNote } from "./stripe-config";
+import { checkoutOpen, planCharge, PLANS, stripeEnabled, vatNote } from "./stripe-config";
 import { NO_FREE_MONTH_TERMS } from "./owner-contract";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -66,6 +66,14 @@ export async function ownerTenant(actorUserId: string, tx: Transaction | typeof 
   return role.tenantId;
 }
 
+/** ENG-382: the shop's billed locations with „Termin + Treue“ switched on, each charged the termin price (§ 3 (1)). */
+export async function terminLocations(executor: Transaction | typeof db, tenantId: string) {
+  const [row] = await executor.select({ count: sql<number>`count(*)::int` }).from(billingLocationPlans)
+    .innerJoin(bookingSettings, and(eq(bookingSettings.tenantId, billingLocationPlans.tenantId), eq(bookingSettings.locationId, billingLocationPlans.locationId)))
+    .where(and(eq(billingLocationPlans.tenantId, tenantId), eq(bookingSettings.enabled, true)));
+  return row?.count ?? 0;
+}
+
 async function reconcileSubscription(tx: Transaction, tenantId: string, at: Date) {
   const [current] = await tx.select().from(subscriptions).where(eq(subscriptions.tenantId, tenantId)).for("update");
   if (!current) throw new DomainError("NOT_FOUND", "Dein Abo haben wir nicht gefunden. Bitte wende dich an den Support.");
@@ -80,9 +88,11 @@ async function reconcileSubscription(tx: Transaction, tenantId: string, at: Date
 /** Whether the shop pays by checkout before go-live instead of a free month: by its first 'register' acceptance (Legal: a later
  *  acceptance never takes an older shop's free month away); without one (a shop the operator made, a paper contract), by the
  *  Berlin day the shop was created (founder, 2 Dec: „No free month for all“). */
-export const checkoutFirstSql = (tenantId: SQLWrapper | string) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
-  where a.tenant_id = ${tenantId} and a.path = 'register' order by a.accepted_at, a.id limit 1),
-  (select (t.created_at at time zone 'Europe/Berlin')::date >= ${NO_FREE_MONTH_TERMS}::date from tenants t where t.id = ${tenantId}), false)`;
+const checkoutFirstOf = (acceptance: SQL, createdAt: SQL) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
+  where ${acceptance} and a.path = 'register' order by a.accepted_at, a.id limit 1),
+  ((${createdAt}) at time zone 'Europe/Berlin')::date >= ${NO_FREE_MONTH_TERMS}::date, false)`;
+export const checkoutFirstSql = (tenantId: SQLWrapper | string) =>
+  checkoutFirstOf(sql`a.tenant_id = ${tenantId}`, sql`select t.created_at from tenants t where t.id = ${tenantId}`);
 export async function checkoutFirst(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ first: boolean }>(sql`select ${checkoutFirstSql(tenantId)} as first`);
   return row.first === true;
@@ -97,6 +107,19 @@ export async function awaitsAbo(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ waiting: boolean }>(sql`select ${checkoutFirstSql(tenantId)}
     and exists (select 1 from subscriptions s where s.tenant_id = ${tenantId} and s.status in ('manual_pending', 'pending_checkout')) as waiting`);
   return row.waiting === true;
+}
+/**
+ * Setup's last step, before the shop exists (CTO, 3 Dec): whether the shop set up now will await its Abo, by the same rule
+ * as awaitsAbo (the user's acceptance is moved onto the new tenant; a new shop's subscription starts manual_pending).
+ */
+export async function setupAwaitsAbo(userId: string) {
+  if (!stripeEnabled()) return false;
+  // A shop the operator created already exists: its own rule decides, as awaitsAbo will after setup (Reviewer N-1, 3 Dec).
+  const [owned] = await db.select({ tenantId: staffRoles.tenantId }).from(staffRoles)
+    .where(and(eq(staffRoles.userId, userId), eq(staffRoles.role, "owner"), eq(staffRoles.active, true))).limit(1);
+  if (owned) return checkoutFirst(db, owned.tenantId);
+  const { rows: [row] } = await db.execute<{ first: boolean }>(sql`select ${checkoutFirstOf(sql`a.user_id = ${userId} and a.tenant_id is null`, sql`select now()`)} as first`);
+  return row.first === true;
 }
 /** Marketing, 2 Dec: what a guest sees on /join and gets from enrolment while the shop awaits its Abo. */
 export const AWAITS_ABO = { title: "Dieses Programm hat noch nicht begonnen.", text: "Eine Karte kannst du hier noch nicht erstellen. Frage beim nächsten Besuch am Tresen nach." } as const;
@@ -114,14 +137,16 @@ export async function getBillingOverview(actorUserId: string, at = new Date()) {
   return db.transaction(async tx => {
     const tenantId = await ownerTenant(actorUserId, tx);
     const subscription = await reconcileSubscription(tx, tenantId, at);
-    const plans = await tx.select({ locationId: billingLocationPlans.locationId, locationName: locations.name, planCode: billingLocationPlans.planCode, priceMinor: billingLocationPlans.priceMinor, currency: billingLocationPlans.currency, memberLimit: billingLocationPlans.memberLimit, guaranteeOutcome: billingLocationPlans.guaranteeOutcome })
+    const plans = await tx.select({ locationId: billingLocationPlans.locationId, locationName: locations.name, planCode: billingLocationPlans.planCode, priceMinor: billingLocationPlans.priceMinor, currency: billingLocationPlans.currency, memberLimit: billingLocationPlans.memberLimit, guaranteeOutcome: billingLocationPlans.guaranteeOutcome, bookingEnabled: sql<boolean>`coalesce(${bookingSettings.enabled}, false)` })
       .from(billingLocationPlans).innerJoin(locations, and(eq(locations.id, billingLocationPlans.locationId), eq(locations.tenantId, billingLocationPlans.tenantId)))
+      .leftJoin(bookingSettings, and(eq(bookingSettings.tenantId, billingLocationPlans.tenantId), eq(bookingSettings.locationId, billingLocationPlans.locationId)))
       .where(eq(billingLocationPlans.tenantId, tenantId)).orderBy(locations.createdAt, locations.id);
     const locationUsage = await Promise.all(plans.map(async plan => {
       const [usage] = await tx.select({ activeMembers: sql<number>`count(*)::int` }).from(memberships)
         .innerJoin(programs, and(eq(programs.id, memberships.programId), eq(programs.tenantId, memberships.tenantId)))
         .where(and(eq(memberships.tenantId, tenantId), eq(programs.locationId, plan.locationId), sql`${memberships.closedAt} is null`));
-      return { ...plan, activeMembers: usage.activeMembers };
+      // A euro location with „Termin + Treue“ costs the termin price (ENG-382); otherwise its stored price.
+      return { ...plan, priceMinor: plan.bookingEnabled && plan.currency === "EUR" ? PLANS.termin.priceMinor : plan.priceMinor, activeMembers: usage.activeMembers };
     }));
     const invoices = await tx.select({ id: billingInvoices.id, providerInvoiceId: billingInvoices.providerInvoiceId, status: billingInvoices.status, amountMinor: billingInvoices.amountMinor, currency: billingInvoices.currency, taxMinor: billingInvoices.taxMinor, periodEnd: billingInvoices.periodEnd, createdAt: billingInvoices.createdAt })
       .from(billingInvoices).where(eq(billingInvoices.tenantId, tenantId)).orderBy(desc(billingInvoices.createdAt)).limit(20);
@@ -131,7 +156,7 @@ export async function getBillingOverview(actorUserId: string, at = new Date()) {
       locations: locationUsage, invoices, provider: subscription.provider, currentPeriodEnd: subscription.currentPeriodEnd,
       cancelAtPeriodEnd: subscription.cancelAtPeriodEnd, graceUntil: subscription.graceUntil,
       // Live billing shows the amount Stripe will charge, from the same function as checkout; none before a plan is set.
-      liveBilling: stripeEnabled(), charge: planCharge(subscription), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, ...await checkoutState(tx, tenantId, subscription), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
+      liveBilling: stripeEnabled(), charge: planCharge(subscription, locationUsage.filter(plan => plan.bookingEnabled).length), taxNote: vatNote(), planCode: subscription.planCode, paymentAccount: subscription.providerCustomerId !== null, ...await checkoutState(tx, tenantId, subscription), guaranteeApplied: locationUsage.some(plan => plan.guaranteeOutcome === "credit"),
       fixtureAvailable: billingFixtureAvailable(),
       countingRule: stripeEnabled()
         ? "Aktive Karten sind nicht geschlossene Mitgliedschaften je Standort. Der Monatsbetrag ist der Standortpreis mal die Zahl der Standorte."
