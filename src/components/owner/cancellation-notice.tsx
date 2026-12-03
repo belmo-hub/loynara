@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ClientApiError, postJson } from "@/components/client-api";
+import { ClientApiError, GERMAN_SERVER_TEXT, postJson } from "@/components/client-api";
 import type { MeResponse } from "@/components/client-api";
 import { cancellationTimeline, MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
@@ -39,8 +39,8 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
   async function withdraw() {
     setUndo("busy");
     try { await postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true }); }
-    // The server's own message where it sends one, as the end page shows it (Marketing, 3 Dec).
-    catch (cause) { setFailure(cause instanceof ClientApiError && cause.status > 0 && cause.message ? cause.message : "Die Kündigung konnte nicht zurückgenommen werden. Versuche es noch einmal."); setUndo("failed"); return; }
+    // The server's own German line where it sends one (Marketing, 3 Dec); otherwise ours, which says the end date still stands.
+    catch (cause) { setFailure(cause instanceof ClientApiError && cause.code && GERMAN_SERVER_TEXT.has(cause.code) ? cause.message : "Die Kündigung konnte nicht zurückgenommen werden. Versuche es noch einmal."); setUndo("failed"); return; }
     // The withdrawal stands even if the page cannot reload yet: the line says so either way.
     setUndo("done");
     await Promise.resolve(refresh()).catch(() => undefined);
