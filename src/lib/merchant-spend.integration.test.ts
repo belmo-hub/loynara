@@ -67,6 +67,14 @@ describe("owner spend figures (ENG-070)", () => {
     expect(Number(naive)).toBe(real + 2000 + 1500);
   });
 
+  it("takes the average bon from setup step 3 when the owner gives one (sales review 8)", async () => {
+    const owner = await user();
+    const shop = await createMerchant({ ...shopInput(owner, "Synthetic Setup Bon"), programName: "Setup Bon Karte", programType: "stamp", rulesText: "Ein Stempel pro bestätigtem Kassenvorgang.", rewardCost: 5, averageVisitSpendMinor: 1250 });
+    expect((await db.select({ average: programs.averageVisitSpendMinor }).from(programs).where(eq(programs.id, shop.programId)))[0].average).toBe(1250);
+    const plain = await stampShop(await user(), "Synthetic No Bon");
+    expect((await db.select({ average: programs.averageVisitSpendMinor }).from(programs).where(eq(programs.id, plain.programId)))[0].average).toBeNull();
+  });
+
   it("estimates stamp visits with the owner's average, labels nothing without one, and the owner edits it in the extras", async () => {
     const owner = await user();
     const shop = await stampShop(owner, "Synthetic Spend Stamps");

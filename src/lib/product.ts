@@ -57,6 +57,8 @@ export const merchantInput = z.object({
   googlePlaceId: placeId.optional(), // the shop search's pick (ENG-323); never its name or address
   logoData: z.string().max(3_000_000).optional(),
   effectiveDate: z.iso.date().optional(),
+  // Setup step 3 for stamp cards (sales review 8): optional, the same bounds as the Programm row.
+  averageVisitSpendMinor: z.number().int().min(1).max(100000).optional(),
 });
 
 const placeFields = ({ googlePlaceId }: { googlePlaceId?: string }) => googlePlaceId ? { googlePlaceId, placeLocationFetchedAt: new Date() } : {};
@@ -153,7 +155,7 @@ export async function startProgramme(tx: Transaction, tenantId: string, location
   // Never backdated (Legal, ENG-099 3c): a card maps to the rule version in force when it joined. A start date that has
   // begun (today's, by default) counts from now, as every later version does; a future one stays.
   const start = input.effectiveDate ? new Date(`${input.effectiveDate}T00:00:00Z`) : undefined;
-  const [program] = await tx.insert(programs).values({ tenantId, locationId: location.id, slug: `${slugOf(input.programName)}-${suffix}`, name: input.programName, type: input.programType, earningMode, pointsPerCurrencyUnit: input.pointsPerCurrencyUnit ?? 1, rulesText: input.rulesText, effectiveAt: start && start > new Date() ? start : undefined }).returning();
+  const [program] = await tx.insert(programs).values({ tenantId, locationId: location.id, slug: `${slugOf(input.programName)}-${suffix}`, name: input.programName, type: input.programType, earningMode, pointsPerCurrencyUnit: input.pointsPerCurrencyUnit ?? 1, rulesText: input.rulesText, averageVisitSpendMinor: input.averageVisitSpendMinor, effectiveAt: start && start > new Date() ? start : undefined }).returning();
   await tx.insert(programRuleVersions).values({ tenantId, programId: program.id, version: 1, name: program.name, type: program.type, rulesText: program.rulesText, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, effectiveAt: program.effectiveAt });
   const [reward] = await tx.insert(rewards).values({ tenantId, programId: program.id }).returning();
   await tx.insert(rewardVersions).values({ tenantId, rewardId: reward.id, version: 1, title: input.rewardTitle, cost: input.rewardCost });
