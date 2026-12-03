@@ -27,6 +27,10 @@ describe("the end-date notice", () => {
     expect(notice({ ...confirmed, hiddenSurfaces: ["cancellation"] })).not.toContain("Kündigung zurücknehmen");
     expect(notice(confirmed, "2026-12-02T10:00:00Z")).not.toContain("Kündigung zurücknehmen");
   });
+  it("sends the withdrawal itself: withdraw true, for this programme (a false would be read as a repeated cancellation)", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/owner/cancellation-notice.tsx", "utf8");
+    expect(source).toContain('postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true })');
+  });
 
   it("shows nothing without a cancellation", () => {
     expect(notice({})).toBe("");
