@@ -13,6 +13,8 @@ import { useOwner } from "./owner-context";
  * step. Requested = provisional ("Voraussichtlich"), confirmed = the operator has set the date. Until the end everything
  * works, redemptions included. The link to „Programm beenden“ appears only where that page is offered (withheld on production).
  */
+const DONE = "Kündigung zurückgenommen. Dein Programm läuft weiter.";
+
 export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) {
   const { locations, refresh } = useOwner();
   const [undo, setUndo] = useState<"idle" | "busy" | "failed" | "done">("idle");
@@ -20,8 +22,8 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
   // The undo's outcome stands in the notice's own status line and takes the focus (Design, 3 Dec), also once the notice is gone.
   const outcome = useRef<HTMLParagraphElement>(null);
   const gone = !me.cancellationEndDate;
-  useEffect(() => { if (undo === "failed" || (undo === "done" && gone)) outcome.current?.focus(); }, [undo, gone]);
-  if (!me.cancellationEndDate) return undo === "done" ? <section className="ow-card ow-next"><p ref={outcome} tabIndex={-1} role="status" className="ow-next-text">Kündigung zurückgenommen. Dein Programm läuft weiter.</p></section> : null;
+  useEffect(() => { if (undo === "failed" || undo === "done") outcome.current?.focus(); }, [undo, gone]);
+  if (!me.cancellationEndDate) return undo === "done" ? <section className="ow-card ow-next"><p ref={outcome} tabIndex={-1} role="status" className="ow-next-text">{DONE}</p></section> : null;
   const endDate = me.cancellationEndDate;
   const confirmed = me.cancellationConfirmed === true;
   const isOwner = me.role === "owner";
@@ -36,9 +38,12 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
     : "Wir bestätigen dir das genaue Enddatum per E-Mail. Bis dahin läuft alles normal, auch das Einlösen von Prämien.";
   async function withdraw() {
     setUndo("busy");
-    try { await postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true }); setUndo("done"); await refresh(); }
+    try { await postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true }); }
     // The server's own message where it sends one, as the end page shows it (Marketing, 3 Dec).
-    catch (cause) { setFailure(cause instanceof ClientApiError && cause.status > 0 && cause.message ? cause.message : "Die Kündigung konnte nicht zurückgenommen werden. Versuche es noch einmal."); setUndo("failed"); }
+    catch (cause) { setFailure(cause instanceof ClientApiError && cause.status > 0 && cause.message ? cause.message : "Die Kündigung konnte nicht zurückgenommen werden. Versuche es noch einmal."); setUndo("failed"); return; }
+    // The withdrawal stands even if the page cannot reload yet: the line says so either way.
+    setUndo("done");
+    await Promise.resolve(refresh()).catch(() => undefined);
   }
   return (
     <section className="ow-card ow-next" aria-labelledby="ow-ends-title" data-state={confirmed ? "confirmed" : "requested"}>
@@ -51,7 +56,7 @@ export function CancellationNotice({ me, now }: { me: MeResponse; now?: Date }) 
         {/* The end page's own action, here as well (sales review 14, Design 3 Dec): the same request, nothing else. */}
         <button type="button" className="ow-btn ow-btn--secondary" disabled={undo === "busy"} aria-busy={undo === "busy"} onClick={() => void withdraw()}>Kündigung zurücknehmen</button>
       </div>}
-      <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? failure : ""}</p>
+      <p ref={outcome} tabIndex={-1} role="status" className="ow-error">{undo === "failed" ? failure : undo === "done" ? DONE : ""}</p>
     </section>
   );
 }
