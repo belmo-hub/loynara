@@ -358,14 +358,26 @@ describe("ladder names by need, the goal first (Design rounds 2 and 3)", () => {
 });
 
 describe("ENG-130 placement kept by the rebuild (Reviewer N-2)", () => {
-  it("puts the saved line above the card and the notices (the moved-up consent panel) right under it", () => {
+  it("puts the saved line above the card, „Letzte Aktivität“ under it, then the notices (the consent panel)", () => {
     const out = renderToStaticMarkup(h(CustomerCard, { ...base, walletSaved: true, notices: h("section", { id: "consent-panel" }) }));
     const saved = out.indexOf("In Apple Wallet gespeichert"), cardAt = out.indexOf('class="customer-card '), panel = out.indexOf('id="consent-panel"');
     expect(saved).toBeGreaterThan(-1);
     expect(saved).toBeLessThan(cardAt);
     expect(cardAt).toBeLessThan(panel);
-    // Nothing but the card's own band and refresh row sits between the card and the panel.
-    expect(out.slice(cardAt, panel)).not.toMatch(/customer-(notes|rewards|activity|more)-title/);
+    // Between the card and the panel only „Letzte Aktivität“: what the visit brought comes before the ask (sales review 12, Design 3 Dec).
+    expect(out.slice(cardAt, panel)).not.toMatch(/customer-(notes|rewards|more)-title/);
+    expect(out.indexOf("customer-activity-title")).toBeGreaterThan(cardAt);
+    expect(out.indexOf("customer-activity-title")).toBeLessThan(panel);
+  });
+});
+
+describe("the guest's asks after a booking (sales review 12)", () => {
+  it("lists the e-mail panels first and the private-link notice after them, its button still an explicit click", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/card-client.tsx", "utf8");
+    const at = (needle: string) => { const index = source.indexOf(needle); expect(index).toBeGreaterThan(-1); return index; };
+    expect(at("<EmailOffer ")).toBeLessThan(at("<Reveal open={authenticationRequired}"));
+    expect(at("<CardWalletMessages token={token} expiry={expiry} timeZone={shop.timeZone} onShown")).toBeLessThan(at("<Reveal open={authenticationRequired}"));
+    expect(source).toContain("onClick={() => void bindBrowser({ authenticate: true })}>Karte auf diesem Gerät speichern</Button>");
   });
 });
 
