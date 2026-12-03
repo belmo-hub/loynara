@@ -3,12 +3,12 @@ import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { billingHandoffs, billingLocationPlans, billingWebhookEvents, programs, subscriptions, tenants } from "@/db/schema";
-import { checkoutFirst, ownerTenant } from "./billing";
+import { checkoutFirst, ownerTenant, terminLocations } from "./billing";
 import { DomainError } from "./loyalty";
 import { assertPlateOperator } from "./plates";
 import { isBillingMonthEnd, nextBillingMonthEnd } from "./contract-end";
 import { addDays, MIN_NOTICE_DAYS } from "./programme-end-date";
-import { checkoutOpen, expectedFreeUntil, GUARANTEE_LINE, guaranteeSettings, isPlanCode, planCharge, PLANS, stripeEnabled, VAT_NOTE, vatMode, type PlanCode } from "./stripe-config";
+import { checkoutOpen, expectedFreeUntil, GUARANTEE_LINE, guaranteeSettings, isPlanCode, planCharge, PLANS, stripeEnabled, VAT_NOTE, vatMode, type PlanCode, type PriceKey } from "./stripe-config";
 
 /**
  * Real billing through Stripe (ENG-055): hosted Checkout for the monthly subscription, the hosted customer portal for card
@@ -56,7 +56,7 @@ const stripeSubscription = z.object({
   cancel_at_period_end: z.boolean(), cancel_at: z.number().int().nullable(), ended_at: z.number().int().nullable(),
   metadata: z.object({ tenant_id: z.uuid() }),
   billing_cycle_anchor: z.number().int().optional(),
-  items: z.object({ data: z.array(z.object({ id: z.string(), quantity: z.number().int(), current_period_start: z.number().int().optional(), current_period_end: z.number().int() })).min(1) }),
+  items: z.object({ data: z.array(z.object({ id: z.string(), price: z.object({ id: z.string() }).optional(), quantity: z.number().int(), current_period_start: z.number().int().optional(), current_period_end: z.number().int() })).min(1) }),
 });
 const stripeInvoice = z.object({
   id: z.string().regex(/^in_[A-Za-z0-9]+$/), customer: z.string(), status: z.string(), billing_reason: z.string().nullable(), created: z.number().int(),
@@ -78,13 +78,23 @@ async function lockedSubscription(tx: Transaction, tenantId: string) {
   return sub;
 }
 
-/** The plan's Stripe price, verified against the plan's amount, so a swapped or wrong price ID is refused, never charged. */
-async function verifiedPrice(charge: NonNullable<ReturnType<typeof planCharge>>) {
-  const price = stripePrice.parse(await client("GET", `/prices/${process.env[PLANS[charge.planCode].priceEnv]}`));
-  if (!price.active || price.currency !== "eur" || price.unit_amount !== charge.unitMinor || price.recurring?.interval !== "month" || price.recurring.interval_count !== 1) {
+/** A Stripe price, verified against its amount in PLANS, so a swapped or wrong price ID is refused, never charged. */
+async function verifiedPrice(key: PriceKey) {
+  const price = stripePrice.parse(await client("GET", `/prices/${process.env[PLANS[key].priceEnv]}`));
+  if (!price.active || price.currency !== "eur" || price.unit_amount !== PLANS[key].priceMinor || price.recurring?.interval !== "month" || price.recurring.interval_count !== 1) {
     throw new DomainError("PLAN_MISCONFIGURED", "The Stripe price does not match the plan");
   }
   return price;
+}
+
+/** The charge's lines as Stripe form fields (`items` for a subscription, `line_items` for checkout), each price verified. */
+async function stripeLines(charge: NonNullable<ReturnType<typeof planCharge>>, field: "items" | "line_items") {
+  const params: Record<string, string> = {};
+  for (const [index, line] of charge.lines.entries()) {
+    params[`${field}[${index}][price]`] = (await verifiedPrice(line.key)).id;
+    params[`${field}[${index}][quantity]`] = String(line.quantity);
+  }
+  return params;
 }
 
 /** The VAT mode, with the 19 % rate verified (active, exclusive) when it is "standard". */
@@ -165,8 +175,8 @@ export async function startBilling(input: { actorUserId: string; env: Env; tenan
     if (await checkoutFirst(tx, sub.tenantId)) throw new DomainError("BILLING_STATE", "Dieses Geschäft schließt das Abo vor dem Go-live im Inhaberbereich ab. Ein kostenloser Monat gilt dafür nicht.");
     if (sub.currency !== "EUR") throw new DomainError("PLAN_UNAVAILABLE", "Tarife gibt es nur in Euro. Bitte prüfe die Währung des Geschäfts.");
     if (!isPlanCode(sub.planCode)) sub = await applyPlan(tx, sub.tenantId, "list");
-    const charge = planCharge(sub)!;
-    const price = await verifiedPrice(charge);
+    const charge = planCharge(sub, await terminLocations(tx, sub.tenantId))!;
+    const lines = await stripeLines(charge, "items");
     const standardVat = await verifiedVatMode() === "standard";
     const customer = await ensureCustomer(tx, sub);
     await client("POST", `/customers/${customer}`, {
@@ -174,7 +184,7 @@ export async function startBilling(input: { actorUserId: string; env: Env; tenan
       "address[city]": recipient.data.city, "address[country]": "DE",
     });
     const created = stripeSubscription.parse(await client("POST", "/subscriptions", {
-      customer, "items[0][price]": price.id, "items[0][quantity]": String(charge.quantity), "metadata[tenant_id]": sub.tenantId,
+      customer, ...lines, "metadata[tenant_id]": sub.tenantId,
       "billing_cycle_anchor_config[day_of_month]": String(Number(berlinDay(at).slice(8))), "billing_cycle_anchor_config[hour]": "0",
       "billing_cycle_anchor_config[minute]": "0", "billing_cycle_anchor_config[second]": "0", proration_behavior: "none",
       collection_method: "charge_automatically", "payment_settings[save_default_payment_method]": "on_subscription",
@@ -202,7 +212,7 @@ export async function createStripeCheckout(actorUserId: string, at = new Date())
     const tenantId = await ownerTenant(actorUserId, tx);
     let sub = await lockedSubscription(tx, tenantId);
     if (!checkoutOpen(sub, await checkoutFirst(tx, tenantId))) throw new DomainError("BILLING_STATE", "Für dieses Geschäft läuft bereits ein Abo oder die Abrechnung startet mit dem Go-live.");
-    const charge = planCharge(sub);
+    const charge = planCharge(sub, await terminLocations(tx, tenantId));
     if (!charge) throw new DomainError("PLAN_UNAVAILABLE", "Tarife gibt es nur in Euro. Bitte wende dich an den Support.");
     if (!isPlanCode(sub.planCode)) sub = await applyPlan(tx, sub.tenantId, "list");
     const amountMinor = charge.totalMinor;
@@ -216,13 +226,13 @@ export async function createStripeCheckout(actorUserId: string, at = new Date())
       if (open.status === "open") await client("POST", `/checkout/sessions/${open.id}/expire`, {}, `expire-${open.id}`);
       await tx.update(billingHandoffs).set({ status: "expired", completedAt: at }).where(eq(billingHandoffs.id, pending.id));
     }
-    const price = await verifiedPrice(charge);
+    const lines = await stripeLines(charge, "line_items");
     const standardVat = await verifiedVatMode() === "standard";
     const customerId = await ensureCustomer(tx, sub);
     const [handoff] = await tx.insert(billingHandoffs).values({ tenantId, provider: "stripe", currency: "EUR", amountMinor, createdAt: at }).returning();
     const session = checkoutSession.parse(await client("POST", "/checkout/sessions", {
       mode: "subscription", customer: customerId, client_reference_id: tenantId, locale: "de",
-      "line_items[0][price]": price.id, "line_items[0][quantity]": String(charge.quantity),
+      ...lines,
       "subscription_data[metadata][tenant_id]": tenantId, "metadata[handoff_id]": handoff.id,
       billing_address_collection: "required", "customer_update[address]": "auto", "customer_update[name]": "auto",
       ...(standardVat ? { "subscription_data[default_tax_rates][0]": process.env.STRIPE_TAX_RATE_ID! } : {}),
@@ -558,21 +568,72 @@ export async function runBillingJob(env: Env = process.env) {
     catch (error) { console.error(`Billing: Stripe end not synced for tenant ${shop.tenantId} (${error instanceof Error && "code" in error ? String(error.code) : "error"}); retried tomorrow`); }
   }
   const credited = await creditOwedGuarantees();
+  const { quantities, failed } = await syncQuantities(env);
+  return { quantities, failed, credited, ends };
+}
+
+/**
+ * Stripe's items equal the shop's locations: the list price for each, the termin price for each with „Termin + Treue“. Run
+ * daily for every running shop, and at once for one shop when the operator switches booking (ENG-382, Legal § 8: a switch-off
+ * on the billing month's last day must reach Stripe before the next invoice). Returns how many subscriptions changed and how many failed.
+ */
+export async function syncQuantities(env: Env = process.env, tenantId?: string) {
+  if (!stripeEnabled(env)) return { quantities: 0, failed: 0 };
   let quantities = 0;
-  const running = await db.select({ tenantId: subscriptions.tenantId, subscriptionId: subscriptions.providerSubscriptionId, locations: subscriptions.activeLocationCount,
-    newestLocation: sql<Date>`(SELECT max(p.created_at) FROM billing_location_plans p WHERE p.tenant_id = ${subscriptions.tenantId})` })
-    .from(subscriptions).where(and(eq(subscriptions.provider, "stripe"), eq(subscriptions.status, "active"), isNotNull(subscriptions.providerSubscriptionId)));
+  // The subqueries name the outer row in full: a bare tenant_id resolved to their own table and read every shop's locations.
+  // past_due too (CTO, 3 Dec): a shop behind on a payment that gets Termin + Treue switched off must not keep paying 69 €.
+  const running = await db.select({ tenantId: subscriptions.tenantId, subscriptionId: subscriptions.providerSubscriptionId, locations: subscriptions.activeLocationCount, freeUntil: subscriptions.freeUntil,
+    newestLocation: sql<Date>`(SELECT max(p.created_at) FROM billing_location_plans p WHERE p.tenant_id = "subscriptions"."tenant_id")`,
+    newestTermin: sql<Date | null>`(SELECT max(b.updated_at) FROM booking_settings b JOIN billing_location_plans p ON p.tenant_id = b.tenant_id AND p.location_id = b.location_id WHERE b.tenant_id = "subscriptions"."tenant_id" AND b.enabled)` })
+    .from(subscriptions).where(and(eq(subscriptions.provider, "stripe"), inArray(subscriptions.status, ["active", "past_due"]), isNotNull(subscriptions.providerSubscriptionId), tenantId ? eq(subscriptions.tenantId, tenantId) : undefined));
+  // One shop's Stripe error must not stop the others: the operator's switch relies on this job as its retry (Reviewer N-3).
+  // shortcut: the switch and this job at the same moment can both add the same price; Stripe refuses the second and the next run settles it.
+  let failed = 0;
   for (const shop of running) {
-    const item = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data[0];
-    if (item.quantity === shop.locations) continue;
-    // K-09 (ENG-123): a location added later pays from its own start day, pro rata in the shop's running billing month, on the
-    // shop's one invoice; it gets no free month, also when it starts inside the shop's free month. Fewer locations change the
-    // quantity from the next invoice on.
-    const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), item.current_period_start ?? 0);
-    await client("POST", `/subscription_items/${item.id}`, item.quantity < shop.locations
-      ? { quantity: String(shop.locations), proration_behavior: "create_prorations", proration_date: String(since) }
-      : { quantity: String(shop.locations), proration_behavior: "none" });
-    quantities += 1;
+    try {
+      const items = stripeSubscription.parse(await client("GET", `/subscriptions/${shop.subscriptionId}`)).items.data;
+      const terminItem = items.find(item => item.price?.id === env[PLANS.termin.priceEnv]);
+      // Either item may be missing: a shop whose every location has Termin + Treue holds no list item (CTO review, 3 Dec).
+      const listItem = items.find(other => other !== terminItem);
+      const want = planCharge({ activeLocationCount: shop.locations, currency: "EUR" }, await terminLocations(db, shop.tenantId))!;
+      const termin = want.lines.find(line => line.key === "termin")?.quantity ?? 0, list = shop.locations - termin;
+      const had = terminItem?.quantity ?? 0, hadList = listItem?.quantity ?? 0;
+      if (hadList === list && had === termin) continue;
+      // K-09 (ENG-123): a location added later pays from its own start day, pro rata in the shop's running billing month, on the
+      // shop's one invoice; it gets no free month, also when it starts inside the shop's free month. Fewer locations change the
+      // quantity from the next invoice on.
+      const since = Math.max(Math.floor(new Date(shop.newestLocation).getTime() / 1000), items[0].current_period_start ?? 0);
+      if (listItem && !terminItem && termin === 0) {
+        await client("POST", `/subscription_items/${listItem.id}`, listItem.quantity < shop.locations
+          ? { quantity: String(shop.locations), proration_behavior: "create_prorations", proration_date: String(since) }
+          : { quantity: String(shop.locations), proration_behavior: "none" });
+        quantities += 1;
+        continue;
+      }
+      // ENG-382, Vertragsbedingungen § 3 (5): switched on, the termin price applies from that day and the difference for the rest
+      // of the month is prorated onto the next invoice, never inside an older Fassung's free month (§ 2 (2) sentence 3); switched off, it applies from the
+      // next billing month. Both items change in one update, so Stripe credits the list price for the time it charges the termin price.
+      // The operator's switch syncs at once, so updated_at is the switch time. shortcut: if that sync failed, the daily retry reads
+      // updated_at, which an owner's setup save in between moves later (in the shop's favour); record the switch time if that matters.
+      const grew = hadList + had < shop.locations, switchedOn = had < termin, free = shop.freeUntil !== null && shop.freeUntil > new Date();
+      const prorate = grew || (switchedOn && !free);
+      const from = Math.max(since, switchedOn && shop.newestTermin ? Math.floor(new Date(shop.newestTermin).getTime() / 1000) : 0);
+      // Each price's item: kept with its new quantity, added with the verified price, or deleted at zero (Stripe keeps no empty item).
+      const lines: Record<string, string> = {};
+      for (const [key, current, quantity] of [["list", listItem, list], ["termin", terminItem, termin]] as const) {
+        const at = `items[${Object.keys(lines).length / 2}]`;
+        if (current) Object.assign(lines, quantity > 0 ? { [`${at}[id]`]: current.id, [`${at}[quantity]`]: String(quantity) } : { [`${at}[id]`]: current.id, [`${at}[deleted]`]: "true" });
+        else if (quantity > 0) Object.assign(lines, { [`${at}[price]`]: (await verifiedPrice(key)).id, [`${at}[quantity]`]: String(quantity) });
+      }
+      await client("POST", `/subscriptions/${shop.subscriptionId}`, {
+        ...lines, ...(prorate ? { proration_behavior: "create_prorations", proration_date: String(from) } : { proration_behavior: "none" }),
+      });
+      quantities += 1;
+    } catch (error) {
+      failed += 1;
+      // The message carries the HTTP status and Stripe's error code only, never a key or customer data.
+      console.error(`Billing: Stripe quantities not synced for tenant ${shop.tenantId} (${error instanceof DomainError ? error.message : "error"})`);
+    }
   }
-  return { quantities, credited, ends };
+  return { quantities, failed };
 }
