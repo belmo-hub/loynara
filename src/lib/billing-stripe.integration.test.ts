@@ -9,7 +9,7 @@ import { createMerchant, enroll } from "./product";
 import { operatorProgramme, requestCancellation, withdrawCancellation } from "./programme-end";
 import { contractBasis, contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
-import { getBillingOverview, joinAwaitsAbo } from "./billing";
+import { awaitsAbo, getBillingOverview, joinAwaitsAbo, setupAwaitsAbo } from "./billing";
 import { operatorOverview, setBookingEnabled } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
@@ -301,6 +301,21 @@ describe("plans and checkout", () => {
     expect(second.url).not.toBe(first.url);
     expect([...stripe.sessions.values()].map(session => session.status)).toEqual(["expired", "open"]);
     expect(stripe.calls.filter(call => call.method === "POST" && call.path === "/checkout/sessions").map(call => call.params["line_items[0][quantity]"])).toEqual(["1", "2"]);
+  });
+
+  it("tells setup's last step the same as the join gate says once the shop exists, on either Fassung (CTO, 3 Dec)", async () => {
+    for (const [termsVersion, waits] of [[NO_FREE_MONTH_TERMS, true], ["2026-11-20", false]] as const) {
+      const ownerId = await user();
+      await pool.query("INSERT INTO owner_acceptances (user_id, path, terms_version, avv_version, privacy_version, text_version) VALUES ($1, 'register', $2, '2026-11-20', '2026-11-20', $2)", [ownerId, termsVersion]);
+      expect(await setupAwaitsAbo(ownerId), termsVersion).toBe(waits);
+      const merchant = await createMerchant({ userId: ownerId, businessName: "Synthetic Setup Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic Card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Coffee", rewardCost: 5 });
+      expect(await awaitsAbo(db, merchant.tenantId), termsVersion).toBe(waits);
+    }
+    // Without live billing nobody can pay, so nobody waits.
+    const ownerId = await user();
+    await pool.query("INSERT INTO owner_acceptances (user_id, path, terms_version, avv_version, privacy_version, text_version) VALUES ($1, 'register', $2, '2026-11-20', '2026-11-20', $2)", [ownerId, NO_FREE_MONTH_TERMS]);
+    setEnv({ LIVE_BILLING_ENABLED: undefined });
+    expect(await setupAwaitsAbo(ownerId)).toBe(false);
   });
 
   it("offers a new shop no checkout before go-live: the free month starts with the operator's billing start", async () => {

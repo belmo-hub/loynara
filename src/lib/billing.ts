@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, desc, eq, sql, type SQLWrapper } from "drizzle-orm";
+import { and, desc, eq, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { billingHandoffs, billingInvoices, billingLocationPlans, bookingSettings, billingWebhookEvents, locations, memberships, programs, staffRoles, subscriptions } from "@/db/schema";
@@ -88,9 +88,11 @@ async function reconcileSubscription(tx: Transaction, tenantId: string, at: Date
 /** Whether the shop pays by checkout before go-live instead of a free month: by its first 'register' acceptance (Legal: a later
  *  acceptance never takes an older shop's free month away); without one (a shop the operator made, a paper contract), by the
  *  Berlin day the shop was created (founder, 2 Dec: „No free month for all“). */
-export const checkoutFirstSql = (tenantId: SQLWrapper | string) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
-  where a.tenant_id = ${tenantId} and a.path = 'register' order by a.accepted_at, a.id limit 1),
-  (select (t.created_at at time zone 'Europe/Berlin')::date >= ${NO_FREE_MONTH_TERMS}::date from tenants t where t.id = ${tenantId}), false)`;
+const checkoutFirstOf = (acceptance: SQL, createdAt: SQL) => sql<boolean>`coalesce((select a.terms_version >= ${NO_FREE_MONTH_TERMS} from owner_acceptances a
+  where ${acceptance} and a.path = 'register' order by a.accepted_at, a.id limit 1),
+  ((${createdAt}) at time zone 'Europe/Berlin')::date >= ${NO_FREE_MONTH_TERMS}::date, false)`;
+export const checkoutFirstSql = (tenantId: SQLWrapper | string) =>
+  checkoutFirstOf(sql`a.tenant_id = ${tenantId}`, sql`select t.created_at from tenants t where t.id = ${tenantId}`);
 export async function checkoutFirst(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ first: boolean }>(sql`select ${checkoutFirstSql(tenantId)} as first`);
   return row.first === true;
@@ -105,6 +107,19 @@ export async function awaitsAbo(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ waiting: boolean }>(sql`select ${checkoutFirstSql(tenantId)}
     and exists (select 1 from subscriptions s where s.tenant_id = ${tenantId} and s.status in ('manual_pending', 'pending_checkout')) as waiting`);
   return row.waiting === true;
+}
+/**
+ * Setup's last step, before the shop exists (CTO, 3 Dec): whether the shop set up now will await its Abo, by the same rule
+ * as awaitsAbo (the user's acceptance is moved onto the new tenant; a new shop's subscription starts manual_pending).
+ */
+export async function setupAwaitsAbo(userId: string) {
+  if (!stripeEnabled()) return false;
+  // A shop the operator created already exists: its own rule decides, as awaitsAbo will after setup (Reviewer N-1, 3 Dec).
+  const [owned] = await db.select({ tenantId: staffRoles.tenantId }).from(staffRoles)
+    .where(and(eq(staffRoles.userId, userId), eq(staffRoles.role, "owner"), eq(staffRoles.active, true))).limit(1);
+  if (owned) return checkoutFirst(db, owned.tenantId);
+  const { rows: [row] } = await db.execute<{ first: boolean }>(sql`select ${checkoutFirstOf(sql`a.user_id = ${userId} and a.tenant_id is null`, sql`select now()`)} as first`);
+  return row.first === true;
 }
 /** Marketing, 2 Dec: what a guest sees on /join and gets from enrolment while the shop awaits its Abo. */
 export const AWAITS_ABO = { title: "Dieses Programm hat noch nicht begonnen.", text: "Eine Karte kannst du hier noch nicht erstellen. Frage beim nächsten Besuch am Tresen nach." } as const;
