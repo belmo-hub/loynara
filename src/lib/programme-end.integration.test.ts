@@ -9,12 +9,13 @@ import { sdmFor } from "./nfc-test-support";
 import { processSecureTap } from "./secure-tap";
 import { enroll, getCard, getMerchantContext } from "./product";
 import { addStaff, nfcFixture } from "./nfc-test-db";
-import { cancellationPreview, endDueProgrammes, endedCardShop, endProgramme, operatorProgramme, PROGRAMME_END_ACTOR, programmeEnded, requestCancellation, withdrawCancellation } from "./programme-end";
+import { endDueProgrammes, endedCardShop, endProgramme, operatorProgramme, PROGRAMME_END_ACTOR, programmeEnded, requestCancellation, withdrawCancellation } from "./programme-end";
 import { GET as exportGet } from "@/app/api/card/[token]/export/route";
 import { assertExportOpen, endedAccount, exportWindow } from "./programme-end";
 import { getMerchantCsv, getMerchantExport } from "./export";
 import { updateProgramExtras } from "./product";
 import { POST as cancelPost } from "@/app/api/merchant/program/cancel/route";
+import { plannedCancellationEnd } from "./contract-end";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Dedicated synthetic database required");
 
@@ -47,6 +48,7 @@ async function shop() {
   const tap = (counter: number) => processSecureTap({ tagRef: tag.publicRef, fields: sdmFor({ uid: UID, counter, keys }), keyProvider: new DerivedTapKeyProvider(VERIFY), cardToken: f.member.cardToken });
   return { ...f, tag, book, tap };
 }
+const planned = (me: Awaited<ReturnType<typeof getMerchantContext>>) => me && "cancellationPlannedEnd" in me ? me.cancellationPlannedEnd : undefined;
 const programme = async (id: string) => (await db.select().from(programs).where(eq(programs.id, id)))[0];
 
 describe("owner request and withdrawal", () => {
@@ -55,10 +57,12 @@ describe("owner request and withdrawal", () => {
     // Go-live on the 22nd: billing months end on the 21st, not on the calendar month's last day.
     await pool.query("UPDATE tenants SET created_at = '2026-01-22T09:00:00Z' WHERE id = $1", [f.tenant.id]);
     const now = at("2026-12-01T10:00:00Z");
-    expect(await cancellationPreview({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-12-21", nextMonth: false });
-    expect(await cancellationPreview({ actorUserId: f.userId, programSlug: f.program.slug, now: at("2026-12-10T10:00:00Z") })).toEqual({ endDate: "2027-01-21", nextMonth: true });
+    expect(await plannedCancellationEnd(f.tenant.id, now)).toEqual({ endDate: "2026-12-21", nextMonth: false });
+    expect(await plannedCancellationEnd(f.tenant.id, at("2026-12-10T10:00:00Z"))).toEqual({ endDate: "2027-01-21", nextMonth: true });
+    // The owner's /api/me carries it while nothing is cancelled, and drops it once the request is recorded.
+    expect(planned(await getMerchantContext(f.userId))).toMatchObject({ endDate: expect.any(String) });
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-12-21", confirmed: true });
-    expect(await code(() => cancellationPreview({ actorUserId: randomUUID(), programSlug: f.program.slug, now }))).toBe("NOT_FOUND");
+    expect(planned(await getMerchantContext(f.userId))).toBeNull();
   });
 
   it("records the end date, keeps it when repeated, and lets the owner withdraw", async () => {

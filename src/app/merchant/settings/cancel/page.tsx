@@ -3,7 +3,7 @@
 import { CalendarClock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { apiJson, postJson } from "@/components/client-api";
+import { postJson } from "@/components/client-api";
 import { copyText } from "@/components/copy-text";
 import { useOwner } from "@/components/owner/owner-context";
 import { PageTitle } from "@/components/owner/owner-rows";
@@ -28,17 +28,6 @@ export default function CancelProgrammePage() {
   // A failed save sits behind the two pinned buttons on a phone: bring it into view, as question-form.tsx does.
   const fail = useRef<HTMLDivElement>(null);
   useEffect(() => { if (error) fail.current?.scrollIntoView({ block: "nearest" }); }, [error]);
-  // The date a request would record comes from the server's billing-month rule, never from the browser's calendar (Design FC1).
-  const [planned, setPlanned] = useState<{ endDate: string; nextMonth: boolean } | null>(null);
-  const askFor = me?.role === "owner" && !me.cancellationEndDate ? me.programSlug : undefined;
-  useEffect(() => {
-    if (!askFor) return;
-    let live = true;
-    apiJson<{ endDate: string; nextMonth: boolean }>(`/api/merchant/program/cancel?programSlug=${encodeURIComponent(askFor)}`)
-      .then(result => { if (live) setPlanned(result); })
-      .catch(cause => { if (live) setError(cause instanceof Error ? cause.message : "Das Enddatum konnte nicht geladen werden."); });
-    return () => { live = false; };
-  }, [askFor]);
   if (!me) return null;
   const head = <PageTitle back={{ href: SETTINGS, label: "Geschäft" }} title="Programm beenden" />;
   if (me.role !== "owner") return <div className="ow-page ow-qpage">{head}<Notice>Die Einstellungen sind Inhaber:innen vorbehalten.</Notice></div>;
@@ -77,6 +66,8 @@ export default function CancelProgrammePage() {
     </div>
   );
 
+  // The server's billing-month rule, never the browser's calendar (Design FC1); without it nothing can be confirmed.
+  const planned = me.cancellationPlannedEnd;
   return (
     <div className="ow-page ow-qpage">
       {head}
@@ -88,7 +79,7 @@ export default function CancelProgrammePage() {
         <div className="ow-qpanel"><p>Bis zum Enddatum läuft alles normal. Deine Kunden sammeln weiter {unit} und lösen Prämien ein, danach nicht mehr. Die {unit} bleiben gespeichert.</p></div>
         {failed}
         <div className="ow-qsave ow-qsave--pair">
-          <button type="button" className="ow-btn ow-btn--danger" disabled={saving} aria-busy={saving} onClick={() => void send(false)}>Ja, Programm beenden</button>
+          <button type="button" className="ow-btn ow-btn--danger" disabled={saving || !planned} aria-busy={saving} onClick={() => void send(false)}>Ja, Programm beenden</button>
           <GuardedLink href={SETTINGS} className="ow-btn ow-btn--secondary">Abbrechen</GuardedLink>
         </div>
       </div>

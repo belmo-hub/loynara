@@ -18,6 +18,7 @@ import { CHALLENGE_VISITS, challengeBonusRange, challengeFor, challengeSentence,
 import { challengeProgress, recentVisitDays } from "./challenges";
 import { hiddenSurfaces, surfaceHidden } from "./pilot-surfaces";
 import { germanDate } from "./programme-end-date";
+import { plannedCancellationEnd } from "./contract-end";
 import { birthdayRule, contentRefusal, JOIN_CONSENT_TEXT_VERSION, winbackRule } from "./wallet-message-rules";
 import { enqueueWalletProgramRefresh, scheduleWalletProgramRefresh } from "./wallet/enqueue";
 import { walletAvailability } from "./wallet/capability";
@@ -828,5 +829,7 @@ export async function getMerchantContext(userId: string, selectedLocationId?: st
     .orderBy(desc(ledgerEntries.createdAt)).limit(10);
   // For the owner's card previews: owner only, like the brand read (merchant-brand.ts), and without the logo.
   const brandColor = staff.role === "owner" && /^#[0-9a-fA-F]{6}$/.test(location.brandColor) ? location.brandColor : undefined;
-  return { ...base, brandColor, stats: { members: memberCount.count, awards: totals.awards, redemptions: totals.redemptions, periodLabel: "Seit Programmstart" }, activity: entries.map((entry) => ({ id: entry.id, kind: entry.kind === "redeem" ? "redemption" : entry.kind, occurredAt: entry.createdAt.toLocaleString(tenant.locale === "fr" ? "fr-FR" : "de-DE", { timeZone: location.timezone }), amount: Math.abs(entry.delta), unit: program?.type === "points" ? "Punkte" : "Stempel", reference: `Karte ${formatCardLocator(entry.cardLocator)}` })) };
+  // The date a cancellation made now would record, so „Programm beenden“ names it from its first paint (Design FC1).
+  const cancellationPlannedEnd = staff.role === "owner" && program && !program.cancellationEndDate && !surfaceHidden("cancellation") ? await plannedCancellationEnd(tenant.id) : null;
+  return { ...base, brandColor, cancellationPlannedEnd, stats: { members: memberCount.count, awards: totals.awards, redemptions: totals.redemptions, periodLabel: "Seit Programmstart" }, activity: entries.map((entry) => ({ id: entry.id, kind: entry.kind === "redeem" ? "redemption" : entry.kind, occurredAt: entry.createdAt.toLocaleString(tenant.locale === "fr" ? "fr-FR" : "de-DE", { timeZone: location.timezone }), amount: Math.abs(entry.delta), unit: program?.type === "points" ? "Punkte" : "Stempel", reference: `Karte ${formatCardLocator(entry.cardLocator)}` })) };
 }
