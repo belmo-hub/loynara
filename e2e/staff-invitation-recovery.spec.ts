@@ -47,7 +47,9 @@ test("mobile definitive audit-write failure rolls back invitation, retains valid
     await expect(f.email).toHaveValue(address); await expect(f.role).toBeChecked();
     await expect(f.section.getByRole("status")).toHaveCount(0); expect(await rows(address)).toEqual([]); expect(await audits(address)).toEqual([]);
     await pool.query(`DROP TRIGGER ${trigger} ON staff_audit_events; DROP FUNCTION ${trigger}();`);
-    await f.submit.click(); await expect(f.section.getByRole("status")).toContainText(`Einladung für ${address}`);
+    await f.submit.click(); await expect(f.page.getByText(`Für ${address}.`, { exact: false })).toBeVisible();
+    // The link replaces the form (sales review 11); the next person starts from an empty field.
+    await f.page.getByRole("button", { name: "Weitere Person einladen", exact: true }).click();
     await expect(f.email).toHaveValue("");
     expect(await rows(address)).toHaveLength(1); expect(await audits(address)).toEqual([{ action: "invite_created", actor_user_id: ownerId, role: "manager", location_id: merchant.locationId }]);
     expect((await rows(address))[0]).toMatchObject({ tenant_id: merchant.tenantId, location_id: merchant.locationId, invited_by_user_id: ownerId, role: "manager", accepted_at: null, revoked_at: null });
@@ -67,10 +69,12 @@ test("desktop older invitation acknowledgment cannot clear a newer email and rol
     });
     await f.email.fill(first); await f.submit.click(); await started;
     await f.email.fill(next); await f.role.check(); await expect(f.submit).toBeDisabled(); release();
-    await expect(f.section.getByRole("status")).toContainText(`Einladung für ${first}`);
+    await expect(f.page.getByText(`Für ${first}.`, { exact: false })).toBeVisible();
+    // The newer draft waits behind „Weitere Person einladen“, untouched.
+    await f.page.getByRole("button", { name: "Weitere Person einladen", exact: true }).click();
     await expect(f.email).toHaveValue(next); await expect(f.role).toBeChecked();
     await expect(f.submit).toBeEnabled(); expect(payloads).toHaveLength(1);
-    await f.submit.click(); await expect(f.section.getByRole("status")).toContainText(`Einladung für ${next}`);
+    await f.submit.click(); await expect(f.page.getByText(`Für ${next}.`, { exact: false })).toBeVisible();
     expect(payloads).toHaveLength(2); expect(payloads[0]).toMatchObject({ email: first, role: "cashier", locationId: merchant.locationId }); expect(payloads[1]).toMatchObject({ email: next, role: "manager", locationId: merchant.locationId });
     expect(await rows(first)).toHaveLength(1); expect(await rows(next)).toHaveLength(1); expect(await audits(first)).toHaveLength(1); expect(await audits(next)).toHaveLength(1);
   } finally { release(); await f.context.close(); }
