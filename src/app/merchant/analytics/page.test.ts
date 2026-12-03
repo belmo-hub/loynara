@@ -23,7 +23,7 @@ const data = vi.hoisted(() => {
 vi.mock("@/components/owner/owner-context", () => ({ useOwner: () => ({ me: { role: "owner", programType: "points" }, locations: [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 vi.mock("@/components/owner/use-load", () => ({
-  useLoad: (url: string | null) => [url?.startsWith("/api/merchant/analytics") ? { state: "ok", data: data.report, at: 0 }
+  useLoad: (url: string | null) => [url?.startsWith("/api/merchant/analytics") ? data.report ? { state: "ok", data: data.report, at: 0 } : { state: "loading" }
     : url?.startsWith("/api/merchant/retention") ? { state: "ok", data: data.retention, at: 0 } : { state: "loading" }, () => {}],
 }));
 
@@ -104,10 +104,15 @@ describe("Ergebnisse waits for real data (sales review 13)", () => {
     try { return render(); } finally { data.report.gate = open; }
   };
 
-  it("shows one card with the progress instead of the zeros while the gate is closed", () => {
+  it("shows the head and one plain card with the progress and the Tresenschild, nothing else, while the gate is closed (Design, 3 Dec)", () => {
     const html = closed({ bookings: 7 });
-    expect(html).toContain("Ergebnisse erscheinen, sobald dein Laden 14 Tage dabei ist und 20 bestätigte Buchungen hat.");
+    expect(html).toContain("<h1>Ergebnisse</h1>");
+    expect(html).toContain("Ergebnisse erscheinen, sobald dein Laden 14\u00a0Tage dabei ist und 20\u00a0bestätigte Buchungen hat.");
     expect(html).toContain("7 von 20 Buchungen");
+    expect(html).toMatch(/<button type="button"[^>]*data-link=""[^>]*>Tresenschild laden<\/button>/);
+    expect(html).toContain('class="ow-card ow-gate"');
+    expect(html).not.toContain("ow-board");
+    expect(html).not.toContain('aria-label="Zeitraum"');
     expect(html).not.toContain("Wiederkehrende Karten");
     expect(html).not.toContain("ow-strip-day");
   });
@@ -118,9 +123,22 @@ describe("Ergebnisse waits for real data (sales review 13)", () => {
     expect(html).not.toContain("23 von 20");
   });
 
+  it("draws neither the rows nor the card before the read answers", () => {
+    const ok = data.report;
+    data.report = undefined as unknown as typeof ok;
+    try {
+      const html = render();
+      expect(html).not.toContain("ow-gate");
+      expect(html).not.toContain("Wiederkehrende Karten");
+    } finally { data.report = ok; }
+  });
+
   it("counts returning cards out of the cards with a booking, never as a percentage (psych audit F11)", () => {
     const html = render();
     expect(rowOf(html, "Wiederkehrende Karten")).toContain("von 2 Karten mit Buchung");
     expect(html).not.toMatch(/\d+ % der Karten/);
+    const one = data.report.participatingCards;
+    data.report.participatingCards = 1;
+    try { expect(rowOf(render(), "Wiederkehrende Karten")).toContain("von 1 Karte mit Buchung"); } finally { data.report.participatingCards = one; }
   });
 });

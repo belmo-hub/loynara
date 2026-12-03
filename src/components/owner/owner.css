@@ -871,7 +871,11 @@ a.ow-band:active, button.ow-band:active { transform: scale(.985); }
 .ow-board-ask { margin-top: var(--space-4); padding: var(--space-4); border: 1px solid var(--color-line); border-radius: var(--radius-md); display: grid; gap: var(--space-3); }
 .ow-board-ask p { margin: 0; }
 /* Ergebnisse before its data gate opens (sales review 13): the one sentence that says when the figures come. */
-.ow-gate-title { margin: 0 0 var(--space-2); font: var(--weight-heavy) var(--text-18)/1.4 var(--font-display); text-wrap: balance; }
+.ow-gate { display: grid; justify-items: start; }
+.ow-gate p { margin: 0; }
+.ow-gate-title { font-weight: var(--weight-strong); text-wrap: balance; }
+.ow-gate .ow-gate-count { margin-top: var(--space-1); font-size: var(--text-14); color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
+.ow-gate > button { margin-top: var(--space-2); }
 .ow-board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
 .ow-board-textbtn { min-height: var(--target); padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-strong); text-decoration: underline; cursor: pointer; }
 

@@ -69,7 +69,7 @@ const checkoutCte = () => `
 
 /** Ergebnisse waits for real data (founder 24 Oct, Product 7 Nov): the whole business 14 days in and 20 confirmed bookings. */
 export const RESULTS_GATE = { days: 14, bookings: 20 } as const;
-/** `opensOn`: the Berlin day the 14 days are over (null without a programme); `bookings`: confirmed, over all time. */
+/** `opensOn`: the Berlin day the 14 days are over (null before the first booking); `bookings`: confirmed now, over all time. */
 export type ResultsGate = { open: boolean; bookings: number; needed: number; days: number; opensOn: string | null };
 
 export async function getMerchantAnalytics(
@@ -100,14 +100,32 @@ export async function getMerchantAnalytics(
   });
 }
 
+/**
+ * Product's ENG-087 rule (Design, 3 Dec): the days count from the business's first confirmed booking (Berlin day), the
+ * bookings across all locations with the house counting rule. One-way: open once 20 bookings stood at any moment from
+ * the 14th day on, so a later correction does not close it again. Derived from the append-only ledger, nothing stored.
+ * shortcut: re-counts at every booking since day 14 (quadratic per shop), fine at pilot size; store the opening time if it gets slow.
+ */
 async function resultsGate(client: PoolClient, tenantId: string, asOf: Date): Promise<ResultsGate> {
-  const [row] = (await client.query<{ bookings: number; opensOn: string | null; due: boolean }>(`${checkoutCte()}
-    SELECT (SELECT count(*) FROM (SELECT DISTINCT membership_id, request_id FROM accepted_awards) requests)::int AS bookings,
-      (start.day + ${RESULTS_GATE.days})::text AS "opensOn",
-      coalesce(($3::timestamptz AT TIME ZONE '${BERLIN}')::date >= start.day + ${RESULTS_GATE.days}, false) AS due
-    FROM (SELECT (min(effective_at) AT TIME ZONE '${BERLIN}')::date AS day FROM programs WHERE tenant_id = $1) start
-  `, [tenantId, new Date(0), asOf])).rows;
-  return { open: row.due && row.bookings >= RESULTS_GATE.bookings, bookings: row.bookings, needed: RESULTS_GATE.bookings, days: RESULTS_GATE.days, opensOn: row.opensOn };
+  const [row] = (await client.query<{ bookings: number; opensOn: string | null; open: boolean }>(`
+    WITH awards AS (
+      SELECT e.membership_id, e.request_id, e.created_at,
+        (SELECT min(undo.created_at) FROM ledger_entries undo WHERE undo.tenant_id = e.tenant_id AND undo.reversal_of_id = e.id) AS undone_at
+      FROM ledger_entries e
+      WHERE e.tenant_id = $1 AND e.kind = 'award' AND e.source in (${visitSources()}) AND e.created_at < $2
+    ), start AS (
+      SELECT (min(created_at) AT TIME ZONE '${BERLIN}')::date AS day FROM awards
+    ), moments AS (
+      SELECT ((day + ${RESULTS_GATE.days})::timestamp AT TIME ZONE '${BERLIN}') AS t FROM start
+      UNION ALL SELECT a.created_at FROM awards a, start WHERE a.created_at >= ((start.day + ${RESULTS_GATE.days})::timestamp AT TIME ZONE '${BERLIN}')
+    )
+    SELECT
+      (SELECT count(*) FROM (SELECT DISTINCT membership_id, request_id FROM awards WHERE undone_at IS NULL OR undone_at >= $2) r)::int AS bookings,
+      (SELECT (day + ${RESULTS_GATE.days})::text FROM start) AS "opensOn",
+      EXISTS (SELECT 1 FROM moments m WHERE m.t < $2 AND (SELECT count(*) FROM (SELECT DISTINCT membership_id, request_id FROM awards
+        WHERE created_at <= m.t AND (undone_at IS NULL OR undone_at > m.t)) r) >= ${RESULTS_GATE.bookings}) AS open
+  `, [tenantId, asOf])).rows;
+  return { open: row.open, bookings: row.bookings, needed: RESULTS_GATE.bookings, days: RESULTS_GATE.days, opensOn: row.opensOn };
 }
 
 /** The same figures for an exact [from, to) window, e.g. a Berlin calendar week. Callers check access themselves. */

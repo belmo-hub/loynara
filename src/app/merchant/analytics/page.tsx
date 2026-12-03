@@ -5,7 +5,10 @@ import { useState } from "react";
 import { BackToActions } from "@/components/owner/actions-list";
 import { useOwner } from "@/components/owner/owner-context";
 import { Board, BoardPlaceholder, DemoDataChip } from "@/components/owner/overview-board";
-import { ErrorNotice, LoadingBlock, nf, Notice, PageHead } from "@/components/owner/owner-ui";
+import { ErrorNotice, LoadingBlock, nf, Notice, OwnerIcon, PageHead } from "@/components/owner/owner-ui";
+import { openCounterSign, SIGN_FAILED, SIGN_NOTE } from "@/components/owner/join-card";
+import type { MeResponse } from "@/components/client-api";
+import { mixStyles as mix } from "@/components/ui/mix";
 import { ALL_LOCATIONS_NOTE } from "@/components/owner/period-bar";
 import { SpendCard } from "@/components/owner/spend-card";
 import { useLoad, type Loadable } from "@/components/owner/use-load";
@@ -40,7 +43,7 @@ export default function MerchantAnalyticsPage() {
   if (me.role !== "owner") return <div className="ow-page">{head}<Notice>Nur die Inhaberin oder der Inhaber kann die Ergebnisse sehen.</Notice></div>;
   const r = report.state === "ok" ? report.data : null;
   // Sales review 13 (founder, 3 Dec): until the business has real data, one card says when the figures come instead of zeros.
-  if (r && !r.gate.open) return <div className="ow-page ow-results ow-column">{head}<GateCard gate={r.gate} /></div>;
+  if (r && !r.gate.open) return <div className="ow-page ow-results ow-column">{head}<GateCard gate={r.gate} me={me} /></div>;
   // The read's bars are Monday weeks. The cut first week would read as a drop, so it stays out; the week still running
   // is shown as not final („bis heute“), so the bars hold today's bookings like the number above them.
   const full = (week: Week) => Date.parse(week.to) - Date.parse(week.from) >= FULL_WEEK_MS;
@@ -161,15 +164,30 @@ function Weeks({ weeks, running, switched }: { weeks: Week[]; running?: Week; sw
   );
 }
 
-/** The gate's card (Marketing N5/E3, 6 Nov): what opens Ergebnisse and how far the shop is, or the day once only time is left. */
-function GateCard({ gate }: { gate: ResultsGate }) {
+/**
+ * Below the gate (Design, 3 Dec; Marketing N5/E3): a plain card, not a Board, since a „not yet“ is not the strongest
+ * panel. The sentence, the progress while bookings are short, then the Übersicht milestone's „Tresenschild laden“.
+ */
+function GateCard({ gate, me }: { gate: ResultsGate; me: MeResponse }) {
+  const [signError, setSignError] = useState("");
+  const [signed, setSigned] = useState<"busy" | "opened" | "downloaded" | null>(null);
+  const sign = () => {
+    if (signed === "busy") return; // a second tap would open a second tab
+    setSignError(""); setSigned("busy");
+    openCounterSign(me).then(setSigned, cause => { setSigned(null); setSignError(cause instanceof Error ? cause.message : SIGN_FAILED); });
+  };
   const waitingForDays = gate.bookings >= gate.needed && gate.opensOn;
   return (
-    <Board label="Ergebnisse">
-      <p className="ow-gate-title">{waitingForDays
-        ? `Ergebnisse erscheinen am ${date(`${gate.opensOn}T12:00:00Z`, "long", { timeZone: "Europe/Berlin" })}.`
-        : `Ergebnisse erscheinen, sobald dein Laden ${gate.days} Tage dabei ist und ${gate.needed} bestätigte Buchungen hat.`}</p>
-      {!waitingForDays && <p className="ow-board-sub">{nf.format(gate.bookings)} von {gate.needed} Buchungen</p>}
-    </Board>
+    <>
+      <section className="ow-card ow-gate" aria-label="Ergebnisse">
+        <p className="ow-gate-title">{waitingForDays
+          ? `Ergebnisse erscheinen am ${date(`${gate.opensOn}T12:00:00Z`, "long", { timeZone: "Europe/Berlin" })}.`
+          : `Ergebnisse erscheinen, sobald dein Laden ${gate.days}\u00a0Tage dabei ist und ${gate.needed}\u00a0bestätigte Buchungen hat.`}</p>
+        {!waitingForDays && <p className="ow-gate-count">{nf.format(gate.bookings)} von {gate.needed} Buchungen</p>}
+        <button type="button" className={mix.link} data-link="" onClick={sign}>Tresenschild laden</button>
+      </section>
+      {signError ? <p className="ow-error ow-qerror" role="alert"><OwnerIcon name="alert" size={20} />{signError}</p>
+        : <p className="ow-muted" role="status">{signed === "opened" || signed === "downloaded" ? SIGN_NOTE[signed] : null}</p>}
+    </>
   );
 }
