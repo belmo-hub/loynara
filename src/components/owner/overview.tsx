@@ -22,7 +22,7 @@ import { CancellationNotice } from "./cancellation-notice";
 import { ABO_WAIT, joinUrlOf, openCounterSign, SIGN_FAILED, SIGN_NOTE } from "./join-card";
 import { BigMoney, BoardPlaceholder, BonusOffBand, BookPlaceholder, FactsPlaceholder, Brought, CardStock, DemoDataChip, Diary, EmptyStrip, Facts, FactsHelp, NextBandPlaceholder, NextPanel, Strip, type NextAction, type Tile } from "./overview-board";
 import s from "./overview.module.css";
-import { buildInsights, WINBACK_HREF, type ReferralRow, type WinbackState } from "./retention-insights";
+import { buildInsights, campaignDrafts, WINBACK_HREF, type ReferralRow, type WinbackState } from "./retention-insights";
 import { shopZone } from "@/lib/german-date";
 import { useOwner } from "./owner-context";
 import { nf, OwnerIcon } from "./owner-ui";
@@ -359,7 +359,7 @@ export function nextStep(input: { me: MeResponse; retention: Loadable<RetentionS
   // The step's evidence is its action sentence (#129); its title stays on the steps list.
   const setup = readiness.data.steps.find(step => step.required && step.status === "todo" && step.action && (isOwner || !step.action.ownerOnly));
   if (setup) return { kind: `setup:${setup.id}`, title: setup.evidence, action: setup.action ?? undefined };
-  const insight = buildInsights({ summary: retention.data, isOwner, campaigns: !(me.hiddenSurfaces ?? []).includes("campaigns"), referrals, winback })[0];
+  const insight = buildInsights({ summary: retention.data, isOwner, campaigns: campaignDrafts(me), referrals, winback })[0];
   const s = retention.data;
   if (insight?.id === "drifting") {
     const last = insight.actions.at(-1)!;

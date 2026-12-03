@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { germanDate } from "./owner-ui";
-import { buildInsights } from "./retention-insights";
+import { buildInsights, campaignDrafts } from "./retention-insights";
 import { RETENTION_RULES, type RetentionSummary } from "@/lib/retention";
 
 describe("germanDate raw timestamp fallback", () => {
@@ -33,6 +33,14 @@ describe("buildInsights", () => {
     expect(never.searchParams.get("locationId")).toBe("11111111-1111-4111-8111-111111111111");
     const all = new URL(buildInsights({ summary, isOwner: true, campaigns: false, referrals: null })[0].actions[0].href, "http://localhost");
     expect(all.searchParams.get("scope")).toBe("all");
+  });
+
+  it("offers „Erinnerung vorbereiten“ only where promotional e-mail can go out, else only „Karten ansehen“ (Design, 3 Dec)", () => {
+    const labels = (campaigns: boolean) => buildInsights({ summary, isOwner: true, campaigns, referrals: null }).find(item => item.id === "near-reward")!.actions.map(action => action.label);
+    // The demo deployment shows Kampagnen but cannot send them: the step would be a dead end.
+    expect(labels(campaignDrafts({ hiddenSurfaces: [], promotionalEmail: false }))).toEqual(["Karten ansehen"]);
+    expect(labels(campaignDrafts({ hiddenSurfaces: [], promotionalEmail: true }))).toEqual(["Karten ansehen", "Erinnerung vorbereiten"]);
+    expect(campaignDrafts({ hiddenSurfaces: ["campaigns"], promotionalEmail: true })).toBe(false);
   });
 
   it("carries the cheapest reward and avoids program-specific drafts for multiple programs", () => {

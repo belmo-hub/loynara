@@ -1470,6 +1470,8 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 :is(.ow-check, .ow-radio-card) input:disabled { border-color: var(--color-line-strong); cursor: not-allowed; }
 /* Forced colours paint backgrounds as the canvas, so a drawn check or dot would vanish: the native controls come back. */
 @media (forced-colors: active) {
+  /* The neutral chip has no icon: without its fill it would read as plain text, so it keeps an outline. */
+  .ow-chip:not([class*="ow-chip--"]) { border: 1px solid CanvasText; }
   /* The picked logo keeps its brand-colour plate, or a white logo disappears. */
   .ow-logo-thumb, .ow-prospect-mark { forced-color-adjust: none; }
   /* Filled buttons and the one green band stay filled; a disabled one is an outline in GrayText. */
