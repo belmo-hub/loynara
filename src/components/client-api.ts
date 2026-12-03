@@ -156,6 +156,8 @@ export type MeResponse = {
   levelGoldPerk?: string;
   /** Last day of the programme (YYYY-MM-DD) once the owner has asked to end it, else null. */
   cancellationEndDate?: string | null;
+  /** Owner only, before a cancellation: the end a request made now would record. */
+  cancellationPlannedEnd?: { endDate: string; nextMonth: boolean } | null;
   /** True once the operator has confirmed the end date; before that it is provisional. */
   cancellationConfirmed?: boolean;
   rewardTitle: string;

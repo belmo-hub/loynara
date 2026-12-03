@@ -10,7 +10,7 @@ import { UndoCancellation } from "@/components/owner/cancellation-notice";
 import { PageTitle } from "@/components/owner/owner-rows";
 import { GuardedLink } from "@/components/owner/owner-shell";
 import { Notice } from "@/components/owner/owner-ui";
-import { cancellationEnd, MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
+import { MIN_NOTICE_DAYS } from "@/lib/programme-end-date";
 import { germanDate } from "@/lib/german-date";
 
 const SETTINGS = "/merchant/settings";
@@ -67,19 +67,20 @@ export default function CancelProgrammePage() {
     </div>
   );
 
-  const planned = cancellationEnd(new Date());
+  // The server's billing-month rule, never the browser's calendar (Design FC1); without it nothing can be confirmed.
+  const planned = me.cancellationPlannedEnd;
   return (
     <div className="ow-page ow-qpage">
       {head}
       <div className="ow-q">
-        <div className="ow-qpanel ow-qwhen">
+        {planned && <div className="ow-qpanel ow-qwhen">
           <CalendarClock size={24} aria-hidden="true" />
           <p><strong>Voraussichtlich bis zum {germanDate(planned.endDate)}.</strong> Wir bestätigen dir das genaue Enddatum per E-Mail.{planned.nextMonth ? ` Weil bis zum Monatsende weniger als ${MIN_NOTICE_DAYS} Tage bleiben, rechnen wir mit dem Ende des Folgemonats.` : ""}</p>
-        </div>
+        </div>}
         <div className="ow-qpanel"><p>Bis zum Enddatum läuft alles normal. Deine Kunden sammeln weiter {unit} und lösen Prämien ein, danach nicht mehr. Die {unit} bleiben gespeichert.</p></div>
         {failed}
         <div className="ow-qsave ow-qsave--pair">
-          <button type="button" className="ow-btn ow-btn--danger" disabled={saving} aria-busy={saving} onClick={() => void send(false)}>Ja, Programm beenden</button>
+          <button type="button" className="ow-btn ow-btn--danger" disabled={saving || !planned} aria-busy={saving} onClick={() => void send(false)}>Ja, Programm beenden</button>
           <GuardedLink href={SETTINGS} className="ow-btn ow-btn--secondary">Abbrechen</GuardedLink>
         </div>
       </div>
