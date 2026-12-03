@@ -67,6 +67,7 @@ export function timeline(v: Variant = variants.allgemein, f = frames) {
   add("bar-revenue", `Extra-Umsatz nach ${n.months} Monaten`, s5 + 30, s6 - FADE_OUT);
   add("bar-cost-value", eur(result.totalCost), s5 + 30, s6 - FADE_OUT);
   add("bar-cost", "Loynara-Kosten", s5 + 30, s6 - FADE_OUT);
+  add("few", `Mit nur ${count(m, "Nachricht", "Nachrichten")} im Monat`, s5 + 30, s5 + 130);
   add("assumption", `Beispiel: ${eur(n.receiptEur)} pro Besuch, ${eur(n.priceEur)} im Monat.`, s5 + 30, s5 + 130);
   add("grows", "Und jeden Monat wächst es weiter.", s5 + 130, s6 - FADE_OUT);
 

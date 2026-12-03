@@ -42,10 +42,10 @@ export const variants = {
       "Diese Woche: Salat gratis zur Pizza.",
     ]),
   },
-  // Friseur and barbershop. One message a month: people come every few weeks, two offers would overstate it.
+  // Friseur and barbershop.
   friseur: {
     shopName: "Ihr Friseursalon",
-    numbers: { ...base, receiptEur: 25, messagesPerMonth: 1 },
+    numbers: { ...base, receiptEur: 25, messagesPerMonth: 2 },
     offers: from("Ihr Friseursalon", [
       "Diese Woche: Bartpflege gratis zum Haarschnitt.",
       "Heute: Kopfmassage gratis zum Haarschnitt.",
@@ -53,10 +53,9 @@ export const variants = {
       "Diesen Monat: Konturen gratis zum Haarschnitt.",
     ]),
   },
-  // One message a month, as for the Friseur.
   nagelstudio: {
     shopName: "Ihr Nagelstudio",
-    numbers: { ...base, receiptEur: 40, messagesPerMonth: 1 },
+    numbers: { ...base, receiptEur: 40, messagesPerMonth: 2 },
     offers: from("Ihr Nagelstudio", [
       "Diese Woche: Nageldesign gratis zur Maniküre.",
       "Heute: Handmassage gratis zur Maniküre.",

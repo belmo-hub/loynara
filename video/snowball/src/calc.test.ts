@@ -32,12 +32,12 @@ describe("the example calculation", () => {
 });
 
 describe("the shop-type variants", () => {
-  // Worked out by hand: visits over 6 months are 4+8+…+24 = 84 with two messages, 2+4+…+12 = 42 with one.
+  // Worked out by hand: visits over 6 months are 4+8+…+24 = 84 with two messages.
   const expected: Record<VariantId, { visits: number; revenue: number; firstMonth: string }> = {
     allgemein: { visits: 84, revenue: 672, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
     pizzeria: { visits: 84, revenue: 1008, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
-    friseur: { visits: 42, revenue: 1050, firstMonth: "1 Nachricht im Monat = 2 Besuche." },
-    nagelstudio: { visits: 42, revenue: 1680, firstMonth: "1 Nachricht im Monat = 2 Besuche." },
+    friseur: { visits: 84, revenue: 2100, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
+    nagelstudio: { visits: 84, revenue: 3360, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
     cafe: { visits: 84, revenue: 504, firstMonth: "2 Nachrichten im Monat = 4 Besuche." },
   };
 
@@ -53,13 +53,14 @@ describe("the shop-type variants", () => {
       expect(text["m1-share"]).toBe("2 von 20 kommen pro Nachricht zurück.");
       expect(text["m1-sum"]).toBe(expected[id].firstMonth);
       expect(text["bar-revenue-value"]).toBe(eur(expected[id].revenue));
+      expect(text.few).toBe("Mit nur 2 Nachrichten im Monat");
       expect(text.assumption).toBe(`Beispiel: ${eur(v.numbers.receiptEur)} pro Besuch, ${eur(49)} im Monat.`);
       expect(t.notes.filter(n => n.id.startsWith("note-1-"))).toHaveLength(v.numbers.messagesPerMonth);
     });
   }
 
   it("writes four-digit sums with the German thousands dot", () => {
-    expect(eur(calc(variants.nagelstudio.numbers).totalRevenue)).toBe("1.680\u00a0€"); // no-break space, as eur() writes it
+    expect(eur(calc(variants.nagelstudio.numbers).totalRevenue)).toBe("3.360\u00a0€"); // no-break space, as eur() writes it
   });
 
   it("sends only the variant's own shop type, never the same offer twice in a row", () => {
