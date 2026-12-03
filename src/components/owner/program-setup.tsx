@@ -5,11 +5,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BadgePlus, ChevronLeft, Coins, Gift, ReceiptText, ScrollText, Stamp, Store, Users } from "lucide-react";
 import { ClientApiError, imageToDataUrl, postJson } from "@/components/client-api";
-import { headStartCap } from "@/lib/card-extras";
 import { purchaseRuleSentence } from "@/lib/points";
 import { keepUnits, withUnit } from "@/lib/units";
 import { almostGap, winbackBonusMax } from "@/lib/wallet-message-rules";
-import { setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
+import { setupExtras, setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
 import { useDirtyGuard, useOwner } from "./owner-context";
 import { ShopSearch, type ShopPlace } from "./shop-search";
 import { CardLinePreview, Notice, NumberStepper } from "./owner-ui";
@@ -139,7 +138,7 @@ export function ProgramSetup() {
         rulesText: rulesText.trim(), rewardTitle: f.rewardName.trim(), rewardCost: cost,
         ...location,
         brandColor: f.brandColor, effectiveDate: f.date, logoData: f.logoData,
-        extras: { welcomeBonus: bonus, ...(owner.setupHeadStart && bonus > 0 ? { welcomeBonusAt: "enrollment" } : {}), winback: extra.winback, almost },
+        extras: extrasPayload,
       });
       if (!await owner.refresh()) throw new Error("Die Einrichtung konnte noch nicht geladen werden. Sie kann bereits gespeichert sein. Bitte prüfe den gespeicherten Stand, bevor du erneut startest.");
       router.replace("/merchant");
@@ -157,15 +156,8 @@ export function ProgramSetup() {
   const reward = cost !== null ? `${withUnit(cost, f.type)} → ${f.rewardName.trim()}` : "–";
   // As the sign-up page shows the rules: by purchase amount the system's sentence opens and the owner's text adds to it.
   const shownRules = extras ? [purchaseRuleSentence(rate, currency), rulesText.trim()].filter(Boolean).join("\n\n") : rulesText.trim();
-  // The Startbonus offers only what the cheapest reward allows (a quarter of it, ENG-207); the proposal is 1 Stempel or 10 Punkte.
-  // As on Programm (program-question.tsx): no reminder while the Wallet messages are hidden here; it is then not switched on.
-  const almostOffered = !owner.hiddenSurfaces.includes("walletMessages"), almost = almostOffered && extra.almost;
-  const bonusCap = headStartCap(f.type, cost ? [cost] : []);
-  const bonusOptions = (f.type === "points" ? [0, 10, 20] : [0, 1, 2]).filter(value => value <= bonusCap);
-  // A pick stands while it is still offered (Design #406: +2 Stempel is no points value); otherwise the proposal, capped.
-  const bonus = extra.bonus !== null && bonusOptions.includes(extra.bonus) ? extra.bonus : Math.min(f.type === "points" ? 10 : 1, bonusOptions.at(-1) ?? 0);
+  const { bonusOptions, bonus, almostOffered, payload: extrasPayload, line: extrasLine } = setupExtras({ type: f.type, cost, headStart: owner.setupHeadStart, walletMessages: !owner.hiddenSurfaces.includes("walletMessages"), picks: extra });
   const bonusLine = `${withUnit(bonus, f.type)} extra ${owner.setupHeadStart ? "bei der Anmeldung" : "mit der ersten Buchung"}`;
-  const extrasLine = [bonus > 0 && `Startbonus +${bonus}`, almost && "Erinnerung", extra.winback && "Willkommen zurück"].filter(Boolean).join(", ") || "Keine Extras eingeschaltet";
   const points = f.type === "points", sample = f.preset !== "other" && PRESETS.find(preset => preset.id === f.preset)?.type === f.type; // only then did the preset bring its value
 
   return (
