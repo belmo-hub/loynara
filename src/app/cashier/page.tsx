@@ -98,6 +98,9 @@ export default function CashierPage() {
   // checked against refs: whether the counter is free for the next card, which code was just closed, the last booking.
   const counterFree = useRef(false);
   const syncRunning = useRef(false);
+  // A trigger that arrived while a sync ran: browsers report „online“ before traffic flows and again ~50 ms later, so the
+  // first sync can fail while the second report is dropped. It runs once more after the running one (CTO, 3 Dec).
+  const syncAgain = useRef(false);
   const bookedShown = useRef(false);
   const lookupRunning = useRef(false);
   const openCode = useRef<string | null>(null);
@@ -128,7 +131,7 @@ export default function CashierPage() {
   // A page opened without a connection cannot load the counter at all (/api/me), so only later changes matter here.
   // The offline queue syncs by itself when the connection returns and after each card that opens (never on page load:
   // a restarted page waits for one of those, or the button). The latest closures live in a ref for the listeners.
-  const offlineQueue = useRef<{ sync: (auto: boolean) => void; collapse: () => void }>({ sync: () => {}, collapse: () => {} });
+  const offlineQueue = useRef<{ sync: (auto: boolean, followUp?: boolean) => void; collapse: () => void }>({ sync: () => {}, collapse: () => {} });
   useEffect(() => {
     const offline = () => setNetworkTrouble(true);
     const online = () => offlineQueue.current.sync(true);
@@ -341,12 +344,14 @@ export default function CashierPage() {
    * tick) or while an online booking is unresolved, and it does not replace a result the cashier is reading: then only the
    * panel shows it. A refusal is always shown. The server answers a replayed event with its stored result (CTO, 3 Dec).
    */
-  async function syncOffline(auto = false) {
-    if (syncRunning.current || !actorUserId) return;
+  async function syncOffline(auto = false, followUp = false) {
+    if (syncRunning.current) { if (auto) syncAgain.current = true; return; }
+    if (!actorUserId) return;
     if (auto && (pendingRef.current || !readOfflineEvents(localStorage, actorUserId).some(event => event.state === "pending"))) return;
     syncRunning.current = true;
     const quiet = () => auto && (!counterFree.current || bookedShown.current);
     setOfflineBusy(true); setOfflineError("");
+    let lostOnNetwork = false;
     try {
       const deviceId = getOfflineDeviceId(localStorage);
       let accepted = 0;
@@ -368,12 +373,18 @@ export default function CashierPage() {
       if (rejected && !(auto && recentShown.current)) { setStatus("rejected"); setMessage(`${rejected} Offline-Vergabe(n) abgelehnt. Grund und Prüfaktion stehen unten; abgelehnte Mengen zählen nicht zum Guthaben.`); }
       else if (accepted && !quiet()) { setStatus("success"); setMessage(`${accepted} Offline-Vergabe(n) bestätigt. Der Kontostand einer offenen Karte ist aktualisiert.`); }
     } catch (error) {
-      if (isNetworkFailure(error)) setNetworkTrouble(true);
+      if (isNetworkFailure(error)) { setNetworkTrouble(true); lostOnNetwork = true; }
       const detail = error instanceof Error ? error.message : "Synchronisierung fehlgeschlagen. Vorgänge bleiben ausstehend.";
       setOfflineError(detail);
       if (!quiet()) { setStatus("pending"); setMessage("Synchronisierung unterbrochen. Nicht bestätigte Vergaben bleiben ausstehend."); }
     }
-    finally { syncRunning.current = false; setOfflineBusy(false); }
+    finally {
+      syncRunning.current = false; setOfflineBusy(false);
+      // One follow-up per run, automatic and through the same guards; a follow-up lost on the network does not chain (the
+      // next card or „online“ retries).
+      const again = syncAgain.current; syncAgain.current = false;
+      if (again && !(followUp && lostOnNetwork)) offlineQueue.current.sync(true, true);
+    }
   }
 
   /** At the next screen change the accepted rows leave the panel (Design, 3 Dec); refused rows stay until checked. */
@@ -386,7 +397,7 @@ export default function CashierPage() {
       setOfflineEvents(readOfflineEvents(localStorage, actorUserId));
     } catch { /* the rows stay; „Geprüft, aus Liste entfernen“ still works */ }
   }
-  useEffect(() => { offlineQueue.current = { sync: auto => void syncOffline(auto), collapse: collapseOffline }; });
+  useEffect(() => { offlineQueue.current = { sync: (auto, followUp) => void syncOffline(auto, followUp), collapse: collapseOffline }; });
 
   function acknowledgeOffline(eventId: string) {
     try { acknowledgeOfflineEvent(localStorage, eventId); setOfflineEvents(readOfflineEvents(localStorage, actorUserId)); setOfflineError(""); }

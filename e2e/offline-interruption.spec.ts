@@ -237,3 +237,47 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     await expect(f.page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
   } finally { await f.close(); }
 });
+
+// Chromium (and Wi-Fi reconnects) report „online“ before traffic flows, then again ~50 ms later. A trigger that arrives
+// while a sync runs is remembered and runs once after it (CTO, 3 Dec), so the queue does not wait for the next card.
+test("a trigger during a failing sync runs one follow-up, which syncs without a card lookup", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let syncs = 0, release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await f.page.route("**/api/cashier/offline/sync", async route => {
+      syncs++;
+      if (syncs === 1) { await held; return route.abort("internetdisconnected"); }
+      return route.continue();
+    });
+    await online(f.page);
+    await expect.poll(() => syncs).toBe(1);
+    await online(f.page); // the second report while the first sync is still in flight
+    release();
+    await expect(f.page.getByText("Vom Server angenommen", { exact: false })).toBeVisible();
+    expect(syncs).toBe(2);
+    expect(await balanceOf(f.member)).toBe(1);
+  } finally { await f.close(); }
+});
+
+test("a follow-up that fails on the network does not chain: two attempts while the device stays offline", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    let syncs = 0, release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await f.page.route("**/api/cashier/offline/sync", async route => {
+      syncs++;
+      if (syncs === 1) await held;
+      if (syncs === 2) await online(f.page); // a third report during the follow-up must not chain on a network failure
+      return route.abort("internetdisconnected");
+    });
+    await online(f.page);
+    await expect.poll(() => syncs).toBe(1);
+    await online(f.page);
+    release();
+    await expect.poll(() => syncs).toBe(2);
+    await f.page.waitForTimeout(1_500);
+    expect(syncs).toBe(2);
+    expect((await f.page.evaluate(key => JSON.parse(localStorage.getItem(key) ?? "[]")[0], eventKey)).state).toBe("pending");
+  } finally { await f.close(); }
+});
