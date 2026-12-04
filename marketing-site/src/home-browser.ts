@@ -100,8 +100,8 @@ $('#calcForm').addEventListener('change', () => calc(true));
 // Request: prepares an e-mail the visitor sends themselves. Each action sets the wish it stands for.
 const form = $<HTMLFormElement>('#rq'), shop = $<HTMLInputElement>('#rq-shop'), want = $<HTMLSelectElement>('#rq-want'), sent = $('#rq-sent');
 $$('[data-want]').forEach(action => action.addEventListener('click', () => { want.value = action.dataset.want!; }));
-// „Demo anfragen“ on the other pages links straight to this section.
-if (location.hash === '#anfrage') want.value = 'demo';
+// „Demo anfragen“ links here from every page; a reload or Back onto the hash keeps the wish.
+if (location.hash === '#anfrage' || location.hash === '#rq') want.value = 'demo';
 const requestText = () => `Geschäft: ${shop.value.trim() || '-'}\nBranche: ${$<HTMLSelectElement>('#rq-type').value || '-'}\nWunsch: ${want.selectedOptions[0].text}\n\n${$<HTMLTextAreaElement>('#rq-msg').value}`;
 $('#rq-copy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(requestText()); sent.textContent = `Text kopiert. Schicke ihn an ${SITE.supportEmail}.`; }

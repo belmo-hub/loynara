@@ -42,15 +42,17 @@ test('scene: four steps with real headings in the order of one visit, each with 
   const css = readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8');
   assert.match(css, /@media \(prefers-reduced-motion:reduce\)\{[\s\S]*\.still\{display:flex/, 'reduced motion stacks the stills');
 });
-test('the start buttons open the app sign-up, the demo buttons the request form with its wish', () => {
+test('sign-up is closed (4 Dec): every home button asks for a demo at the request form, none links to /register', () => {
   const actions = [...home.matchAll(/<a class="btn [^"]*"[^>]*>/g)].map(m => m[0]);
-  assert.ok(actions.length >= 8);
-  const start = actions.filter(a => a.includes(SITE.registerUrl));
-  assert.equal(start.length, 5, 'header, hero, phone row, price card, sticky bar');
-  for (const a of actions) assert.match(a, /href="https:\/\/app\.getloynara\.com\/register"|href="#rq" data-want="demo"/, a);
-  assert.equal(SITE.registerUrl, `${SITE.appOrigin}/register`);
-  assert.doesNotMatch(home, /href="[^"\s]*(?:sign-up|signup|checkout)[^"\s]*"/i);
-  assert.match(home, /<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-sec" href="#rq" data-want="demo">Demo anfragen<\/a><a class="btn btn-pri" href="https:\/\/app\.getloynara\.com\/register">Jetzt starten<\/a><\/nav>/);
+  assert.ok(actions.length >= 5, 'header, hero, phone row, price card, sticky bar');
+  for (const a of actions) assert.match(a, /href="#rq" data-want="demo"/, a);
+  assert.doesNotMatch(home, /Jetzt starten|\/register|href="[^"\s]*(?:sign-up|signup|checkout)[^"\s]*"/i);
+  assert.match(home, /<a class="btn btn-pri btn-sm" href="#rq" data-want="demo"><span class="long">Demo anfragen<\/span><span class="short">Demo anfragen<\/span><\/a>/);
+  assert.match(home, /<nav class="bar" id="bar" aria-label="Anfrage" inert><a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen<\/a><\/nav>/);
+  assert.match(home, /<form class="form" id="rq"[^>]* tabindex="-1">/, 'the jump target takes focus');
+  const groups = [...home.matchAll(/<div class="(?:side|side r|mobile-acts"[^>]*|acts)">[\s\S]*?<\/div>|<nav class="bar"[\s\S]*?<\/nav>/g)].map(m => m[0]);
+  assert.ok(groups.length >= 6, 'header, hero sides, phone row, price card, sticky bar');
+  for (const g of groups) assert.ok((g.match(/Demo anfragen/g) ?? []).length <= (g.includes('class="long"') ? 2 : 1), `one „Demo anfragen“ per group: ${g}`);
 });
 test('nothing covers a control or a jump target: hero buttons take clicks, the header and the bar leave room, no long label from 1024 to 1119 px', () => {
   const css = readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8');
@@ -72,7 +74,7 @@ test('the brand mark is the real logo, in the header and on every sign; without 
   const scene = home.slice(home.indexOf('id="scenePhone"'), home.indexOf('id="geschaefte"'));
   assert.match(scene, /Noch 5 Stempel bis zu deiner Prämie:/); assert.match(scene, /<span id="sceneCount">3 von 8<\/span>/);
   assert.equal((scene.slice(scene.indexOf('id="sceneStamps"'), scene.indexOf('id="sceneCount"')).match(/class="st on"/g) ?? []).length, 3, 'the static scene is the state the script starts from');
-  assert.match(browserSrc, /if \(location\.hash === '#anfrage'\) want\.value = 'demo';/, '„Demo anfragen“ on the other pages sets its wish');
+  assert.match(browserSrc, /if \(location\.hash === '#anfrage' \|\| location\.hash === '#rq'\) want\.value = 'demo';/, '„Demo anfragen“ from the other pages, a reload or Back onto #rq sets its wish');
 });
 test('price, support address, login and app origin are the approved ones; the price lives in one place', () => {
   assert.equal(SITE.price.amount, 49); assert.equal(SITE.supportEmail, 'support@getloynara.com'); assert.equal(SITE.loginUrl, 'https://app.getloynara.com/login');
