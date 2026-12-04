@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { homePage, legalPage, notFoundPage } from '../template.js';
+import { homePage, legalPage, notFoundPage, subPage } from '../template.js';
+import { SUB_PAGES } from '../src/pages.js';
 import { SITE } from '../src/site.js';
 
 const home = homePage();
@@ -205,4 +206,9 @@ test('audit 4 Dec: the form works without script, share and icon metadata, Organ
   assert.doesNotMatch(ld[1], /€|price|Ltd|GmbH|UG/, 'no price and no legal entity (item 8 waits for the company facts)');
   // 200 % zoom on a 390 px phone leaves 195 CSS px; pages-check.mjs measures it in a browser, this keeps the rule in place.
   for (const f of ['home.css', 'd.css']) assert.match(readFileSync(resolve(import.meta.dirname, `../design/${f}`), 'utf8'), /@media \(max-width:299px\)\{body\{overflow-wrap:anywhere;hyphens:auto\}/, f);
+});
+test('win-back copy names the 14-day window and the single bonus, as the app does (WINBACK_WINDOW_DAYS)', () => {
+  const owner = Object.fromEntries(SUB_PAGES.map(p => [p.path, visible(subPage(p))]));
+  assert.match(owner['/fuer-barber/'], /Mit dem Willkommen-zurück-Bonus bekommt eine Karte nach einer Pause, die du festlegst, beim nächsten bestätigten Termin in den 14 Tagen danach einmal einen Bonus\./);
+  assert.match(owner['/fuer-pizzerien/'], /Mit dem Willkommen-zurück-Bonus bekommt eine Karte nach einer Pause, die du festlegst, bei der nächsten bestätigten Bestellung in den 14 Tagen danach einmal einen Bonus\./);
 });
