@@ -253,6 +253,14 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.locator(".ow-savestate")).toContainText("Gespeichert");
     await expect(page.locator(".ow-savebar button")).toHaveCount(0);
     await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("ow-savestate"))).toBe(true);
+    // A failed save lands the focus on the status line too.
+    await goal.fill(`Mehr Termine am Nachmittag ${Date.now()}`);
+    await page.route("**/api/merchant/booking/setup", route => route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "Interner Fehler" } }) : route.continue());
+    await page.getByRole("button", { name: "Speichern", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('.ow-savestate[data-state="error"]')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.matches('.ow-savestate[data-state="error"]'))).toBe(true);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     // The card studio dirty: „Verwerfen“ is outlined, beside the primary.
     await page.goto("/merchant/program/card");
     await page.getByLabel("Geschäftsname").fill("Synthetic Salon Neu");

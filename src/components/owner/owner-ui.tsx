@@ -89,9 +89,15 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
   // disabled while saving, which already drops focus, so the press is remembered instead of reading the active element.
   const status = useRef<HTMLSpanElement>(null), pressed = useRef(false);
   useEffect(() => {
-    if (state === "saved" && pressed.current) status.current?.focus();
+    if ((state === "saved" || state === "error") && pressed.current) status.current?.focus();
     if (state !== "saving") pressed.current = false;
   }, [state]);
+  // A press that never became a save (a form check refused it) is forgotten once focus moves on elsewhere.
+  useEffect(() => {
+    const leave = (event: FocusEvent) => { if (!bar.current?.contains(event.target as Node)) pressed.current = false; };
+    document.addEventListener("focusin", leave);
+    return () => document.removeEventListener("focusin", leave);
+  }, []);
   // H0 P5: the bar shows only when there is something to say; at rest there is no „Keine Änderungen“ and no greyed button.
   if (!shown) return null;
   return (

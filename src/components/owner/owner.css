@@ -437,6 +437,7 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
    narrow when it arrives. */
 .ow-column > *, .ow-page > .ow-loading:not(.ow-loading--wide) { max-width: 40rem; }
 .ow-savestate { display: inline-flex; align-items: center; gap: var(--space-2); font-weight: var(--weight-strong); font-size: var(--text-14); }
+.ow-savestate[tabindex] { border-radius: var(--radius-sm); padding-inline: var(--space-1); margin-inline: calc(var(--space-1) * -1); } /* room for the focus ring after a save */
 /* A long label (with the card's name) wraps beside the dot instead of pushing it onto its own line. */
 .ow-mail-domain { display: inline-block; max-width: 100%; overflow-wrap: anywhere; } /* moves whole after the „@“, breaks inside only when wider than the line */
 .ow-savestate-label { flex: 1 1 min(12rem, calc(100% - 8px - var(--space-2))); min-width: 0; } /* never on a line without its dot */
