@@ -214,7 +214,8 @@ for (const view of views) for (const scheme of schemes) {
     for (const [path, label] of [["/forgot-password", "Anmeldung"], ["/reset-password", "Anmeldung"], ["/login", null]] as const) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
-      expect(await backLinks(page), path).toEqual(label ? [{ label, first: true, gutter: true }] : []);
+      // /reset-password renders its form first and turns to „expired“ in an effect when there is no token: poll, do not read once.
+      await expect.poll(() => backLinks(page), { message: path }).toEqual(label ? [{ label, first: true, gutter: true }] : []);
       await expect(page.getByRole("link", { name: "Zurück zur Anmeldung" })).toHaveCount(0);
     }
     // Register after sending (Marketing, 4 Dec): no back link; „Zur Anmeldung“ is the way on, a text action.

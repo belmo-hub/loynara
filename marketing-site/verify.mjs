@@ -13,6 +13,7 @@ for (const page of pages) {
   if (rel === '/404.html') assert.match(html, /name="robots" content="noindex,nofollow"/, 'the 404 page is not indexed');
   else assert.match(html, /rel="canonical" href="https:\/\/getloynara\.com\//, `canonical: ${rel}`);
   assert.doesNotMatch(html, /LoopLocal|looplocal|localhost|preview\.getloynara\.com|getlyonara|loynara-audit\.pages\.dev|card_[A-Za-z0-9_-]{10,}|password/i, `private/old content: ${rel}`);
+  assert.doesNotMatch(html, /href="[^"]*\/register["?#\/]/, `sign-up is closed (4 Dec): no link to /register: ${rel}`);
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
     links++;

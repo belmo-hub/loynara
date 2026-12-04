@@ -87,7 +87,7 @@ p{text-wrap:pretty}
   .sheet:not(:popover-open){visibility:hidden}
   .sheet:popover-open{display:block;opacity:1;transform:none;visibility:visible;transition-delay:0s}
   @starting-style{.sheet:popover-open{opacity:0;transform:translateY(-8px)}}
-  /* Without the popover attribute the header offers the sign-up only; every section is still one scroll away. */
+  /* Without the popover attribute the header offers the demo request only; every section is still one scroll away. */
   @supports not selector(:popover-open){.menu{display:none}}
   .sheet a{display:flex;align-items:center;min-height:56px;font-weight:800;font-size:22px;letter-spacing:-.02em;text-decoration:none;border-bottom:1px solid var(--line)}
   .sheet a.login-row{font-weight:650;font-size:17px;border:0}
