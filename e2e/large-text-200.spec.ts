@@ -21,12 +21,15 @@ test.beforeEach(async ({ page }) => {
   await page.route(url => url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/auth/"), async route => {
     if (route.request().method() !== "GET") return route.continue();
     const key = route.request().url();
-    if (!answers.has(key)) answers.set(key, route.fetch().then(async response => ({ status: response.status(), headers: response.headers(), body: await response.body() })));
+    // maxRetries resends only on ECONNRESET: Playwright's keep-alive pool can hand out a socket the dev server has just dropped.
+    if (!answers.has(key)) answers.set(key, route.fetch({ maxRetries: 1 }).then(async response => ({ status: response.status(), headers: response.headers(), body: await response.body() })));
     const answer = await answers.get(key)!;
     if (answer.status >= 400) answers.delete(key); // a refused read is asked again, not replayed
     return route.fulfill(answer);
   });
 });
+// A read still on its way when a test ends finishes inside that test, not in the next one's page.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "wait" }));
 
 async function signIn(page: Page, email: string, password: string) {
   const api = await apiRequest.newContext({ baseURL: test.info().project.use.baseURL });
