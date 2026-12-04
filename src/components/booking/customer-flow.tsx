@@ -265,7 +265,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
     {view.blocked ? null : step === "done" && result ? <section className={`${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{result.status === "requested" ? (moving ? "Verschoben und angefragt" : "Angefragt") : moving ? "Verschoben" : "Dein Termin ist fix"}: {result.service.name}, {formatWhen(result.start, tz)} bei {result.staff.name}</h2>
       {result.status === "requested" ? <p className={card.muted}>Das Geschäft bestätigt dir {moving ? "die neue Zeit" : "den Termin"}. Ohne Bestätigung verfällt die Anfrage nach dem Termin.</p> : null}
-      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? lateBooking(view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
+      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
       {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" className={styles.edge} onClick={reset}>Noch einen Termin buchen</Button>}
@@ -320,7 +320,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         </div>}
         <div className={styles.after}>{submitBlocked ? problemBlock : <Button block loading={busy} onClick={() => void submit(slot.start, key)}>{moving ? "Hierhin verschieben" : "Termin buchen"}</Button>}</div>
         <div className={styles.fine}>
-          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? lateBooking(view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
+          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
           {/* Design r3: the house Disclosure (Reveal: rows 0fr → 1fr), with a real button that says whether it is open. */}
           <button type="button" className={styles.rulesToggle} aria-expanded={rulesOpen} aria-controls="booking-rules" onClick={() => setRulesOpen(open => !open)}>Regeln des Geschäfts<ChevronDown size={20} aria-hidden="true" /></button>
           <Reveal open={rulesOpen} gap="var(--space-2)"><div id="booking-rules" className={styles.rulesBody}>
