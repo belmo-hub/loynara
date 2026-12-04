@@ -43,7 +43,14 @@ for (const path of paths.slice(0, 3)) {
   const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: reflow at 200 % text ${z}`); checks++;
   await ctx.close();
 }
+// 200 % browser zoom on a 390 px phone leaves 195 CSS px: no page may scroll sideways (Design, 4 Dec: was 46 to 108 px).
+for (const path of [...paths, '/impressum/', '/datenschutz/', '/404.html']) {
+  const ctx = await browser.newContext({ viewport: { width: 195, height: 422 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
+  await page.goto(base + path, { waitUntil: 'networkidle' });
+  const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at 195 px ${z}`); checks++;
+  await ctx.close();
+}
 // Without JavaScript the pages are complete (they ship no script).
 for (const path of paths.slice(0, 3)) { const ctx = await browser.newContext({ javaScriptEnabled: false }); const page = await ctx.newPage(); await page.goto(base + path); assert.ok((await page.locator('details').count()) >= 5); assert.ok(await page.locator('a[href^="mailto:"]').count() >= 1); checks++; await ctx.close(); }
 await browser.close();
-console.log(`PASS: ${checks} supporting-page checks (${paths.length} pages incl. home × ${widths.length} widths, reduced motion, keyboard, 200 % text, no JavaScript). Screens: ${out}`);
+console.log(`PASS: ${checks} supporting-page checks (${paths.length} pages incl. home × ${widths.length} widths, reduced motion, keyboard, 200 % text, 195 px zoom width, no JavaScript). Screens: ${out}`);

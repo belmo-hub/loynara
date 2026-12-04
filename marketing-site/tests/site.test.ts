@@ -142,7 +142,7 @@ test('metadata is complete and indexable; the page carries no inline style or sc
   assert.match(shareImage, /Die Stempelkarte/); assert.doesNotMatch(shareImage + home, /Aus Kunden werden Stammkunden/, 'the share preview names the product, it promises no result');
   assert.match(home, /name="description" content="Digitale Stempel- und Punktekarte für kleine Geschäfte\. Dein Team bestätigt jeden Stempel\. 49 € pro Monat und Standort, ohne Einrichtungsgebühr\."/);
   for (const marker of ['rel="canonical" href="https://getloynara.com/"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"', 'name="robots" content="index,follow"', '<link rel="stylesheet" href="/home.css">', '<script type="module" src="/assets/home.js"></script>', '<a class="skip" href="#inhalt">Zum Inhalt springen</a>']) assert.ok(home.includes(marker), marker);
-  assert.doesNotMatch(home, /\sstyle="|<style|<script(?![^>]*\ssrc=)|\son[a-z]+="/);
+  assert.doesNotMatch(home, /\sstyle="|<style|<script(?![^>]*\ssrc=)(?! type="application\/ld\+json")|\son[a-z]+="/);
 });
 test('publication changes survive: legal links, no terms link, legal fragments rendered, placeholders noindex', () => {
   for (const href of ['/impressum/', '/datenschutz/']) assert.ok(home.includes(`href="${href}"`), href);
@@ -194,4 +194,15 @@ test('forced colours: buttons, chips and panels keep an edge; the pressed chip d
   assert.match(block, /\.bars i\{background:CanvasText\}/, 'the example chart keeps its bars');
   for (const sel of ['.phone', '.plate', '.tile', '.sliders', '.pcard', '.form', '.av']) assert.ok(block.includes(sel), sel);
   assert.match(d, /@media \(forced-colors:active\)\{\.phone,\.lcard,\.price-card,\.owner-card,\.avatar\{border:2px solid CanvasText\}/);
+});
+test('audit 4 Dec: the form works without script, share and icon metadata, Organization data, 195 px zoom width', () => {
+  assert.match(home, /<form class="form" id="rq" action="mailto:support@getloynara\.com" method="post" enctype="text\/plain"/, 'without script the form opens a mail draft');
+  assert.match(browserSrc, /event\.preventDefault\(\)/, 'with script the nicer draft is built instead');
+  for (const page of [home, legalPage('impressum', { impressum: null, datenschutz: null })]) for (const m of ['property="og:image:alt" content="Loynara: Die Stempelkarte für deinen Tresen"', 'name="twitter:image:alt" content="Loynara: Die Stempelkarte für deinen Tresen"', '<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">']) assert.ok(page.includes(m), m);
+  const ld = home.match(/<script type="application\/ld\+json">([^<]*)<\/script>/);
+  assert.ok(ld, 'Organization data on the home page');
+  assert.deepEqual(JSON.parse(ld[1]), { '@context': 'https://schema.org', '@type': 'Organization', name: 'Loynara', url: 'https://getloynara.com/', logo: 'https://getloynara.com/assets/apple-touch-icon.png', email: SITE.supportEmail });
+  assert.doesNotMatch(ld[1], /€|price|Ltd|GmbH|UG/, 'no price and no legal entity (item 8 waits for the company facts)');
+  // 200 % zoom on a 390 px phone leaves 195 CSS px; pages-check.mjs measures it in a browser, this keeps the rule in place.
+  for (const f of ['home.css', 'd.css']) assert.match(readFileSync(resolve(import.meta.dirname, `../design/${f}`), 'utf8'), /@media \(max-width:299px\)\{body\{overflow-wrap:anywhere;hyphens:auto\}/, f);
 });
