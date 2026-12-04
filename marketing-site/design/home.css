@@ -426,7 +426,7 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
 @media (max-width:1023px){.bar{display:flex}}
 @media (max-width:359px){.bar .btn{font-size:15px;padding:10px 6px}}
 /* 200 % zoom on a phone leaves about 195 CSS px: long German words and the shop chips have to shrink, or the page scrolls sideways. */
-@media (max-width:299px){body{overflow-wrap:anywhere;hyphens:auto}.btn{hyphens:manual}.chips button{flex:0 1 auto}}
+@media (max-width:299px){body{overflow-wrap:anywhere;hyphens:auto}.chips button{flex:0 1 auto}}
 @media (prefers-reduced-motion:reduce) and (max-width:299px){.step{grid-template-columns:minmax(0,1fr)}.still{zoom:.66}.still .ex{font-size:calc(14px / .66)}}
 
 /* What the mock set inline; the site's CSP allows no style attributes. */

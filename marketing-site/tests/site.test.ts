@@ -208,7 +208,7 @@ test('audit 4 Dec: the form works without script, share and icon metadata, Organ
   assert.match(readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8'), /@media \(prefers-reduced-motion:reduce\) and \(max-width:299px\)\{\.step\{grid-template-columns:minmax\(0,1fr\)\}\.still\{zoom:\.66\}/, 'reduced-motion stills fit at 195 px');
   assert.match(readFileSync(resolve(import.meta.dirname, '../site/home-static.css'), 'utf8'), /@media \(max-width:299px\)\{\.step\{grid-template-columns:minmax\(0,1fr\)\}\.still\{zoom:\.66\}\.still \.ex\{font-size:calc\(14px \/ \.66\)\}\}/, 'the <noscript> stills fit at 195 px too, caption kept at 14 px');
   assert.match(readFileSync(resolve(import.meta.dirname, '../design/d.css'), 'utf8'), /\.legal h1\{[^}]*hyphens:auto;overflow-wrap:break-word/, '„Datenschutzerklärung“ fits at 320 px');
-  for (const f of ['home.css', 'd.css']) assert.match(readFileSync(resolve(import.meta.dirname, `../design/${f}`), 'utf8'), /@media \(max-width:299px\)\{body\{overflow-wrap:anywhere;hyphens:auto\}\.btn\{hyphens:manual\}/, f);
+  for (const f of ['home.css', 'd.css']) assert.match(readFileSync(resolve(import.meta.dirname, `../design/${f}`), 'utf8'), /@media \(max-width:299px\)\{body\{overflow-wrap:anywhere;hyphens:auto\}/, f);
 });
 test('win-back copy names the 14-day window and the single bonus, as the app does (WINBACK_WINDOW_DAYS)', () => {
   const owner = Object.fromEntries(SUB_PAGES.map(p => [p.path, visible(subPage(p))]));
