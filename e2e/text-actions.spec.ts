@@ -192,6 +192,28 @@ for (const view of views) for (const scheme of schemes) {
       await expect(page.locator("h1").first()).toBeVisible();
       await check(page, path, view);
     }
+    // P5: at rest Einrichten shows no save bar; once dirty, on desktop the bar keeps the form card's edges.
+    await page.goto("/merchant/termine/einrichten");
+    const goal = page.getByLabel(/Dein Ziel/);
+    await expect(goal).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toHaveCount(0);
+    await goal.fill("Mehr Termine am Vormittag");
+    await expect(page.locator(".ow-savebar")).toBeVisible();
+    if (view.width >= 1024) expect(await page.evaluate(() => { const bar = document.querySelector(".ow-savebar")!.getBoundingClientRect(), form = document.querySelector("form.ow-card")!.getBoundingClientRect(); return [Math.round(bar.left - form.left), Math.round(bar.right - form.right)]; })).toEqual([0, 0]);
+    await check(page, "Einrichten, dirty", view);
+    // The card studio dirty: „Verwerfen“ is outlined, beside the primary.
+    await page.goto("/merchant/program/card");
+    await page.getByLabel("Geschäftsname").fill("Synthetic Salon Neu");
+    await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveClass(/ow-btn--secondary/);
+    await page.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(page.locator(".ow-savebar")).toHaveCount(0);
+    // Every closing row (it ends or deletes the page's object) carries the alert icon: Programm beenden, Prämie archivieren.
+    for (const path of ["/merchant/settings", `/merchant/program/rewards/${shop.reward}`]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      const rows = page.locator(".ow-qlink[data-danger]");
+      for (const row of await rows.all()) expect(await row.evaluate(el => ({ icon: getComputedStyle(el, "::before").content !== "none", height: el.getBoundingClientRect().height >= 56, centred: getComputedStyle(el).justifyContent }))).toEqual({ icon: true, height: true, centred: "center" });
+    }
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
     await check(page, "Termine", view);

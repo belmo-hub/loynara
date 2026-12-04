@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useRef, useState } from "react";
+import { ChevronLeft } from "lucide-react";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "@/components/client-api";
 import { audienceDefinitionSchema, type AudienceDefinition } from "@/lib/audience-definition";
 import { useDirtyGuard, useOwner } from "./owner-context";
@@ -195,7 +196,9 @@ export function CampaignsView() {
   }
 
   const head = (
-    <PageHead back={<BackToActions />} title="Kampagnen" lead="Wähle ein Ziel, prüfe die Zielgruppe und speichere einen Entwurf. Nichts wird automatisch versendet." actions={!builder && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => start({ ...BLANK })}>Eigene Kampagne</button>} />
+    <PageHead back={builder?.step === 2 && builder.savedId && !dirty
+      ? <button type="button" className="ow-back" onClick={() => { closeBuilder(); reloadList(); }}><ChevronLeft size={20} aria-hidden="true" />Zur Kampagnenliste</button>
+      : <BackToActions />} title="Kampagnen" lead="Wähle ein Ziel, prüfe die Zielgruppe und speichere einen Entwurf. Nichts wird automatisch versendet." actions={!builder && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => start({ ...BLANK })}>Eigene Kampagne</button>} />
   );
   const notices = <>
     {error && <Notice tone="danger" role="alert">{error}</Notice>}
@@ -223,10 +226,13 @@ export function CampaignsView() {
                   {campaign.status === "paused" && mode !== "disabled" && <div className="ow-row ow-mt-2"><label className="ow-sr" htmlFor={`w-${campaign.id}`}>Neuer Termin</label><input id={`w-${campaign.id}`} className="ow-input" style={{ maxWidth: 240 }} type="datetime-local" value={when[campaign.id] ?? ""} onChange={event => setWhen(current => ({ ...current, [campaign.id]: event.target.value }))} /><button type="button" className="ow-btn ow-btn--primary ow-btn--sm" disabled={busy || senderMissing || !when[campaign.id]} onClick={() => void act(campaign.id, "schedule")}>Erneut planen</button></div>}
                 </div>
                 <div className="ow-reward-actions"><span className={`ow-chip ${STATUS[campaign.status][1]}`}>{STATUS[campaign.status][0]}</span>
-                  <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => void open(campaign.id)}>Details</button>
                   {campaign.status === "draft" && <button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" disabled={busy} onClick={() => void open(campaign.id, true)}>Bearbeiten</button>}
-                  {campaign.status === "scheduled" && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => void act(campaign.id, "pause")}>Pausieren</button>}
-                  {["draft", "scheduled", "paused"].includes(campaign.status) && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => setConfirmCancel(campaign)}>Abbrechen</button>}
+                  {/* H0 P3: the text actions stack under „Bearbeiten“, each on its own line, 24 apart. */}
+                  <div className="ow-textstack">
+                    <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => void open(campaign.id)}>Details</button>
+                    {campaign.status === "scheduled" && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => void act(campaign.id, "pause")}>Pausieren</button>}
+                    {["draft", "scheduled", "paused"].includes(campaign.status) && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" disabled={busy} onClick={() => setConfirmCancel(campaign)}>Abbrechen</button>}
+                  </div>
                 </div>
               </li>))}</ul>
           )}
@@ -309,7 +315,6 @@ export function CampaignsView() {
         <div className="ow-row" style={{ justifyContent: "space-between" }}>
           <span className="ow-row"><button type="button" className="ow-btn ow-btn--secondary" onClick={() => { if (builder.step === 0) { closeBuilder(); } else setBuilder({ ...builder, step: builder.step - 1 }); }}>{builder.step === 0 ? "Abbrechen" : "Zurück"}</button></span>
           <span className="ow-row">
-            {builder.step === 2 && builder.savedId && !dirty && <button type="button" className="ow-btn ow-btn--ghost" onClick={() => { closeBuilder(); reloadList(); }}>Zur Kampagnenliste</button>}
             {builder.step === 2 && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => void saveDraft()} disabled={busy || !okStep0 || !okStep1} aria-busy={busy}>{busy ? "Speichern …" : builder.savedId ? "Entwurf aktualisieren" : "Entwurf speichern"}</button>}
             {builder.step === 2 && builder.savedId && mode !== "disabled" && <button type="button" className="ow-btn ow-btn--primary" disabled={busy || dirty || senderMissing || !okStep0 || !when[builder.savedId]} onClick={() => void act(builder.savedId!, "schedule")}>Planen</button>}
             {builder.step < 2 && <button type="button" className="ow-btn ow-btn--primary" disabled={builder.step === 0 ? !okStep0 : !okStep0 || !okStep1} onClick={() => { const next = builder.step + 1; setBuilder({ ...builder, step: next }); if (next === 2 && preview.state === "idle") void inspect(); }}>Weiter</button>}

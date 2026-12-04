@@ -165,11 +165,9 @@ export function RewardPage({ program, reward, slug }: { program: PublicProgram; 
       {options.some(n => n < floor.least) && <p className="ow-hint">{floor.reason}</p>}
       {pick !== "other" && cost < reward.cost && <p className="ow-hint">Gilt ab dem Speichern für alle Karten.</p>}
       {pick !== "other" && cost > reward.cost && raiseHint}
-      {!priced && pick !== "other" && <div className="ow-row" style={{ justifyContent: "space-between" }}>
-        <button type="button" className="ow-qlink" onClick={() => step.open("name")}>Name ändern</button>
-        {/* One reward must stay that is not ending (LAST_ACTIVE_REWARD). */}
-        {live > 1 && <button type="button" className="ow-qlink" data-danger onClick={() => step.open("archive")}>Prämie archivieren</button>}
-      </div>}
+      {!priced && pick !== "other" && <div><button type="button" className="ow-qlink" onClick={() => step.open("name")}>Name ändern</button></div>}
+      {/* The closing row; one reward must stay that is not ending (LAST_ACTIVE_REWARD). */}
+      {!priced && pick !== "other" && live > 1 && <button type="button" className="ow-qlink" data-danger onClick={() => step.open("archive")}>Prämie archivieren</button>}
     </QuestionForm>
   );
 }

@@ -60,13 +60,12 @@ for (const [action, width] of [["newer", 375], ["remove", 1280], ["discard", 375
     if (shown) await expect.soft(image).toHaveAttribute("src", shown); else await expect.soft(image).toHaveCount(0);
     const expected = action === "newer" ? stored.newer : shown;
     if (action === "discard" || action === "error") {
-      await expect.soft(page.locator(".ow-savestate")).toContainText("Keine Änderungen");
-      await expect.soft(page.getByRole("button", { name: "Kundenkarte speichern", exact: true })).toBeDisabled();
+      await expect.soft(page.locator(".ow-savebar")).toHaveCount(0); // H0 P5: nothing to say, no bar
     } else {
       const saved = page.waitForResponse(r => r.request().method() === "POST" && new URL(r.url()).pathname === "/api/merchant/program/brand"); await page.getByRole("button", { name: "Kundenkarte speichern", exact: true }).click(); expect((await saved).status()).toBe(200); expect(writes).toBe(1);
     }
     expect.soft((await persisted(owner.tenant))[0].logo_data).toBe(expected); expect(await persisted(foreign.tenant)).toEqual(foreign.initial);
-    await page.reload(); if (expected) await expect(image).toHaveAttribute("src", expected); else await expect(image).toHaveCount(0); await expect(page.locator(".ow-savestate")).toContainText("Keine Änderungen");
+    await page.reload(); if (expected) await expect(image).toHaveAttribute("src", expected); else await expect(image).toHaveCount(0); await expect(page.locator(".ow-savebar")).toHaveCount(0);
     expect((await pool.query("SELECT count(*)::int AS n FROM memberships")).rows[0].n).toBe(0); expect((await pool.query("SELECT count(*)::int AS n FROM outbox_jobs")).rows[0].n).toBe(0); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   } finally { await context.close(); }
 });

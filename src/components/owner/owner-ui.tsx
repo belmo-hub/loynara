@@ -85,17 +85,18 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
     return () => { observer.disconnect(); root.style.removeProperty("--ow-savebar-h"); };
   }, [shown]);
   useEffect(() => { const field = document.activeElement; if (shown && field instanceof HTMLElement && field !== document.body) field.scrollIntoView({ block: "nearest" }); }, [shown]);
+  // H0 P5: the bar shows only when there is something to say; at rest there is no „Keine Änderungen“ and no greyed button.
+  if (!shown) return null;
   return (
-    <div ref={bar} className="ow-savebar" data-idle={state === "clean" || undefined}>
+    <div ref={bar} className="ow-savebar">
       <span className="ow-savestate" data-state={state} role="status" aria-live="polite">
         {/* Keyed by state, so each new line fades in (owner.css, Saved); „Gespeichert“ wears a check instead of the dot. */}
-        {state !== "clean" && <>{state === "saved" ? <OwnerIcon name="check" size={16} /> : <span className="ow-dot" aria-hidden="true" />}<span key={state} className="ow-savestate-label">{state === "error" && errorLabel ? errorLabel : state === "dirty" && section ? `${SAVE_LABEL.dirty}: ${section}` : SAVE_LABEL[state]}</span></>}
-        {state === "clean" && <span className="ow-muted">Keine Änderungen</span>}
-        {detail && state !== "clean" && <span className="ow-muted ow-savestate-detail" role={state === "error" ? "alert" : undefined}>{detail}</span>}
+        {state === "saved" ? <OwnerIcon name="check" size={16} /> : <span className="ow-dot" aria-hidden="true" />}<span key={state} className="ow-savestate-label">{state === "error" && errorLabel ? errorLabel : state === "dirty" && section ? `${SAVE_LABEL.dirty}: ${section}` : SAVE_LABEL[state]}</span>
+        {detail && <span className="ow-muted ow-savestate-detail" role={state === "error" ? "alert" : undefined}>{detail}</span>}
       </span>
       <span className="ow-row">
-        {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy || (!alwaysDiscard && (state === "clean" || state === "saved"))}>{discardLabel}</button>}
-        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={asSubmit ? undefined : onSave} disabled={busy || !canSave || state === "clean" || state === "saved"} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
+        {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy || (!alwaysDiscard && state === "saved")}>{discardLabel}</button>}
+        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={asSubmit ? undefined : onSave} disabled={busy || !canSave || state === "saved"} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
       </span>
     </div>
   );
