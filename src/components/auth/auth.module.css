@@ -8,9 +8,9 @@
 .form { display: grid; gap: var(--space-4); }
 .form > button[type="submit"] { margin-top: var(--space-2); }
 
-/* The text action (ui/mix.module.css .link); „Passwort vergessen?“ on the password field's left edge, 12 under it. */
+/* The text action (ui/mix.module.css .link); „Passwort vergessen?“ at the password field's right edge, its 44 target 8 under it (founder, 4 Dec). */
 .forgot, .lone { justify-self: start; display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); color: var(--color-ink); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: var(--radius-sm); }
-.forgot { margin-top: calc(max(-1 * var(--space-3), (1.25rem - var(--target)) / 2) - var(--space-1)); }
+.forgot { justify-self: end; margin-top: calc(var(--space-2) - var(--space-4)); margin-bottom: 0; }
 .forgot:focus-visible, .lone:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Form-level problem: ink text on a faint danger wash, so it reads in both themes and never only by colour. */

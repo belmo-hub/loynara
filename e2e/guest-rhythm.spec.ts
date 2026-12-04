@@ -28,9 +28,9 @@ for (const [name, path, want] of [
   ["Karte wiederfinden", "/recover", { first: 24, tileToTitle: null, titleToLead: 4, form: [24] }],
   ["an unknown card link (an error: the tile)", "/card/not-a-real-card-token-0000000000000000000000000000", { first: 24, tileToTitle: 16, titleToLead: 4, form: [] }],
   ["a page that does not exist (no tile)", "/gibt-es-nicht", { first: 24, tileToTitle: null, titleToLead: 4, form: [] }],
-  // H0: „Passwort vergessen?“ is a text action whose 44 target reaches 12 into each gap, so its box sits 0 under the field
-  // and 12 over the button: its 20 px line is 12 under the field and 24 over the button.
-  ["sign-in", "/login", { first: 24, tileToTitle: null, titleToLead: 4, form: [16, 0, 12] }],
+  // „Passwort vergessen?“ in its pre-H0 place (founder, 4 Dec): its 44 target sits 8 under the field and 24 over the button,
+  // its text about 20 under the field.
+  ["sign-in", "/login", { first: 24, tileToTitle: null, titleToLead: 4, form: [16, 8, 24] }],
 ] as const) {
   test(`${name} keeps the rhythm`, async ({ page }) => {
     await page.goto(path);
