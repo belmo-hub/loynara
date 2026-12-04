@@ -10,5 +10,9 @@ describe("SaveBar", () => {
     // H0 P5: at rest there is nothing to say, so nothing renders: no „Keine Änderungen“, no greyed „Speichern“.
     expect(renderToStaticMarkup(createElement(SaveBar, { state: "clean", section: "Happy Hour", onSave: () => {} }))).toBe("");
     expect(renderToStaticMarkup(createElement(SaveBar, { state: "saved", section: "Happy Hour", onSave: () => {} }))).not.toContain("Happy Hour");
+    // Saved (Design, #426): „Gespeichert“ alone, no greyed „Speichern“ or „Verwerfen“ beside it.
+    const saved = renderToStaticMarkup(createElement(SaveBar, { state: "saved", onSave: () => {}, onDiscard: () => {} }));
+    expect(saved).toContain("Gespeichert");
+    expect(saved).not.toContain("<button");
   });
 });

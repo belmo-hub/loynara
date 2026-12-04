@@ -244,6 +244,8 @@ for (const view of views) for (const scheme of schemes) {
     await goal.fill("Mehr Termine am Vormittag");
     await expect(page.locator(".ow-savebar")).toBeVisible();
     if (view.width >= 1024) expect(await page.evaluate(() => { const bar = document.querySelector(".ow-savebar")!.getBoundingClientRect(), form = document.querySelector("form.ow-card")!.getBoundingClientRect(); return [Math.round(bar.left - form.left), Math.round(bar.right - form.right)]; })).toEqual([0, 0]);
+    // On a phone it is pinned right on top of the tab bar (Design, #426).
+    else expect(await page.evaluate(() => { const bar = document.querySelector<HTMLElement>(".ow-savebar")!, tabs = document.querySelector(".ow-tabs")!.getBoundingClientRect(); return { fixed: getComputedStyle(bar).position, onTabs: Math.round(bar.getBoundingClientRect().bottom - tabs.top) }; })).toEqual({ fixed: "fixed", onTabs: 0 });
     await check(page, "Einrichten, dirty", view);
     // The card studio dirty: „Verwerfen“ is outlined, beside the primary.
     await page.goto("/merchant/program/card");
@@ -251,7 +253,8 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveClass(/ow-btn--secondary/);
     await page.getByRole("button", { name: "Verwerfen" }).click();
     await expect(page.locator(".ow-savebar")).toHaveCount(0);
-    // Every closing row (it ends or deletes the page's object) carries the alert icon: Programm beenden, Prämie archivieren.
+    // Every closing row (it ends or deletes the page's object) carries the alert icon: Programm beenden, Prämie archivieren,
+    // Neuigkeit entfernen.
     for (const path of ["/merchant/settings", `/merchant/program/rewards/${shop.reward}`, "/merchant/program/news"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
