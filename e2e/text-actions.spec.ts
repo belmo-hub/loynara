@@ -239,7 +239,7 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: "Zeit blocken" }).click();
     const block = page.getByRole("dialog", { name: "Zeit blocken" });
     await expect(block).toBeVisible();
-    await expect.poll(() => block.evaluate(el => el.getBoundingClientRect().width / el.offsetWidth)).toBe(1); // landed: no scale left
+    await expect.poll(() => block.evaluate(el => el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth)).toBe(1); // landed: no scale left
     await check(page, "Zeit blocken", view);
     expect(await block.evaluate(el => { const row = el.querySelector(".ow-dialog-actions")!, all = [...row.children].map(b => b.getBoundingClientRect()), box = row.getBoundingClientRect();
       const dismiss = [...row.children].find(b => b.classList.contains("ow-btn--secondary"))!.getBoundingClientRect();
