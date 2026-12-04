@@ -2,7 +2,7 @@ import { mkdir, writeFile, readFile, rm } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { homePage, legalPage, subPage, type LegalFragments } from './template.js';
+import { homePage, legalPage, notFoundPage, subPage, type LegalFragments } from './template.js';
 import { SUB_PAGES } from './src/pages.js';
 import { SITE } from './src/site.js';
 import { RELEASED_GATES } from './src/claims.js';
@@ -26,6 +26,7 @@ await rm(resolve(root, 'assets/modules'), { recursive: true, force: true });
 for (const old of ['assets/app.js', 'assets/boot.js']) await rm(resolve(root, old), { force: true });
 for (const dir of ['', 'impressum', 'datenschutz']) await mkdir(resolve(root, dir), { recursive: true });
 await writeFile(resolve(root, 'index.html'), homePage());
+await writeFile(resolve(root, '404.html'), notFoundPage());
 await writeFile(resolve(root, 'impressum/index.html'), legalPage('impressum', legal));
 await writeFile(resolve(root, 'datenschutz/index.html'), legalPage('datenschutz', legal));
 for (const p of SUB_PAGES) { await mkdir(resolve(root, '.' + p.path), { recursive: true }); await writeFile(resolve(root, '.' + p.path, 'index.html'), subPage(p)); }
@@ -33,6 +34,7 @@ await writeFile(resolve(root, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: 
 await writeFile(resolve(root, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">`+`<url><loc>${SITE.origin}/</loc></url>${SUB_PAGES.map(p => `<url><loc>${SITE.origin}${p.path}</loc></url>`).join('')}${missing.includes('impressum') ? '' : `<url><loc>${SITE.origin}/impressum/</loc></url>`}${missing.includes('datenschutz') ? '' : `<url><loc>${SITE.origin}/datenschutz/</loc></url>`}</urlset>`);
 await writeFile(resolve(root, '_headers'), `/*
   Cache-Control: public, max-age=0, must-revalidate, no-transform
+  Strict-Transport-Security: max-age=300
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
