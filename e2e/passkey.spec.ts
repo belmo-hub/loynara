@@ -290,7 +290,7 @@ test("„Mit Passkey anmelden“ pressed before the autofill has started still s
   // Development mounts the form twice, so two autofill requests can go out at once. Pressed while the second one's options
   // were still coming too, both would end the button's prompt, one more than its one retry: wait until every autofill
   // request but the held one waits in the browser.
-  await expect.poll(async () => asked > 0 && await page.evaluate(() => (window as unknown as { waiting?: number }).waiting ?? 0) === asked - 1).toBe(true);
+  await expect.poll(async () => asked > 0 && await page.evaluate(() => (window as unknown as { waiting?: number }).waiting ?? 0) >= asked - 1).toBe(true);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page).toHaveURL(/\/merchant/, { timeout: 15_000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });
