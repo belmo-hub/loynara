@@ -141,7 +141,7 @@ the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, a
   | Customer, sign-in, invite | 48 | 48 | 44: the card's small inline actions („Karte aktualisieren“, the link copy) |
   | Dialogs and sheets | the area's | 48 | none |
 
-  Text actions (below) keep a 44 target that adds no height; the Kasse's is 16 with a 56 target (`margin-block: -18px`).
+  Text actions (below) keep a 44 target that adds no height; the Kasse's is 16 with a 56 target (`margin-block: calc((1.25rem - var(--target-cashier)) / 2)`, −18 at 100 %).
 
   System pages take their area's primary: root not-found, error and global-error 48, the Kasse error 56, the owner
   error and not-found 52. The Apple and Google Wallet badges keep their own artwork's 52.
@@ -184,7 +184,7 @@ Place:
   back link and the legal footer stand on the grey ground.
 - **P2.** It starts on its container's text edge, never centred or indented by button padding; a row's action may stand
   at the row's end, a page-head action at the end of the title line.
-- **P3.** One that belongs to a button row stands under it, never beside the primary; several stack 24 apart. One that
+- **P3.** One that belongs to a button row stands under it, never beside the primary; several stack with 24 between their lines, so their 44 targets just touch. One that
   belongs to a field stands under the field's hint, on its left edge.
 - **P4.** Measured on its 20 px line: 12 to what it belongs to (the button, field hint, chips or ticket content above),
   otherwise the container's gap (24 between groups in a panel, 16 between page blocks); the panel padding as the last

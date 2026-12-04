@@ -214,13 +214,13 @@ export function EmailSheet({ token, shop, status, reload, open, onClose }: { tok
     <p className={styles.text} tabIndex={-1} data-focus><strong>Adresse entfernen?</strong> Deine Karte bleibt nutzbar.</p>
     {status.marketingEmail && <p className={styles.muted}>Nachrichten von {shop.shop} bekommst du dann auch nicht mehr.</p>}
     <p className={styles.muted}>Ohne Adresse kannst du die Karte nicht mehr per E-Mail wiederfinden.</p>
-    <Button variant="danger" size="sm" loading={busy} onClick={() => void run(async () => { await apiJson(url, { method: "DELETE" }); setStep("view"); }, "Adresse entfernt.")}>Adresse entfernen</Button>
-    <Button variant="secondary" size="sm" disabled={busy} onClick={() => setStep("view")}>Abbrechen</Button>
+    <Button variant="danger" loading={busy} onClick={() => void run(async () => { await apiJson(url, { method: "DELETE" }); setStep("view"); }, "Adresse entfernt.")}>Adresse entfernen</Button>
+    <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>Abbrechen</Button>
   </div>;
   else if (step === "change" || !status.contactPresent) body = <>
     {!status.contactPresent && <p className={styles.muted}>{marketing ? `${shop.shop} sagt dir Bescheid, wenn deine Prämie bereitliegt oder du länger nicht da warst. Freiwillig: Deine Karte funktioniert ohne E-Mail genauso.` : "Mit einer bestätigten E-Mail-Adresse findest du deine Karte wieder, falls du diesen Link verlierst."}</p>}
     {open && <AddressForm token={token} shop={shop} consent={marketing} onSent={onSent} />}
-    {step === "change" && <Button variant="secondary" size="sm" onClick={() => setStep("view")}>Abbrechen</Button>}
+    {step === "change" && <Button variant="secondary" onClick={() => setStep("view")}>Abbrechen</Button>}
   </>;
   else if (!status.emailVerified) {
     // An unconfirmed address: the typed address right after sending in this sheet, masked on every later view.

@@ -400,6 +400,9 @@ test.describe("cashier on phones", () => {
       await page.locator(".cashier-award-now").click();
       await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
       await dockSettled(page);
+      // H0: on the typed path „Rückgängig“ is the Kasse text action at the field row's end: on the field's middle, 12 clear of it.
+      expect(await page.evaluate(() => { const field = document.querySelector("#cashier-code")!.getBoundingClientRect(), undo = [...document.querySelectorAll("form button")].find(b => b.textContent === "Rückgängig")!.getBoundingClientRect();
+        return { middle: Math.abs((field.top + field.bottom) / 2 - (undo.top + undo.bottom) / 2) <= 1, clear: undo.left - field.right >= 12 }; }), `balance ${balance}`).toEqual({ middle: true, clear: true });
       expect(Math.abs((await at()).dock - open.dock), `balance ${balance}`).toBeLessThanOrEqual(4); // 2.625 DPR rounding
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `balance ${balance}: no page scroll`).toBeLessThanOrEqual(0);
     }

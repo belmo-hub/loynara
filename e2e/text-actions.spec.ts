@@ -64,6 +64,14 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     const text = textBox(el);
     const icon = el.querySelector("svg"); const start = icon && icon.getBoundingClientRect().left < text.left ? icon.getBoundingClientRect().left : text.left;
     if (Math.abs(start - left) > 1 && Math.abs(box.right - right) > 1) faults.push({ label, why: `text at ${Math.round(start)}, container edge ${Math.round(left)}` });
+    // P3: never beside a filled or outlined button on its line.
+    const line = { top: box.top + parseFloat(style.marginTop) * -1, bottom: box.bottom + parseFloat(style.marginBottom) };
+    for (const other of holder.querySelectorAll<HTMLElement>(":scope > a, :scope > button")) {
+      if (other === el) continue;
+      const os = getComputedStyle(other), ob = other.getBoundingClientRect();
+      const filled = !clear(os.backgroundColor) || (parseFloat(os.borderTopWidth) > 0 && !clear(os.borderTopColor));
+      if (filled && ob.height && ob.top < line.bottom - 1 && ob.bottom > line.top + 1) faults.push({ label, why: `beside the button „${other.innerText.trim().slice(0, 30)}“` });
+    }
     // It lives in a container (a panel, sheet, dialog or save bar: a filled or outlined box) or a page head, never on the ground.
     let boxed = false;
     for (let up = el.parentElement; up && up !== document.body && !boxed; up = up.parentElement) {
@@ -140,7 +148,7 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: "Noch einen Termin buchen" }).click();
     await expect(page.getByRole("heading", { name: "Meine Termine" })).toBeVisible();
     await check(page, "booking step 1 with Meine Termine", view);
-    for (const path of ["/login", "/register", "/forgot-password"]) {
+    for (const path of ["/login", "/register", "/forgot-password", "/gibt-es-nicht"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
       await check(page, path, view);
