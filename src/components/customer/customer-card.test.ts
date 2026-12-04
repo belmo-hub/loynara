@@ -372,9 +372,9 @@ describe("ENG-130 placement kept by the rebuild (Reviewer N-2)", () => {
 });
 
 describe("the booking entry under the code (audit H1, booking design §5)", () => {
-  it("puts the Termin block right after the code, before „Letzte Aktivität“ and the notices", () => {
-    const out = renderToStaticMarkup(h(CustomerCard, { ...base, qrSrc: "/qr.png", onAppleWallet: () => {}, booking: h("section", { id: "termin" }), notices: h("section", { id: "consent-panel" }) }));
-    const order = ["customer-qr-panel", 'id="termin"', "wallet-add--apple", "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
+  it("puts the Termin block after the code, Wallet and refresh, before „Letzte Aktivität“ and the notices", () => {
+    const out = renderToStaticMarkup(h(CustomerCard, { ...base, qrSrc: "/qr.png", onAppleWallet: () => {}, onRefresh: () => {}, booking: h("section", { id: "termin" }), notices: h("section", { id: "consent-panel" }) }));
+    const order = ["customer-qr-panel", "wallet-add--apple", "Karte aktualisieren", 'id="termin"', "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
     expect(order.every(index => index > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
