@@ -484,6 +484,7 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-dialog-actions .ow-btn { min-height: 48px; }
 /* Stacked at the dialog's full width (DESIGN.md › Actions): the leading action on top, the outlined dismiss last. */
 .ow-dialog-actions > * { flex: 1 1 100%; }
+.ow-stack + .ow-record { margin-top: calc(var(--space-6) - var(--space-2)); } /* the dialog body's 8 and 16: the record 24 under the action stack */
 
 @media (prefers-reduced-motion: reduce) {
   .owner-app *, .owner-app *::before, .owner-app *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -669,7 +670,8 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-seg.ow-seg--chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-ink); }
 .ow-studio-preview > * { max-width: 100%; }
 /* The sticky preview ends with „Mehr dazu“: focused, it scrolls the page to the studio's end, where the column comes loose
-   from under the save bar (its 44 target no longer adds height, so the column stays stuck behind the bar otherwise). */
+   from under the save bar (its 44 target no longer adds height, so the column stays stuck behind the bar otherwise). 100vh:
+   the browser clamps it to the page's end, and any fixed number fails once the preview grows. */
 .ow-studio-preview .ow-more > summary { scroll-margin-bottom: 100vh; }
 
 /* Icon+label segmented buttons */
