@@ -204,7 +204,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <ol class="steps3"><li><div><b>Anfrage senden</b>Du schickst die vorbereitete E-Mail ab.</div></li><li><div><b>Wir melden uns</b>Und stimmen einen Termin mit dir ab.</div></li><li><div><b>Start an deinem Tresen</b>Wir richten Karte und Schild mit dir ein.</div></li></ol>
       <p class="mail">Oder direkt: E-Mail an <a href="mailto:${SITE.supportEmail}">${SITE.supportEmail}</a></p>
     </div>
-    <form class="form" id="rq" novalidate tabindex="-1">
+    <form class="form" id="rq" action="mailto:${SITE.supportEmail}" method="post" enctype="text/plain" novalidate tabindex="-1">
       <h3>Anfrage vorbereiten</h3>
       <label for="rq-shop">Geschäft<input id="rq-shop" name="shop" autocomplete="organization" maxlength="120" required aria-describedby="rq-err"></label>
       <p class="err" id="rq-err">Bitte gib den Namen deines Geschäfts ein.</p>

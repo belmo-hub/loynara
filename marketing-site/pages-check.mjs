@@ -43,7 +43,17 @@ for (const path of paths.slice(0, 3)) {
   const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: reflow at 200 % text ${z}`); checks++;
   await ctx.close();
 }
+// 200 % browser zoom on a 390 px phone leaves 195 CSS px, also with the reduced-motion stills and without JavaScript (the <noscript> stills); the legal h1 at 320 px.
+// No page may scroll sideways (Design, 4 Dec).
+for (const path of [...paths, '/impressum/', '/datenschutz/', '/404.html']) {
+  for (const [w, reduced, js] of [[195, false, true], [195, true, true], [195, false, false], [195, true, false], [320, false, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 422 }, isMobile: true, hasTouch: true, javaScriptEnabled: js, reducedMotion: reduced ? 'reduce' : 'no-preference' }); const page = await ctx.newPage();
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at ${w} px${reduced ? ' reduced motion' : ''}${js ? '' : ' without JavaScript'} ${z}`); checks++;
+    await ctx.close();
+  }
+}
 // Without JavaScript the pages are complete (they ship no script).
 for (const path of paths.slice(0, 3)) { const ctx = await browser.newContext({ javaScriptEnabled: false }); const page = await ctx.newPage(); await page.goto(base + path); assert.ok((await page.locator('details').count()) >= 5); assert.ok(await page.locator('a[href^="mailto:"]').count() >= 1); checks++; await ctx.close(); }
 await browser.close();
-console.log(`PASS: ${checks} supporting-page checks (${paths.length} pages incl. home × ${widths.length} widths, reduced motion, keyboard, 200 % text, no JavaScript). Screens: ${out}`);
+console.log(`PASS: ${checks} supporting-page checks (${paths.length} pages incl. home × ${widths.length} widths, reduced motion, keyboard, 200 % text, 195 px zoom width, no JavaScript). Screens: ${out}`);

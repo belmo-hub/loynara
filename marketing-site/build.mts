@@ -39,7 +39,7 @@ await writeFile(resolve(root, '_headers'), `/*
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=()
-  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action mailto:; frame-ancestors 'none'
 `);
 const { brandCss: finalBrandCss } = await import('./src/final-parts.js');
 await writeFile(resolve(root, 'styles.css'), (await readFile(resolve(here, 'design/d.css'), 'utf8')) + '\n' + finalBrandCss() + '\n' + (RELEASED_GATES.bookingLive ? await readFile(resolve(here, 'design/booking.css'), 'utf8') : ''));
@@ -47,9 +47,9 @@ const homeCss = await readFile(resolve(here, 'design/home.css'), 'utf8');
 await writeFile(resolve(root, 'home.css'), homeCss);
 // Without script the scroll scene cannot advance and the shop chips cannot switch: <noscript> loads the reduced-motion
 // stills unconditionally and shows every shop card.
-const stills = homeCss.match(/^@media \(prefers-reduced-motion:reduce\)\{\n([\s\S]*?)\n\}$/m), stillsPhone = homeCss.match(/^@media \(prefers-reduced-motion:reduce\) and \(max-width:1023px\)\{(.*)\}$/m);
-if (!stills || !stillsPhone) throw new Error('design/home.css: the reduced-motion rules of the scene were not found.');
-await writeFile(resolve(root, 'home-static.css'), `${stills[1]}\n@media (max-width:1023px){${stillsPhone[1]}.chips{display:none}.shops .shop:not(.show){display:flex}}\n`);
+const stills = homeCss.match(/^@media \(prefers-reduced-motion:reduce\)\{\n([\s\S]*?)\n\}$/m), stillsPhone = homeCss.match(/^@media \(prefers-reduced-motion:reduce\) and \(max-width:1023px\)\{(.*)\}$/m), stillsTiny = homeCss.match(/^@media \(prefers-reduced-motion:reduce\) and \(max-width:299px\)\{(.*)\}$/m);
+if (!stills || !stillsPhone || !stillsTiny) throw new Error('design/home.css: the reduced-motion rules of the scene were not found.');
+await writeFile(resolve(root, 'home-static.css'), `${stills[1]}\n@media (max-width:1023px){${stillsPhone[1]}.chips{display:none}.shops .shop:not(.show){display:flex}}\n@media (max-width:299px){${stillsTiny[1]}}\n`);
 
 // Design-direction prototypes: only with MARKETING_CONCEPTS=true, never in a public build, never in the sitemap.
 for (const dir of ['concepts', 'concept-a', 'concept-b', 'concept-c']) await rm(resolve(root, dir), { recursive: true, force: true });

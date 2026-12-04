@@ -12,3 +12,4 @@
   .step.dark{background:var(--field);color:var(--on-field);border-radius:var(--r-xl);padding:48px}
   .step.dark>div:first-child p{color:var(--on-field-2)!important}
 @media (max-width:1023px){.step{grid-template-columns:1fr;gap:28px}.step.dark{padding:28px 20px}.chips{display:none}.shops .shop:not(.show){display:flex}}
+@media (max-width:299px){.step{grid-template-columns:minmax(0,1fr)}.still{zoom:.66}.still .ex{font-size:calc(14px / .66)}}

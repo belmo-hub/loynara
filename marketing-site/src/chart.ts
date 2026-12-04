@@ -24,7 +24,7 @@ export function plot({ points, top, tickStep, active, geometry: g = WIDE }: Plot
   for (let m = 0; m <= months; m += g.xStep) xs += `<text class="tick" x="${f(X(m))}" y="${g.height - 24}" text-anchor="middle">${m}</text>`;
   xs += `<text class="axis-title" x="${g.left + plotW(g) / 2}" y="${g.height - 4}" text-anchor="middle">Monate</text>`;
   const line = (key: 'baseline' | 'scenario') => points.map((p, i) => `${i ? 'L' : 'M'}${f(X(p.month))} ${f(Y(p[key]))}`).join(' ');
-  const area = `${points.map((p, i) => `${i ? 'L' : 'M'}${f(X(p.month))} ${f(Y(p.scenario))}`).join(' ')} ${[...points].reverse().map(p => `L${f(X(p.month))} ${f(Y(p.baseline))}`).join(' ')} Z`;
+  const area = `${points.map((p, i) => `${i ? 'L' : 'M'}${f(X(p.month))} ${f(Y(p.scenario))}`).join(' ')} ${points.toReversed().map(p => `L${f(X(p.month))} ${f(Y(p.baseline))}`).join(' ')} Z`;
   let marker = '';
   if (active !== null && points[active]) {
     const p = points[active], x = X(p.month);
