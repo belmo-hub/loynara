@@ -558,4 +558,4 @@ p.fine,.res-note{max-width:38em}
 #inhaber .clip-box{background:var(--deep)}
 [data-clip]:not([hidden]) + .scene-visual{display:none}
 /* Page to page: the home page's cross-fade (home.css --t-ui, --ease), only when motion is welcome. */
-@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:220ms;animation-timing-function:cubic-bezier(.23,1,.32,1)}}
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:cubic-bezier(.23,1,.32,1)}}

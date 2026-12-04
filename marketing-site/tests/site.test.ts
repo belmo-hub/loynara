@@ -171,7 +171,7 @@ test('NFC is live: the tap comes first and the QR code always stays the fallback
 test('page to page is a short cross-fade in both stylesheets, and only when motion is welcome', () => {
   for (const f of ['home.css', 'd.css']) {
     const css = readFileSync(resolve(import.meta.dirname, '../design', f), 'utf8');
-    assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{@view-transition\{navigation:auto\}::view-transition-group\(root\)\{animation-duration:(var\(--t-ui\)|220ms);/, f);
+    assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{@view-transition\{navigation:auto\}::view-transition-group\(root\),::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:(var\(--t-ui\)|220ms);/, f);
     assert.equal(css.match(/@view-transition/g)?.length, 1, `${f}: never outside the motion query`);
   }
 });
