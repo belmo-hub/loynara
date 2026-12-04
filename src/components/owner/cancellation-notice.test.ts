@@ -20,6 +20,25 @@ const confirmed = { cancellationEndDate: "2026-11-30", cancellationConfirmed: tr
 const requested = { cancellationEndDate: "2026-10-31", cancellationConfirmed: false };
 
 describe("the end-date notice", () => {
+  it("offers the owner „Kündigung zurücknehmen“ right in the notice while the end is still ahead (sales review 14, Design 3 Dec)", () => {
+    expect(notice(confirmed)).toContain(">Kündigung zurücknehmen</button>");
+    expect(notice(requested, "2026-10-10T10:00:00Z")).toContain(">Kündigung zurücknehmen</button>");
+    expect(notice({ ...confirmed, role: "manager" })).not.toContain("Kündigung zurücknehmen");
+    expect(notice({ ...confirmed, hiddenSurfaces: ["cancellation"] })).not.toContain("Kündigung zurücknehmen");
+    expect(notice(confirmed, "2026-12-02T10:00:00Z")).not.toContain("Kündigung zurücknehmen");
+  });
+  it("adds no empty outcome line to the notice before there is an outcome (Design, 3 Dec)", () => {
+    expect(notice(confirmed)).not.toMatch(/<p[^>]*role="status"[^>]*><\/p>/);
+  });
+  it("writes a success in the muted tone and only a failure in the error colour", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/owner/cancellation-notice.tsx", "utf8");
+    expect(source).toContain('className={undo === "failed" ? "ow-error" : "ow-muted"}');
+  });
+  it("sends the withdrawal itself: withdraw true, for this programme (a false would be read as a repeated cancellation)", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/owner/cancellation-notice.tsx", "utf8");
+    expect(source).toContain('postJson("/api/merchant/program/cancel", { programSlug: me.programSlug, withdraw: true })');
+  });
+
   it("shows nothing without a cancellation", () => {
     expect(notice({})).toBe("");
     expect(notice({ cancellationEndDate: null })).toBe("");

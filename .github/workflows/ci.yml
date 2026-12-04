@@ -273,8 +273,9 @@ jobs:
       # the phone the cashier holds; same Chrome-only limit as the shop search spec.
       - name: Start the till specs with fresh rate limits
         run: psql -h 127.0.0.1 -p 54459 -U looplocal -d looplocal -v ON_ERROR_STOP=1 -q -c "DELETE FROM rate_limits"
+      # cancellation-undo (sales review 14) sets up shops of its own too, so it runs here after the reset.
       - name: Run the till specs
-        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/fast-counter.spec.ts
+        run: npx playwright test --config=playwright.returning.config.ts --project=desktop-chrome e2e/fast-counter.spec.ts e2e/cancellation-undo.spec.ts
       - name: Run the till phone spec
         run: npx playwright test --config=playwright.returning.config.ts --project=mobile-pixel-7 e2e/cashier.mobile.spec.ts
       - *app-log

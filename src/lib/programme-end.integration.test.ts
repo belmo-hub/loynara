@@ -7,7 +7,7 @@ import { award, redeem, reverseEntry } from "./loyalty";
 import { DerivedTapKeyProvider, deriveTagKeys, parseMaster } from "./nfc-keys";
 import { sdmFor } from "./nfc-test-support";
 import { processSecureTap } from "./secure-tap";
-import { enroll, getCard, getMerchantContext } from "./product";
+import { enroll, getCard, getMerchantContext, getPublicProgram } from "./product";
 import { addStaff, nfcFixture } from "./nfc-test-db";
 import { endDueProgrammes, endedCardShop, endProgramme, operatorProgramme, PROGRAMME_END_ACTOR, programmeEnded, requestCancellation, withdrawCancellation } from "./programme-end";
 import { GET as exportGet } from "@/app/api/card/[token]/export/route";
@@ -67,10 +67,13 @@ describe("owner request and withdrawal", () => {
     const f = await shop();
     const now = at("2026-10-10T10:00:00Z");
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-10-31", confirmed: true });
+    // The join page names the confirmed date (sales review 14), and drops it once withdrawn.
+    expect((await getPublicProgram(f.program.slug)).endsOn).toBe("2026-10-31");
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now: at("2026-10-22T10:00:00Z") })).toEqual({ endDate: "2026-10-31", confirmed: true });
     expect((await programme(f.program.id)).cancellationEndDate).toBe("2026-10-31");
     expect(await withdrawCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: null });
     expect((await programme(f.program.id)).cancellationEndDate).toBeNull();
+    expect((await getPublicProgram(f.program.slug)).endsOn).toBeUndefined();
   });
 
   it("moves the end to the next month under the minimum notice, keeps it when repeated, and the owner can still withdraw", async () => {
