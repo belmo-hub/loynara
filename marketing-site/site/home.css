@@ -434,3 +434,5 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
 .plate-still{--plw:200px;margin-top:-40px}
 .note .ic.ic-green{background:var(--tone-green)}
 .mini small.mt-8{margin-top:8px}.tile .draw .ex.mt-22{margin-top:22px}
+/* Page to page: a short cross-fade instead of a hard cut, only when motion is welcome. d.css carries the same rule. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root){animation-duration:var(--t-ui);animation-timing-function:var(--ease)}}
