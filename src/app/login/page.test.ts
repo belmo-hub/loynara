@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ session: null as object | null }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
@@ -36,11 +36,12 @@ describe("login after the confirmation link", () => {
 
 // Sign-up closed on 4 Dec: the no-access line leads to the website's request form, as an inline text link.
 describe("login while sign-up is closed", () => {
-  beforeEach(() => { state.session = null; delete process.env.PUBLIC_REGISTRATION_ENABLED; });
+  beforeEach(() => { state.session = null; vi.stubEnv("PUBLIC_REGISTRATION_ENABLED", "false"); });
+  afterEach(() => { vi.unstubAllEnvs(); });
 
-  it("links the no-access sentence to the request form on the website, and offers no /register", async () => {
+  it("follows the no-access sentence with a „Demo anfragen“ link to the request form on the website, and offers no /register", async () => {
     const html = (await render({})).replaceAll("<!-- -->", "");
-    expect(html).toMatch(/<p class="[^"]*note[^"]*">Noch keinen Zugang\? <a class="[^"]*link[^"]*" href="https:\/\/getloynara\.com\/#anfrage">Loynara richtet ihn gemeinsam mit dir ein\.<\/a><\/p>/);
+    expect(html).toMatch(/<p class="[^"]*note[^"]*">Noch keinen Zugang\? Loynara richtet ihn gemeinsam mit dir ein\. <a class="[^"]*link[^"]*" href="https:\/\/getloynara\.com\/#anfrage">Demo anfragen<\/a><\/p>/);
     expect(html).not.toContain("/register");
   });
 });

@@ -155,7 +155,7 @@ export function LoginForm({ registrationOpen, next = null, verified = false }: {
         {passkeys ? <Button variant="secondary" block loading={passkeyBusy} disabled={!ready} onClick={() => void signInWithPasskey()}>{passkeyBusy ? "Passkey wird geprüft …" : "Mit Passkey anmelden"}</Button> : null}
         <p className={styles.note}>{registrationOpen
           ? <>Noch kein Konto? <Link className={styles.link} href={withInviteReturn("/register", next)}>Konto erstellen</Link></>
-          : <>Noch keinen Zugang? <a className={styles.link} href="https://getloynara.com/#anfrage">Loynara richtet ihn gemeinsam mit dir ein.</a></>}</p>
+          : <>Noch keinen Zugang? Loynara richtet ihn gemeinsam mit dir ein. <a className={styles.link} href="https://getloynara.com/#anfrage">Demo anfragen</a></>}</p>
       </div>
       <LegalLinks />
     </div>
