@@ -5,11 +5,12 @@
 .muted { margin: 0; font-size: var(--text-14); line-height: 1.5; color: var(--color-ink-muted); text-wrap: pretty; }
 .text { margin: 0; line-height: 1.5; text-wrap: pretty; }
 .form { display: grid; gap: var(--space-3); }
-.actions { display: grid; gap: var(--space-2); justify-items: stretch; }
+.actions { display: grid; gap: var(--space-3); justify-items: stretch; } /* a text action's line 12 under the button (H0 P4) */
 .sent { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; }
 .sent svg { margin-top: 0; margin-top: calc((1lh - 20px) / 2); color: var(--color-ink-muted); }
 .error { composes: message from "./motion.module.css"; margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-danger); }
 .row { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-bg); }
+.row .actions + button { margin-top: var(--space-1); } /* a second stacked text action: 24 between the lines, the targets touch */
 .row strong { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .on { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-success); }
 .off { margin: 0; font-size: var(--text-14); color: var(--color-ink-muted); }
