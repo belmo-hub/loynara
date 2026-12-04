@@ -30,6 +30,8 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   const block = (el: Element) => { let p = el.parentElement!; while (/^(inline|contents)$/.test(getComputedStyle(p).display)) p = p.parentElement!; return p; };
   const textBox = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); const rects = [...r.getClientRects()].filter(b => b.width && b.height); return rects.length ? { left: Math.min(...rects.map(b => b.left)), right: Math.max(...rects.map(b => b.right)) } : el.getBoundingClientRect(); };
   const kasse = location.pathname.startsWith("/cashier");
+  // Still on the ground until PR 2 of H0 moves them (into the ticket, the top back link, the done panel).
+  const FLOATING = ["Zurück zur Karte", "Karte aktualisieren", "Gesperrt: 1 Kunde"];
   const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview], [class*=Preview], .ow-cardline";
   for (const el of document.querySelectorAll<HTMLElement>("a[href], button, summary")) {
     const box = el.getBoundingClientRect(), style = getComputedStyle(el);
@@ -62,6 +64,13 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     const text = textBox(el);
     const icon = el.querySelector("svg"); const start = icon && icon.getBoundingClientRect().left < text.left ? icon.getBoundingClientRect().left : text.left;
     if (Math.abs(start - left) > 1 && Math.abs(box.right - right) > 1) faults.push({ label, why: `text at ${Math.round(start)}, container edge ${Math.round(left)}` });
+    // It lives in a container (a panel, sheet, dialog or save bar: a filled or outlined box) or a page head, never on the ground.
+    let boxed = false;
+    for (let up = el.parentElement; up && up !== document.body && !boxed; up = up.parentElement) {
+      const us = getComputedStyle(up);
+      boxed = up.matches("header, .ow-pagehead, [role=dialog], dialog") || !clear(us.backgroundColor) || (parseFloat(us.borderTopWidth) > 0 && !clear(us.borderTopColor) && parseFloat(us.borderLeftWidth) > 0);
+    }
+    if (!boxed && !FLOATING.includes(label)) faults.push({ label, why: "on the page ground, outside a container" });
   }
   return faults;
 }) as Promise<Fault[]>;
@@ -117,6 +126,8 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();
     await check(page, "booking step 1", view);
     await page.getByRole("button", { name: /Haarschnitt/ }).click();
+    await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
+    await check(page, "booking step 2", view);
     await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
     await check(page, "booking step 3", view);
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();

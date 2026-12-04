@@ -98,7 +98,7 @@ export function NewAppointmentDialog({ day, services, onClose, onBooked }: { day
       {/* Seen only narrow; the short label carries the same words for a screen reader, so they are read once. */}
       {picked && <p className="ow-caller-summary" aria-hidden="true">{when}</p>}</>}>
       <div className="ow-row" style={{ justifyContent: "space-between" }}><p className="ow-hint" translate="no">Karte {card.cardLocator}</p>
-        <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => { setCard(null); setPicked(null); setError(""); }} disabled={busy}>Andere Karte</button></div>
+        <button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => { setCard(null); setPicked(null); setError(""); }} disabled={busy}>Andere Karte</button></div>
       <div className="ow-field"><label htmlFor="bn-name">Name</label><input id="bn-name" className="ow-input" autoComplete="off" maxLength={60} value={name} onChange={event => setName(event.target.value)} data-autofocus /></div>
       {services.length === 0 ? <><p>Lege zuerst eine Leistung an, dann kannst du Termine eintragen.</p><div><Link className="ow-btn ow-btn--secondary" href="/merchant/termine/einrichten">Leistung anlegen</Link></div></> : <>
         {services.length > 1 && <div className="ow-field"><label htmlFor="bn-service">Leistung</label><select id="bn-service" className="ow-select" value={serviceId} onChange={event => choose({ serviceId: event.target.value })}>{services.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>}

@@ -264,10 +264,11 @@ html:has(.ow-subnav) { scroll-padding-top: 49px; }
 form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min-height: 52px; }
 .ow-btn--sm { min-height: 44px; min-width: 44px; padding: 0 var(--space-3); font-size: var(--text-14); border-radius: var(--radius-pill); }
 .ow-link { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.ow-link--block { display: inline-flex; align-items: center; min-height: 44px; }
+.ow-link--block { display: inline-flex; align-items: center; min-height: var(--target); }
 /* The text action (DESIGN.md › Actions; ui/mix.module.css .link): ink 14/720, underlined, no fill, border or side padding,
    on its container's text edge; the 44 target reaches into the gaps and adds no height. Icon-only ghosts and the stepper keep theirs. */
 .ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink:not([data-danger]), .ow-link--block, .ow-board-textbtn, .ow-add, .owner-app .ow-more > summary { display: inline-flex; justify-self: start; align-self: flex-start; align-items: center; justify-content: flex-start; gap: var(--space-1); min-width: 0; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-ink); font: inherit; font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); text-align: start; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; transition: color var(--dur-press) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.ow-row > .ow-btn--ghost:not(.ow-btn--icon) { align-self: center; } /* at a row's end, on the row's middle */
 :is(.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink, .ow-add) svg { flex: none; width: 1.15em; height: 1.15em; }
 @media (hover: hover) and (pointer: fine) { :is(.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink:not([data-danger]), .ow-link--block, .ow-board-textbtn, .ow-add, .ow-more > summary):hover:not(:disabled) { background: none; color: var(--color-action); } }
 .ow-chip { display: flex; width: fit-content; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-14); font-weight: var(--weight-strong); background: var(--color-fill); color: var(--color-ink-muted); }

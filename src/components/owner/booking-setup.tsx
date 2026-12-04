@@ -368,7 +368,7 @@ function HoursEditor({ id, days, onChange, error }: { id: string; days: Day[]; o
                 <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm ow-btn--icon" aria-label={`${WEEKDAYS[index]} ohne Pause`} onClick={() => setDay(index, { breakStart: "", breakEnd: "" })}><OwnerIcon name="close" size={20} /></button>
               </div> : null}
               {problem && <span className="ow-error">{problem}</span>}
-              <div className="ow-row" style={{ gap: "var(--space-2)" }}>
+              <div style={{ display: "grid", rowGap: "var(--space-1)" }}>{/* stacked text actions, 24 line to line */}
                 {!day.breakStart && !day.breakEnd && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => setDay(index, { breakStart: "13:00", breakEnd: "13:30" })}>Pause hinzufügen</button>}
                 {index === first && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => onChange(days.map(other => other.open ? { ...day } : other))}>Für alle Tage übernehmen</button>}
               </div>
