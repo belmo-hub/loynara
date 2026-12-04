@@ -173,6 +173,7 @@ test('forced colours: buttons, chips and panels keep an edge; the pressed chip d
   const block = home.slice(home.indexOf('@media (forced-colors:active){'));
   assert.match(block, /\.btn,\.menu,\.chips button\{border:2px solid ButtonText\}/);
   assert.match(block, /\.chips button\[aria-pressed="true"\]\{forced-color-adjust:none;background:Highlight;color:HighlightText;/);
-  for (const sel of ['.phone', '.plate', '.tile', '.sliders', '.pcard', '.form']) assert.ok(block.includes(sel), sel);
-  assert.match(d, /@media \(forced-colors:active\)\{\.phone,\.lcard,\.price-card,\.owner-card\{border:2px solid CanvasText\}/);
+  assert.match(block, /\.bars i\{background:CanvasText\}/, 'the example chart keeps its bars');
+  for (const sel of ['.phone', '.plate', '.tile', '.sliders', '.pcard', '.form', '.av']) assert.ok(block.includes(sel), sel);
+  assert.match(d, /@media \(forced-colors:active\)\{\.phone,\.lcard,\.price-card,\.owner-card,\.avatar\{border:2px solid CanvasText\}/);
 });
