@@ -241,12 +241,18 @@ for (const view of views) for (const scheme of schemes) {
     const goal = page.getByLabel(/Dein Ziel/);
     await expect(goal).toBeVisible();
     await expect(page.locator(".ow-savebar")).toHaveCount(0);
-    await goal.fill("Mehr Termine am Vormittag");
+    await goal.fill(`Mehr Termine am Vormittag ${Date.now()}`); // the earlier views saved theirs
     await expect(page.locator(".ow-savebar")).toBeVisible();
     if (view.width >= 1024) expect(await page.evaluate(() => { const bar = document.querySelector(".ow-savebar")!.getBoundingClientRect(), form = document.querySelector("form.ow-card")!.getBoundingClientRect(); return [Math.round(bar.left - form.left), Math.round(bar.right - form.right)]; })).toEqual([0, 0]);
     // On a phone it is pinned right on top of the tab bar (Design, #426).
     else expect(await page.evaluate(() => { const bar = document.querySelector<HTMLElement>(".ow-savebar")!, tabs = document.querySelector(".ow-tabs")!.getBoundingClientRect(); return { fixed: getComputedStyle(bar).position, onTabs: Math.round(bar.getBoundingClientRect().bottom - tabs.top) }; })).toEqual({ fixed: "fixed", onTabs: 0 });
     await check(page, "Einrichten, dirty", view);
+    // Saved: the status alone, and the focus that pressed „Speichern“ lands on it, not on the page (Design and Reviewer, #426).
+    await page.getByRole("button", { name: "Speichern", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".ow-savestate")).toContainText("Gespeichert");
+    await expect(page.locator(".ow-savebar button")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("ow-savestate"))).toBe(true);
     // The card studio dirty: „Verwerfen“ is outlined, beside the primary.
     await page.goto("/merchant/program/card");
     await page.getByLabel("Geschäftsname").fill("Synthetic Salon Neu");

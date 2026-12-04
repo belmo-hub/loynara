@@ -85,9 +85,13 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
     return () => { observer.disconnect(); root.style.removeProperty("--ow-savebar-h"); };
   }, [shown]);
   useEffect(() => { const field = document.activeElement; if (shown && field instanceof HTMLElement && field !== document.body) field.scrollIntoView({ block: "nearest" }); }, [shown]);
-  // After a save the buttons go; focus moves to the status line, so it is not lost with them.
-  const status = useRef<HTMLSpanElement>(null);
-  useEffect(() => { if (state === "saved" && bar.current?.contains(document.activeElement)) status.current?.focus(); }, [state]);
+  // After a save pressed here the buttons go: focus moves to the status line, so it is not lost with them. „Speichern“ is
+  // disabled while saving, which already drops focus, so the press is remembered instead of reading the active element.
+  const status = useRef<HTMLSpanElement>(null), pressed = useRef(false);
+  useEffect(() => {
+    if (state === "saved" && pressed.current) status.current?.focus();
+    if (state !== "saving") pressed.current = false;
+  }, [state]);
   // H0 P5: the bar shows only when there is something to say; at rest there is no „Keine Änderungen“ and no greyed button.
   if (!shown) return null;
   return (
@@ -100,7 +104,7 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
       {/* Saved (Design, #426): the status alone, „Gespeichert“ with its check, until the next edit. */}
       {state !== "saved" && <span className="ow-row">
         {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy}>{discardLabel}</button>}
-        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={asSubmit ? undefined : onSave} disabled={busy || !canSave} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
+        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={() => { pressed.current = true; if (!asSubmit) onSave?.(); }} disabled={busy || !canSave} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
       </span>}
     </div>
   );
