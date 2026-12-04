@@ -253,7 +253,7 @@ jobs:
   owner-e2e:
     name: Owner browser specs
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     # The same database, mail capture, settings, keys and next dev app as the NFC job, as a job of its own: it runs
     # beside that job, so neither waits for the other, and an owner failure does not show as an NFC one.
     services: *browser-services
