@@ -104,10 +104,11 @@ test('every invented shop and every drawing with figures is marked as an example
   assert.match(home, /<p class="ex">Beispielzahlen · Buchungen pro Tag, sonntags geschlossen<\/p>/);
   assert.ok((home.match(/Beispiel/g) ?? []).length >= 16);
 });
-test('offer: what is included, Wallet messages stay outlook, nothing is sent from this page', () => {
+test('offer: what is included, Wallet messages and win-back included (founder, 4 Dec), nothing is sent from this page', () => {
   const offer = section('preis', 'fragen');
   assert.match(offer, /49 € pro Monat und Standort/);
-  for (const x of ['Stempel- oder Punktekarte mit deinen Prämien', 'NFC-Antippen und QR-Einstieg am Tresen', 'Bestätigung durch dein Team, mit Rollen', 'Apple Wallet auf Wunsch. Nachrichten zeigen wir als Ausblick und vereinbaren sie gesondert', 'Empfehlungen und Willkommen-zurück-Bonus', 'Happy Hour bei Punkten nach Einkaufswert, Geburtstags-Bonus mit Apple Wallet', 'Überblick, wie viele wiederkommen', 'Kunden, Karten und dein Team kosten nichts extra']) assert.ok(offer.includes(x), x);
+  for (const x of ['Stempel- oder Punktekarte mit deinen Prämien', 'NFC-Antippen und QR-Einstieg am Tresen', 'Bestätigung durch dein Team, mit Rollen', 'Apple Wallet auf Wunsch, mit Nachrichten an Kunden, die zugestimmt haben', 'Empfehlungen und Willkommen-zurück-Bonus', 'Happy Hour bei Punkten nach Einkaufswert, Geburtstags-Bonus mit Apple Wallet', 'Überblick, wie viele wiederkommen', 'Kunden, Karten und dein Team kosten nichts extra']) assert.ok(offer.includes(x), x);
+  for (const m of text.match(/[^.]*(?:Nachricht|zurück)[^.]*\./g) ?? []) assert.doesNotMatch(m, /Ausblick|gesondert|Pilotangebot|nicht Teil/, m);
   assert.equal((home.match(/<details><summary>/g) ?? []).length, 7, 'seven FAQ disclosures');
   assert.doesNotMatch(text, /Jetzt senden|Nachricht senden|Kampagne starten|wurde gesendet|zugestellt/i);
   assert.match(text, /Loynara ist keine Kassenanbindung und kein Bezahlsystem\./);
@@ -182,7 +183,7 @@ test('NFC is live: the tap comes first and the QR code always stays the fallback
   const mentions = text.match(/[^.?]*NFC[^.?]*[.?]/g) ?? [];
   assert.ok(mentions.length > 0 && mentions.every(m => !/Ausblick|vorbereitet/.test(m)), mentions.join(' | '));
   assert.match(text, /Und wenn ein Handy kein NFC kann\? Dann scannt dein Kunde den QR-Code\. Er öffnet dieselbe Karte und bleibt immer als Alternative\./);
-  for (const m of text.match(/[^.?]*Wallet[^.?]*[.?]/g) ?? []) assert.match(m, /Ausblick|auf Wunsch|\?$/, m);
+  for (const m of text.match(/[^.?]*Wallet[^.?]*[.?]/g) ?? []) { assert.match(m, /auf Wunsch|\?$/, m); assert.doesNotMatch(m, /Ausblick|automatisch|Nachricht senden/, m); }
   assert.doesNotMatch(text, /Google Wallet/);
 });
 test('forced colours: buttons, chips and panels keep an edge; the pressed chip draws its own pair instead of the text backplate', () => {
