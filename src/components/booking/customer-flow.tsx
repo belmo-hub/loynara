@@ -20,7 +20,7 @@ import { defaultTerms, durationLabel, missedPhrase } from "../owner/booking-setu
 import { addDays } from "@/lib/booking/time";
 import { BookingPush } from "./booking-push";
 import { Reveal } from "../customer/reveal";
-import { TOO_MANY_BOOKINGS, attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
+import { TOO_MANY_BOOKINGS, attemptKey, lateBooking, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
 
 type Step = "service" | "day" | "time" | "confirm" | "done";
 type Enabled = Extract<BookingView, { enabled: true }>;
@@ -265,7 +265,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
     {view.blocked ? null : step === "done" && result ? <section className={`${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{result.status === "requested" ? (moving ? "Verschoben und angefragt" : "Angefragt") : moving ? "Verschoben" : "Dein Termin ist fix"}: {result.service.name}, {formatWhen(result.start, tz)} bei {result.staff.name}</h2>
       {result.status === "requested" ? <p className={card.muted}>Das Geschäft bestätigt dir {moving ? "die neue Zeit" : "den Termin"}. Ohne Bestätigung verfällt die Anfrage nach dem Termin.</p> : null}
-      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? "Absagen geht bis zum Termin, zählt dann als kurzfristig." : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
+      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? lateBooking(view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
       {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" className={styles.edge} onClick={reset}>Noch einen Termin buchen</Button>}
@@ -320,7 +320,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         </div>}
         <div className={styles.after}>{submitBlocked ? problemBlock : <Button block loading={busy} onClick={() => void submit(slot.start, key)}>{moving ? "Hierhin verschieben" : "Termin buchen"}</Button>}</div>
         <div className={styles.fine}>
-          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? "Die kostenlose Absagefrist ist für diese Zeit schon vorbei. Absagen geht trotzdem, zählt dann als kurzfristig." : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
+          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? lateBooking(view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
           {/* Design r3: the house Disclosure (Reveal: rows 0fr → 1fr), with a real button that says whether it is open. */}
           <button type="button" className={styles.rulesToggle} aria-expanded={rulesOpen} aria-controls="booking-rules" onClick={() => setRulesOpen(open => !open)}>Regeln des Geschäfts<ChevronDown size={20} aria-hidden="true" /></button>
           <Reveal open={rulesOpen} gap="var(--space-2)"><div id="booking-rules" className={styles.rulesBody}>
@@ -380,7 +380,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
             <Button variant="secondary" size="sm" autoFocus onClick={closeConfirm}>Behalten</Button>
           </div>
         </div> : <>
-          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}>Verschieben ging bis {formatWhen(a.cancelDeadline, tz)}. Ruf kurz im Geschäft an.</p> : null}
+          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}>{a.bookedLate ? lateBooking(view.shop.maxReschedulesPerMonth) : `Verschieben ging bis ${formatWhen(a.cancelDeadline, tz)}. Ruf kurz im Geschäft an.`}</p> : null}
           {a.canReschedule && onMove && view.reschedulesLeft === 0 ? <p className={card.muted}>Diesen Monat hast du schon {view.shop.maxReschedulesPerMonth}-mal verschoben. Sag ab und buch neu.</p> : null}
           <div className={styles.actions}>
             {a.canReschedule && onMove && view.reschedulesLeft > 0 ? <Button variant="secondary" size="sm" onClick={() => onMove(a)}>Verschieben</Button> : null}

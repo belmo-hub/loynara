@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate } from "./booking-format";
+import { attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
 
 describe("booking display helpers", () => {
   it("formats in the shop's zone, across the DST change", () => {
@@ -22,5 +22,11 @@ describe("booking display helpers", () => {
 
   it("makes a key the booking route accepts", () => {
     expect(attemptKey()).toMatch(/^[0-9a-f-]{32,36}$/);
+  });
+
+  it("states the late-booking rule forward, with no date", () => {
+    expect(lateBooking(2)).toBe("Kurzfristig gebucht: Verschieben geht online nicht mehr. Absagen geht bis zum Termin.");
+    expect(lateBooking(0)).toBe("Kurzfristig gebucht: Absagen geht bis zum Termin.");
+    for (const line of [lateBooking(2), lateBooking(0)]) expect(line).not.toMatch(/\d/);
   });
 });

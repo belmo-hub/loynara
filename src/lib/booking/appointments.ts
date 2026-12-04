@@ -56,6 +56,9 @@ export function assertTransition(current: string, expected: string, to: string, 
 }
 
 export const isLateCancel = (start: Date, deadlineHours: number, now: Date) => now.getTime() >= start.getTime() - deadlineHours * HOUR;
+// The guest never had the free window if the booking, or its last move, came after the deadline (audit H4).
+export const bookedLate = (start: Date, deadlineHours: number, createdAt: Date, rescheduledAt: Date[]) =>
+  isLateCancel(start, deadlineHours, new Date(Math.max(createdAt.getTime(), ...rescheduledAt.map(t => t.getTime()))));
 export const rescheduleAllowed = (countThisMonth: number, max: number) => countThisMonth < max;
 export const blocksAfterNoShow = (noShowsIn12Months: number, threshold: number) => threshold > 0 && noShowsIn12Months >= threshold;
 
@@ -169,6 +172,7 @@ function customerView(row: Row, now: Date) {
     id: a.id, status: a.status, start: start.toISOString(), durationMin: a.durationMin, priceMinor: a.priceMinor,
     service: { id: a.serviceId, name: row.serviceName }, staff: { id: a.staffId, name: row.staffName },
     rescheduleCount: a.rescheduleCount, lateCancel: a.lateCancel, canCancel: open && start > now, canReschedule: open && now < deadline && row.maxReschedules > 0, cancelDeadline: deadline.toISOString(),
+    bookedLate: bookedLate(start, row.deadlineHours, a.createdAt, a.rescheduledAt),
   };
 }
 
