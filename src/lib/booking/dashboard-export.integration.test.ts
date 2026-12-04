@@ -5,7 +5,7 @@ import { formatCardLocator } from "@/lib/card-locator";
 import { getCustomerExport, getMerchantCsv } from "@/lib/export";
 import { getMerchantAnalytics } from "@/lib/merchant-analytics";
 import { book, transition } from "./appointments";
-import { bookingShop, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, withBookingDatabase } from "./test-fixture";
 
 withBookingDatabase();
 type Shop = Awaited<ReturnType<typeof bookingShop>>;
@@ -23,7 +23,7 @@ async function seed(shop: Shop, start: Date, status: string, extra: { priceMinor
 }
 
 it("reports the Termin figures of the selected location, list prices apart from cashier-confirmed amounts", async () => {
-  const shop = await bookingShop({ programType: "points" });
+  const shop = await bookingShop({ programType: "points", timezone: noonZone() });
   const now = new Date(Math.floor(Date.now() / 900_000) * 900_000);
   const doneStart = new Date(now.getTime() - 2 * DAY);
   const { appointment } = await book({ token: shop.card.cardToken, serviceId: shop.serviceId, start: doneStart, customerName: "Mia", idempotencyKey: randomUUID() }, new Date(doneStart.getTime() - DAY));
