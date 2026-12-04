@@ -3,6 +3,8 @@
 
 :root{--canvas:#EEF0EF;--paper:#FFFFFF;--ink:#17291F;--muted:#58645C;--brand:#245D47;--deep:#143D2E;--soft:#E6EEDF;--warm:#9E4B2D;--line:#DCE0D6;--on-dark:#CFE0D5;--gut:20px;--max:1160px;--b-dark:#143D2E;--b-mid:#245D47;--b-accent:#F4DDD0;--b-soft:#E6EEDF}
 @media (min-width:900px){:root{--gut:40px}}
+/* Page to page: the home page's cross-fade (home.css --t-ui, --ease), only when motion is welcome. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:cubic-bezier(.23,1,.32,1)}}
 *,*::before,*::after{box-sizing:border-box}
 [hidden]{display:none!important}
 html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:84px}
@@ -557,8 +559,6 @@ p.fine,.res-note{max-width:38em}
 .clip-wide video{max-width:600px}
 #inhaber .clip-box{background:var(--deep)}
 [data-clip]:not([hidden]) + .scene-visual{display:none}
-/* Page to page: the home page's cross-fade (home.css --t-ui, --ease), only when motion is welcome. */
-@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:220ms;animation-timing-function:cubic-bezier(.23,1,.32,1)}}
 
 [data-brand="wald"]{--b-dark:#143D2E;--b-mid:#245D47;--b-accent:#F4DDD0;--b-soft:#E6EEDF}.sw-wald{--sw:#143D2E}
 [data-brand="terrakotta"]{--b-dark:#7A3320;--b-mid:#A8472B;--b-accent:#FBE6D6;--b-soft:#F6E4DA}.sw-terrakotta{--sw:#7A3320}

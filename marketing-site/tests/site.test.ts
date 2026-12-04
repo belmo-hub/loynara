@@ -157,6 +157,13 @@ test('robustness CSS: solid header fallback, prefixed blur, print shows every ta
   assert.doesNotMatch(css, /color-mix\(/);
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
+test('page to page is a short cross-fade in both stylesheets, and only when motion is welcome', () => {
+  for (const f of ['home.css', 'd.css']) {
+    const css = readFileSync(resolve(import.meta.dirname, '../design', f), 'utf8');
+    assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{@view-transition\{navigation:auto\}::view-transition-group\(root\),::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:(var\(--t-ui\)|220ms);/, f);
+    assert.equal(css.match(/@view-transition/g)?.length, 1, `${f}: never outside the motion query`);
+  }
+});
 test('NFC is live: the tap comes first and the QR code always stays the fallback; Apple Wallet on request, never Google Wallet (set only after the physical NFC acceptance passed in production)', () => {
   const head = home.slice(0, home.indexOf('</head>'));
   assert.match(head, /property="og:description" content="[^"]*Antippen oder QR-Code, ohne App/, 'social metadata names the tap and the QR code');
@@ -167,11 +174,4 @@ test('NFC is live: the tap comes first and the QR code always stays the fallback
   assert.match(text, /Und wenn ein Handy kein NFC kann\? Dann scannt dein Kunde den QR-Code\. Er öffnet dieselbe Karte und bleibt immer als Alternative\./);
   for (const m of text.match(/[^.?]*Wallet[^.?]*[.?]/g) ?? []) assert.match(m, /Ausblick|auf Wunsch|\?$/, m);
   assert.doesNotMatch(text, /Google Wallet/);
-});
-test('page to page is a short cross-fade in both stylesheets, and only when motion is welcome', () => {
-  for (const f of ['home.css', 'd.css']) {
-    const css = readFileSync(resolve(import.meta.dirname, '../design', f), 'utf8');
-    assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{@view-transition\{navigation:auto\}::view-transition-group\(root\),::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:(var\(--t-ui\)|220ms);/, f);
-    assert.equal(css.match(/@view-transition/g)?.length, 1, `${f}: never outside the motion query`);
-  }
 });

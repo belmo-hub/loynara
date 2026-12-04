@@ -30,6 +30,8 @@ body{font-size-adjust:.54;font-family:Manrope,system-ui,sans-serif;color:var(--i
 a{color:inherit;text-underline-offset:3px}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
 .on-field :focus-visible{outline-color:var(--on-field)}
+/* Page to page: a short cross-fade instead of a hard cut, only when motion is welcome. d.css carries the same rule. */
+@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:var(--t-ui);animation-timing-function:var(--ease)}}
 .skip{position:absolute;left:16px;top:-80px;z-index:60;background:var(--surface);padding:12px 20px;border-radius:var(--pill);font-weight:720;text-decoration:none}
 .skip:focus{top:12px}
 .wrap{max-width:var(--max);margin:0 auto;padding:0 var(--gutter)}
@@ -434,5 +436,3 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
 .plate-still{--plw:200px;margin-top:-40px}
 .note .ic.ic-green{background:var(--tone-green)}
 .mini small.mt-8{margin-top:8px}.tile .draw .ex.mt-22{margin-top:22px}
-/* Page to page: a short cross-fade instead of a hard cut, only when motion is welcome. d.css carries the same rule. */
-@media (prefers-reduced-motion:no-preference){@view-transition{navigation:auto}::view-transition-group(root),::view-transition-old(root),::view-transition-new(root){animation-duration:var(--t-ui);animation-timing-function:var(--ease)}}
