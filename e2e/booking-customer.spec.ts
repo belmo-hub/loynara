@@ -39,6 +39,8 @@ test("a guest books from the card in under a minute, moves it, sees it on the ca
   const entry = page.getByRole("link", { name: "Termin buchen" });
   await expect(entry).toBeVisible();
   await expect(page.locator(".card-booking-next")).toHaveCount(0);
+  // Audit H1: the entry sits under the code, above „Letzte Aktivität“ and any ask.
+  expect((await entry.boundingBox())!.y).toBeLessThan((await page.getByRole("heading", { name: "Letzte Aktivität" }).boundingBox())!.y);
   await shot(page, "01-card-before");
 
   await entry.click();

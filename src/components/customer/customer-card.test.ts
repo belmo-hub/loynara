@@ -371,6 +371,24 @@ describe("ENG-130 placement kept by the rebuild (Reviewer N-2)", () => {
   });
 });
 
+describe("the booking entry under the code (audit H1, booking design §5)", () => {
+  it("puts the Termin block after the code, Wallet and refresh, before „Letzte Aktivität“ and the notices", () => {
+    const out = renderToStaticMarkup(h(CustomerCard, { ...base, qrSrc: "/qr.png", onAppleWallet: () => {}, onRefresh: () => {}, booking: h("section", { id: "termin" }), notices: h("section", { id: "consent-panel" }) }));
+    const order = ["customer-qr-panel", "wallet-add--apple", "Karte aktualisieren", 'id="termin"', "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
+    expect(order.every(index => index > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+  it("leaves a card without booking exactly as it was", () => {
+    expect(renderToStaticMarkup(h(CustomerCard, { ...base, booking: null }))).toBe(renderToStaticMarkup(h(CustomerCard, base)));
+  });
+  it("is fed from the card page's booking slot, not from the notices", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/card-client.tsx", "utf8");
+    const notices = source.slice(source.indexOf("const notices = <>"), source.indexOf("</>;", source.indexOf("const notices = <>")));
+    expect(notices).not.toContain("<CardBooking");
+    expect(source).toContain("booking={<CardBooking token={token} />}");
+  });
+});
+
 describe("the guest's asks after a booking (sales review 12)", () => {
   it("lists the e-mail panels first and the private-link notice after them, its button still an explicit click", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/card-client.tsx", "utf8");

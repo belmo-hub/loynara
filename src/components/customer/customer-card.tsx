@@ -65,6 +65,8 @@ export type CustomerCardProps = {
   locale?: "de" | "fr";
   /** The programme's last day (already formatted): stated first on the card, with what still works until then (ENG-075). */
   endsOn?: string;
+  /** „Nächster Termin“ and „Termin buchen“, under the code, Wallet and refresh, so nothing tappable above it moves when it opens (audit H1, Design 4 Dec); nothing while booking is off. */
+  booking?: ReactNode;
   /** Binding prompts and errors from the card page, shown right under the code (the code comes first at the counter). */
   notices?: ReactNode;
   /** ENG-100: changes waiting for their date, one line each under the card (W31, W45, W46, W58); a long new rule is
@@ -193,6 +195,7 @@ export function CustomerCard(props: CustomerCardProps) {
         <Button variant="quiet" size="sm" className={styles.refreshButton} icon={<RotateCw key={turn} size={20} className={turn ? styles.turn : undefined} />} onClick={() => { setTurn(turn + 1); props.onRefresh?.(); }} loading={props.refreshing}>{props.refreshing ? t.refreshing : t.refresh}</Button>
         {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
       </div> : null}
+      {props.booking}
 
       {/* What the visit brought comes before any ask (sales review 12, Design 3 Dec): card, „Letzte Aktivität“, then the notices. */}
       <Section name="activity" title={t.activity} className="customer-activity">
