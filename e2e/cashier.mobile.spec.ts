@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { smallTargets } from "./support/targets";
 import { pool } from "../src/db";
 import { signUp } from "./support/sign-up";
+import { dockSettled } from "./support/dock";
 
 // The counter on phones: dark whatever the system setting, nothing sideways, text at least 14 px, every control at
 // least 44 px, the booking button 64 px in the dock, and "Gebucht" there at once, without movement, its badge popping in.
@@ -16,23 +17,6 @@ async function scanCode() {
     [demo.programSlug]);
   return rows[0].scan_code;
 }
-
-/** Waits until the dock stands still: no finite animation running in the page's main or on the dock, and its top
- *  the same 100 ms apart (capped at 3 s). Right after a card opens the dock is still settling (e.g. 529.7, 529.1, 529),
- *  so a top read at once can sit a few px off where it ends up. */
-const dockSettled = (page: Page) => page.evaluate(async () => {
-  const moving = () => document.getAnimations().some(animation => {
-    const target = (animation.effect as KeyframeEffect | null)?.target;
-    return animation.playState === "running" && animation.effect?.getComputedTiming().iterations !== Infinity && target instanceof Element && target.closest("main, [data-dock]") !== null;
-  });
-  let last = NaN;
-  for (const started = performance.now(); performance.now() - started < 3_000;) {
-    await new Promise(done => setTimeout(done, 100));
-    const top = document.querySelector("[data-dock]")!.getBoundingClientRect().top;
-    if (top === last && !moving()) return;
-    last = top;
-  }
-});
 
 async function signIn(page: Page) {
   const origin = new URL(test.info().project.use.baseURL!).origin;
