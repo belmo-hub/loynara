@@ -236,9 +236,11 @@ test("data that takes a placeholder's place fades in without a rise, and a new p
   const held = new Promise<void>(done => { release = done; });
   // The page's own read (the shell needs none of it), so the screen stands with its placeholders until it answers. The
   // seed shop is below Ergebnisse' data gate (sales review 13): served open, so the figures replace the placeholders.
+  // These routes only read; maxRetries resends once on ECONNRESET, when Playwright's keep-alive pool hands out a socket
+  // the dev server has just dropped.
   await page.route(/\/api\/merchant\/analytics\?/, async route => {
     await held;
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
   });
   await page.goto("/merchant/actions");
@@ -296,7 +298,7 @@ test("below the data gate, a slow read never shows the period switch or row plac
   const pattern = /\/api\/merchant\/analytics\?/;
   await page.route(pattern, async route => {
     await held;
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response, json: { ...await response.json(), gate: { open: false, bookings: 3, needed: 20, days: 14, opensOn: null } } });
   });
   try {
@@ -353,7 +355,7 @@ test("a segmented control's pill slides after a pointer pick and not after keybo
   // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
   const pattern = /\/api\/merchant\/analytics\?/;
   await page.route(pattern, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
   });
   try {
@@ -390,7 +392,7 @@ test("reduced motion: nothing arrives, slides, grows or loops", async () => {
   // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
   const pattern = /\/api\/merchant\/analytics\?/;
   await page.route(pattern, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
   });
   try {
@@ -422,7 +424,7 @@ test("a cold load: content that replaces an inner placeholder shows at .4 first,
       // A read still in flight when the page moves on is cut off (ECONNRESET in CI): that one is dropped, not a test fault.
       // A server that really fails leaves the screen without its content, which the checks below catch.
       if (!answers.has(key)) {
-        try { const response = await route.fetch(); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
+        try { const response = await route.fetch({ maxRetries: 1 }); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
         catch { await route.abort().catch(() => undefined); return; }
       }
       if (delay > 0) await new Promise(done => setTimeout(done, delay));

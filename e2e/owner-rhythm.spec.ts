@@ -20,7 +20,7 @@ test.beforeAll(async ({ browser }) => {
   page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   // The seed shop is below Ergebnisse' data gate (sales review 13): served open, so the rhythm is measured on the full page.
   await page.route(/\/api\/merchant\/analytics\?/, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
   });
   await page.goto("/login");
