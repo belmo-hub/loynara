@@ -1,11 +1,12 @@
 "use client";
 
-import { ChevronDown, ChevronLeft } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiJson } from "../client-api";
 import { Badge } from "../ui/badge";
 import { Button, buttonClassName } from "../ui/button";
+import { BackLink } from "../ui/back-link";
 import { CustomerShell } from "../ui/customer-shell";
 import { TextField } from "../ui/field";
 import { Skeleton } from "../ui/skeleton";
@@ -257,7 +258,11 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         {problem.retry && slot ? <Button variant="secondary" size="sm" loading={busy} onClick={() => void submit(slot.start, key)}>Noch mal versuchen</Button> : null}
         {problem.pick || problem.nextFree ? <Button variant="secondary" size="sm" onClick={pickAgain}>Andere Zeit wählen</Button> : null}
       </div> : null;
-  return <CustomerShell brandColor={view.shop.brandColor} header={header} footer={<LegalLinks newTab />}>
+  // H0 (Design, Marketing 4 Dec): the screen's one back link, top left. Step 1 and Meine Termine go back to the card; steps 2–4
+  // call back(), which walks this visit's history, so the link, the browser's Back and the iPhone swipe stay in step.
+  const backLink = step === "done" ? null : step === "service" ? <BackLink href={`/card/${encodeURIComponent(token)}`}>Treuekarte</BackLink>
+    : <BackLink onClick={back}>{step === "day" && moving ? "Nicht verschieben" : "Zurück"}</BackLink>;
+  return <CustomerShell brandColor={view.shop.brandColor} header={header} back={backLink} footer={<LegalLinks newTab />}>
     {view.blocked ? <p className={notice.notice} role="status">{PAUSED}</p> : null}
 
     {inProgress ? null : mine}
@@ -269,6 +274,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
       {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" onClick={reset}>Noch einen Termin buchen</Button>}
+      {mine}
     </section> : <section key={step} className={`booking-flow ${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <div className={styles.head}>
         <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{step === "service" && atLimit ? "Mehr Termine gehen gerade nicht" : moving && step === "day" ? "Neuen Tag wählen" : { service: "Leistung wählen", day: "Tag wählen", time: "Uhrzeit wählen", confirm: moving ? "Verschieben prüfen" : "Termin prüfen", done: "" }[step]}</h2>
@@ -333,13 +339,11 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
       </> : null}
 
       {problem && !(step === "confirm" && submitBlocked) ? problemBlock : null}
+      {/* D3 (Design, 22 Nov; H0): while a booking runs, „Meine Termine“ folds to one line at the step's foot, inside its panel. */}
+      {inProgress ? mine : null}
 
-      {step !== "service" ? <Button variant="quiet" size="sm" icon={<ChevronLeft size={16} />} onClick={back}>{step === "day" && moving ? "Nicht verschieben" : "Zurück"}</Button> : null}
     </section>}
 
-    {/* D3 (Design, 22 Nov): while a booking runs, the step comes first and „Meine Termine“ folds to one line under it. */}
-    {inProgress ? mine : null}
-    {step === "done" ? null : <p className={card.links}><Link href={`/card/${encodeURIComponent(token)}`}>Zurück zur Karte</Link></p>}
   </CustomerShell>;
 }
 
@@ -363,7 +367,8 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
     finally { setBusy(false); }
   }
 
-  const panel = <section className={`booking-mine ${mix.panel} ${mix.pad}`} aria-labelledby="booking-mine-title">
+  // Folded, it lives inside the step's or the done panel, so it is no panel of its own there.
+  const panel = <section className={collapsed ? `booking-mine ${styles.mineIn}` : `booking-mine ${mix.panel} ${mix.pad}`} aria-labelledby="booking-mine-title">
     <h2 id="booking-mine-title" ref={title} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>Meine Termine</h2>
     {/* Design r3: the cancel's status line sits under the heading; the row it names leaves „Zuletzt“ for this visit. */}
     {cancelled ? <p className={`${card.muted} ${styles.arrive}`} role="status">{cancelled.text}</p> : null}
@@ -400,7 +405,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
   if (!view.upcoming.length && !cancelled) return null;
   // Design r3: folded under the step, „ansehen“ opens the panel in the house Disclosure (Reveal), and closes it again.
   return <>
-    {view.upcoming.length ? <p className={styles.mineLine}><Button variant="quiet" size="sm" aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · {expanded ? "ausblenden" : "ansehen"}</Button></p> : null}
-    <Reveal open={expanded || !view.upcoming.length} gap="var(--space-4)"><div id="booking-mine">{panel}</div></Reveal>
+    {view.upcoming.length ? <p className={styles.mineLine}><button type="button" className={styles.rulesToggle} aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · {expanded ? "ausblenden" : "ansehen"}<ChevronDown aria-hidden="true" /></button></p> : null}
+    <Reveal open={expanded || !view.upcoming.length} gap="var(--space-3)"><div id="booking-mine">{panel}</div></Reveal>
   </>;
 }

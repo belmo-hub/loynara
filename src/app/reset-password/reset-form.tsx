@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { CircleAlert } from "lucide-react";
 import { AuthShell } from "@/components/ui/auth-shell";
+import { BackLink } from "@/components/ui/back-link";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { TextField } from "@/components/ui/field";
@@ -60,11 +61,10 @@ export function ResetForm() {
     </div>
   </AuthShell>;
 
-  if (state === "expired") return <AuthShell>
+  if (state === "expired") return <AuthShell back={<BackLink href="/login">Anmeldung</BackLink>}>
     <div key="expired" ref={page} className={styles.page}>
       <PageHeader title="Dieser Link gilt nicht mehr." description="Er läuft nach einer Stunde ab und funktioniert nur einmal." />
       <Link href="/forgot-password" className={buttonClassName({ block: true })}>Neuen Link anfordern</Link>
-      <p className={styles.note}><Link className={styles.lone} href="/login">Zurück zur Anmeldung</Link></p>
     </div>
   </AuthShell>;
 

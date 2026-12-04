@@ -34,7 +34,8 @@
 .headTitle { margin: 0; font-size: var(--text-14); line-height: 20px; font-weight: var(--weight-body); color: var(--color-ink-muted); }
 
 /* D3: the shop's rules under the button as one disclosure; the folded „Meine Termine“ line sits on the content edge. */
-.mineLine { margin: 0; }
+.mineLine { margin: var(--space-3) 0 0; } /* 24 under the panel's last line (its 12 gap and 12 here) */
+.mineIn { display: grid; gap: var(--space-3); }
 .rulesToggle { composes: link from "../ui/mix.module.css"; }
 .rulesToggle svg { transition: transform var(--dur-press) var(--ease-out); }
 .rulesToggle[aria-expanded="true"] svg { transform: rotate(180deg); }

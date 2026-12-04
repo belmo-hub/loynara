@@ -30,15 +30,15 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   const block = (el: Element) => { let p = el.parentElement!; while (/^(inline|contents)$/.test(getComputedStyle(p).display)) p = p.parentElement!; return p; };
   const textBox = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); const rects = [...r.getClientRects()].filter(b => b.width && b.height); return rects.length ? { left: Math.min(...rects.map(b => b.left)), right: Math.max(...rects.map(b => b.right)) } : el.getBoundingClientRect(); };
   const kasse = location.pathname.startsWith("/cashier");
-  // Still on the ground until PR 2 of H0 moves them (into the ticket, the top back link, the done panel).
-  const FLOATING = ["Zurück zur Karte", "Karte aktualisieren", "Gesperrt: 1 Kunde"];
+  // Design's after keeps the day view's blocked-customers link under the page head.
+  const FLOATING = ["Gesperrt: 1 Kunde"];
   const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview], [class*=Preview], .ow-cardline";
   for (const el of document.querySelectorAll<HTMLElement>("a[href], button, summary")) {
     const box = el.getBoundingClientRect(), style = getComputedStyle(el);
     const label = (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 40);
     if (!label || !box.width || style.visibility === "hidden" || el.closest(SKIP) || el.closest("dialog:not([open]), [hidden], [inert]")) continue;
     if (!clear(style.backgroundColor) || (parseFloat(style.borderTopWidth) > 0 && !clear(style.borderTopColor))) continue;
-    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton)/.test(String(el.className)) || el.matches("[data-danger]")) continue;
+    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton|back)/.test(String(el.className)) || el.matches("[data-danger]")) continue;
     const ink = probe(el.parentElement!, "color", "var(--color-ink)");
     if (style.display === "inline") {
       const parentSize = getComputedStyle(el.parentElement!).fontSize;
@@ -74,6 +74,12 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   }
   return faults;
 }) as Promise<Fault[]>;
+
+/** The screen's back links: at most one, top left on the gutter, above everything but the shell's head. */
+const backLinks = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a[class*=__back], button[class*=__back], .ow-back")].filter(el => el.getClientRects().length).map(el => {
+  const box = el.getBoundingClientRect(), main = document.querySelector("main")!.getBoundingClientRect(), heading = document.querySelector("main h1, main h2, header h1");
+  return { label: el.innerText.trim(), first: !heading || box.bottom <= heading.getBoundingClientRect().top + 1, gutter: Math.abs(el.querySelector("svg path")!.getBoundingClientRect().left - main.left - parseFloat(getComputedStyle(document.querySelector("main")!).paddingLeft)) <= 1 }; // the path's box, its 1 px stroke half outside
+}));
 
 const views = [{ width: 390, height: 844 }, { width: 1280, height: 800 }] as const;
 const schemes = ["light", "dark"] as const;
@@ -125,6 +131,7 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto(`/card/${card}/termin`);
     await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();
     await check(page, "booking step 1", view);
+    expect(await backLinks(page)).toEqual([{ label: "Treuekarte", first: true, gutter: true }]);
     await page.getByRole("button", { name: /Haarschnitt/ }).click();
     await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
     await check(page, "booking step 2", view);
@@ -133,13 +140,30 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
     await expect(page.getByLabel("Dein Name")).toBeVisible();
     await check(page, "booking step 4", view);
+    // The top link and the browser's Back walk the same steps (the link calls the flow's history-backed back()).
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
+    await page.getByRole("button", { name: "Zurück", exact: true }).click();
+    await expect(page.getByText("3 von 4")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("2 von 4")).toBeVisible();
+    await page.goForward(); await page.goForward();
+    await expect(page.getByLabel("Dein Name")).toBeVisible();
     await page.getByLabel("Dein Name").fill("Mia");
     await page.getByRole("button", { name: "Termin buchen" }).click();
     await expect(page.getByRole("button", { name: "Noch einen Termin buchen" })).toBeVisible();
     await check(page, "booking success", view);
+    expect(await backLinks(page), "none on the success panel: „Zur Karte“ is its primary").toEqual([]);
     await page.getByRole("button", { name: "Noch einen Termin buchen" }).click();
     await expect(page.getByRole("heading", { name: "Meine Termine" })).toBeVisible();
     await check(page, "booking step 1 with Meine Termine", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Treuekarte"]);
+    await expect(page.getByRole("link", { name: "Zurück zur Karte" })).toHaveCount(0);
+    for (const [path, label] of [["/forgot-password", "Anmeldung"], ["/reset-password", "Anmeldung"], ["/login", null]] as const) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      expect(await backLinks(page), path).toEqual(label ? [{ label, first: true, gutter: true }] : []);
+      await expect(page.getByRole("link", { name: "Zurück zur Anmeldung" })).toHaveCount(0);
+    }
     for (const path of ["/login", "/register", "/forgot-password"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();

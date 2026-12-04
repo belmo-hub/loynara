@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, CalendarClock, Check, ChevronRight, Clock, Gift, Hourglass, Medal, Minus, RefreshCw, RotateCw, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CalendarClock, Check, ChevronRight, Clock, Gift, Hourglass, Medal, Minus, RefreshCw, RotateCw, TriangleAlert, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { CustomerExportLink } from "@/components/customer-export-link";
@@ -188,13 +188,14 @@ export function CustomerCard(props: CustomerCardProps) {
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
         {cardLocator ? <p className={`customer-card-number ${styles.locator}`}><span>{t.cardNumber}</span><strong translate="no">{cardLocator}</strong><small>{toldReady > 0 ? t.showToRedeem : t.cardNumberHint}</small></p> : null}
+        {/* H0: „Karte aktualisieren“ is the ticket's last line, on its text edge, 12 under the code and the number. */}
+        {props.onRefresh ? <div className={styles.refresh}>
+          <Button variant="quiet" size="sm" icon={<RotateCw key={turn} size={20} className={turn ? styles.turn : undefined} />} onClick={() => { setTurn(turn + 1); props.onRefresh?.(); }} loading={props.refreshing}>{props.refreshing ? t.refreshing : t.refresh}</Button>
+          {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
+        </div> : null}
       </section>
 
       {wallets.length ? <Wallet {...props} t={t} buttons={wallets} /> : null}
-      {props.onRefresh ? <div className={styles.refresh}>
-        <Button variant="quiet" size="sm" className={styles.refreshButton} icon={<RotateCw key={turn} size={20} className={turn ? styles.turn : undefined} />} onClick={() => { setTurn(turn + 1); props.onRefresh?.(); }} loading={props.refreshing}>{props.refreshing ? t.refreshing : t.refresh}</Button>
-        {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
-      </div> : null}
       {props.booking}
 
       {/* What the visit brought comes before any ask (sales review 12, Design 3 Dec): card, „Letzte Aktivität“, then the notices. */}
@@ -527,7 +528,7 @@ function ReturnSteps({ t, french, cardLocator, recoverUrl, open, onClose }: { t:
 function CloseCard({ onCloseCard, closeBusy, closeError, onAppleWallet, onGoogleWallet, t }: CustomerCardProps & { t: Copy }) {
   const [open, setOpen] = useState(false);
   return <section className={`${styles.section} ${styles.close}`}>
-    <button type="button" className={`${mix.panel} ${styles.closeToggle}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}>{t.closeCard}</button>
+    <button type="button" className={`${mix.panel} ${styles.closeToggle}`} aria-expanded={open} onClick={() => setOpen((value) => !value)}><TriangleAlert size={20} aria-hidden="true" />{t.closeCard}</button>
     <Reveal open={open} gap="var(--space-3)"><div className={`customer-close-confirm ${styles.closeConfirm}`}>
       <p>{t.closeMessage(Boolean(onAppleWallet || onGoogleWallet))}</p>
       <Button variant="danger" size="sm" block onClick={() => void onCloseCard?.()} loading={closeBusy}>{closeBusy ? t.closing : t.confirmClose}</Button>
