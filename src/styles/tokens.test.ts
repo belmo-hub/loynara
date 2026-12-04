@@ -105,3 +105,12 @@ describe("token file shape", () => {
     expect(css).toMatch(/@media \(prefers-color-scheme: dark\)\s*{\s*\.ly-theme-auto\s*{/);
   });
 });
+
+describe("the card's code ticket (white in both themes, H0)", () => {
+  it("pins exactly the light theme's ink, muted, action, danger and focus", () => {
+    const card = readFileSync(path.join(__dirname, "../components/customer/customer-card.module.css"), "utf8");
+    const rule = card.slice(card.indexOf("section.ticket {"), card.indexOf("}", card.indexOf("section.ticket {")));
+    const pinned = Object.fromEntries([...rule.matchAll(/(--color-[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()]));
+    expect(pinned).toEqual(Object.fromEntries(["--color-ink", "--color-ink-muted", "--color-action", "--color-danger", "--color-focus"].map((name) => [name, light[name]])));
+  });
+});

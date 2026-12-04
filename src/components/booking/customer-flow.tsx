@@ -133,6 +133,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
   const slotsRequest = useRef(0);
   const pushed = useRef(0);
   const [rulesOpen, setRulesOpen] = useState(false);
+  const [mineOpen, setMineOpen] = useState(false);
   const [cancelledLine, setCancelledLine] = useState<{ id: string; text: string } | null>(null);
 
   // The rebook push links here with ?service=&staff=&rebook=: the day step opens with both pre-selected.
@@ -247,7 +248,9 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
   const inProgress = step !== "service" || Boolean(result);
   // Design (22 Nov): the open-appointment limit is known on load, so it is said before step 1, not after four steps.
   const atLimit = !moving && view.upcoming.length >= view.shop.maxOpenPerCard;
-  const mine = <Mine view={view} base={base} scope={swScope} reload={reload} onMove={view.blocked ? undefined : startMove} offerPush={step !== "done"} collapsed={inProgress} cancelled={cancelledLine} onCancelled={(id, text) => { setCancelledLine({ id, text }); if (result?.id === id) reset(); }} />;
+  const mineProps = { view, base, scope: swScope, reload, onMove: view.blocked ? undefined : startMove, offerPush: step !== "done", collapsed: inProgress, expanded: mineOpen, onToggle: () => setMineOpen(open => !open), cancelled: cancelledLine,
+    onCancelled: (id: string, text: string) => { setCancelledLine({ id, text }); if (result?.id === id) reset(); } };
+  const mine = <Mine {...mineProps} />;
   // A refusal that a retry cannot fix (a taken slot, a limit) takes the main button's place: one primary at a time.
   const submitBlocked = Boolean(problem && !problem.retry);
 
@@ -274,7 +277,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
       {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" onClick={reset}>Noch einen Termin buchen</Button>}
-      {mine}
+      {inProgress ? <Mine {...mineProps} part="line" /> : null}
     </section> : <section key={step} className={`booking-flow ${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <div className={styles.head}>
         <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{step === "service" && atLimit ? "Mehr Termine gehen gerade nicht" : moving && step === "day" ? "Neuen Tag wählen" : { service: "Leistung wählen", day: "Tag wählen", time: "Uhrzeit wählen", confirm: moving ? "Verschieben prüfen" : "Termin prüfen", done: "" }[step]}</h2>
@@ -340,17 +343,18 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
 
       {problem && !(step === "confirm" && submitBlocked) ? problemBlock : null}
       {/* D3 (Design, 22 Nov; H0): while a booking runs, „Meine Termine“ folds to one line at the step's foot, inside its panel. */}
-      {inProgress ? mine : null}
+      {inProgress ? <Mine {...mineProps} part="line" /> : null}
 
     </section>}
-
+    {inProgress ? <Mine {...mineProps} part="panel" /> : null}
   </CustomerShell>;
 }
 
 /** Upcoming appointments with move and cancel, then the last past ones. One line when there are none. */
 // `cancelled` lives in the flow: Mine moves between two places in the page (and remounts) when a booking starts or ends.
-function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false, cancelled = null, onCancelled }: { view: Enabled; base: string; scope: string; reload: () => Promise<void>; onMove?: (appointment: Appointment) => void; offerPush: boolean; collapsed?: boolean; cancelled?: { id: string; text: string } | null; onCancelled?: (id: string, text: string) => void }) {
-  const [expanded, setExpanded] = useState(false);
+function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false, part, expanded = false, onToggle, cancelled = null, onCancelled }: { view: Enabled; base: string; scope: string; reload: () => Promise<void>; onMove?: (appointment: Appointment) => void; offerPush: boolean; collapsed?: boolean;
+  /** Folded (H0, Design r2 on #425): the line is the step's or done panel's last line; the list opens as its own panel after it. */ part?: "line" | "panel"; expanded?: boolean; onToggle?: () => void;
+  cancelled?: { id: string; text: string } | null; onCancelled?: (id: string, text: string) => void }) {
   const past = view.past.filter(a => a.id !== cancelled?.id);
   const tz = view.shop.timezone;
   const [confirming, setConfirming] = useState<{ id: string; late: boolean } | null>(null);
@@ -368,7 +372,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
   }
 
   // Folded, it lives inside the step's or the done panel, so it is no panel of its own there.
-  const panel = <section className={collapsed ? `booking-mine ${styles.mineIn}` : `booking-mine ${mix.panel} ${mix.pad}`} aria-labelledby="booking-mine-title">
+  const panel = <section className={`booking-mine ${mix.panel} ${mix.pad}`} aria-labelledby="booking-mine-title">
     <h2 id="booking-mine-title" ref={title} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>Meine Termine</h2>
     {/* Design r3: the cancel's status line sits under the heading; the row it names leaves „Zuletzt“ for this visit. */}
     {cancelled ? <p className={`${card.muted} ${styles.arrive}`} role="status">{cancelled.text}</p> : null}
@@ -403,9 +407,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
   </section>;
   if (!collapsed) return panel;
   if (!view.upcoming.length && !cancelled) return null;
-  // Design r3: folded under the step, „ansehen“ opens the panel in the house Disclosure (Reveal), and closes it again.
-  return <>
-    {view.upcoming.length ? <p className={styles.mineLine}><button type="button" className={styles.rulesToggle} aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}><span>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · <span className={styles.keep}>{expanded ? "ausblenden" : "ansehen"}<ChevronDown aria-hidden="true" /></span></span></button></p> : null}
-    <Reveal open={expanded || !view.upcoming.length} gap="var(--space-3)"><div id="booking-mine">{panel}</div></Reveal>
-  </>;
+  // Design r3: folded under the step, „ansehen“ opens the list in the house Disclosure (Reveal), and closes it again.
+  if (part === "line") return view.upcoming.length ? <p className={styles.mineLine}><button type="button" className={styles.rulesToggle} aria-expanded={expanded} aria-controls="booking-mine" onClick={onToggle}><span>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · <span className={styles.keep}>{expanded ? "ausblenden" : "ansehen"}<ChevronDown aria-hidden="true" /></span></span></button></p> : null;
+  return <Reveal open={expanded || !view.upcoming.length} gap="var(--space-4)"><div id="booking-mine">{panel}</div></Reveal>;
 }

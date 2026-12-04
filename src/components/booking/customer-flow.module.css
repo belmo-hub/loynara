@@ -35,7 +35,6 @@
 
 /* D3: the shop's rules under the button as one disclosure; the folded „Meine Termine“ line sits on the content edge. */
 .mineLine { display: grid; margin: var(--space-3) 0 0; } /* 24 under the panel's last line (its 12 gap and 12 here) */
-.mineIn { display: grid; gap: var(--space-3); }
 .rulesToggle { composes: link from "../ui/mix.module.css"; }
 .rulesToggle svg { display: inline-block; vertical-align: -.2em; transition: transform var(--dur-press) var(--ease-out); }
 .rulesToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
