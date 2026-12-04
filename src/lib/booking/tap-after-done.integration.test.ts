@@ -4,7 +4,7 @@ import { pool } from "@/db";
 import { POST as transitionRoute } from "@/app/api/merchant/booking/appointments/[id]/transition/route";
 import { activateSecureTag, processSecureTap, provisionSecureTag, setTapPolicy, type TapKeyProvider } from "@/lib/secure-tap";
 import { book } from "./appointments";
-import { bookingShop, request, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, request, withBookingDatabase } from "./test-fixture";
 
 // ENG-201 (Reviewer, a0b330e2): an automatic plate tap after „Fertig“ is that same visit. It must use up its counter and
 // leave a row, so the link cannot book a stamp once the window has passed.
@@ -15,7 +15,7 @@ const keys: TapKeyProvider = { async getKeys(ref) { if (ref !== "synthetic-vecto
 const vector = { encrypted: "EF963FF7828658A599F3041510671E88", mac: "94EED9EE65337086" };
 
 it("„Fertig“, then an automatic tap: cooldown, the counter used up, a row written, one credit; the same link again is still cooldown", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const quarter = new Date(Math.floor(Date.now() / 900_000) * 900_000);
   const { appointment } = await book({ token: shop.card.cardToken, serviceId: shop.serviceId, start: quarter, customerName: "Mia", idempotencyKey: randomUUID() }, new Date(quarter.getTime() - 86_400_000));
   const done = await transitionRoute(request(`/api/merchant/booking/appointments/${appointment.id}/transition`, { body: { to: "done", expected: "confirmed" }, cookie: shop.ownerCookie }), { params: Promise.resolve({ id: appointment.id }) });

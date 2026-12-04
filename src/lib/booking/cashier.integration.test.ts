@@ -8,7 +8,7 @@ import { GET as pendingRoute } from "@/app/api/cashier/tap/pending/route";
 import { POST as transitionRoute } from "@/app/api/merchant/booking/appointments/[id]/transition/route";
 import { book } from "./appointments";
 import { appointmentForCard } from "./cashier";
-import { bookingShop, origin, request, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, origin, request, withBookingDatabase } from "./test-fixture";
 
 withBookingDatabase();
 type Shop = Awaited<ReturnType<typeof bookingShop>>;
@@ -31,7 +31,7 @@ async function pendingTap(shop: Shop) {
 }
 
 it("a counter award marks the card's appointment done with that ledger entry; the owner's later Fertig is STALE", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, quarterNow());
   const response = await awardRoute(request("/api/cashier/award", { body: { membershipId: shop.card.id, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() }, cookie: shop.ownerCookie }));
   expect(response.status).toBe(200);
@@ -44,11 +44,11 @@ it("a counter award marks the card's appointment done with that ledger entry; th
 });
 
 it("a confirmed plate tap shows the appointment in the pending list and completes it with the tap's ledger entry", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, quarterNow());
   const tapId = await pendingTap(shop);
   const pending = await pendingRoute(request("/api/cashier/tap/pending", { cookie: shop.ownerCookie }));
-  expect(await pending.json()).toMatchObject([{ id: tapId, appointment: { start: appointment.start, startLabel: new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(appointment.start)), serviceName: "Haarschnitt" } }]);
+  expect(await pending.json()).toMatchObject([{ id: tapId, appointment: { start: appointment.start, startLabel: wallTime(shop, appointment.start), serviceName: "Haarschnitt" } }]);
 
   // A stamp tap is confirmed without a body (and so without a content type).
   const confirmed = await confirmRoute(new Request(`${origin}/api/cashier/tap/${tapId}/confirm`, { method: "POST", headers: { origin, cookie: shop.ownerCookie } }), { params: Promise.resolve({ id: tapId }) });
@@ -61,7 +61,7 @@ it("a confirmed plate tap shows the appointment in the pending list and complete
 });
 
 it("an award or a tap without a matching appointment changes nothing in booking", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const later = await bookAt(shop, new Date(quarterNow().getTime() + 3 * 3_600_000));
   const tapId = await pendingTap(shop);
   expect(await (await pendingRoute(request("/api/cashier/tap/pending", { cookie: shop.ownerCookie }))).json()).toMatchObject([{ id: tapId, appointment: null }]);
@@ -70,34 +70,34 @@ it("an award or a tap without a matching appointment changes nothing in booking"
   expect(await row(later.id)).toEqual({ status: "confirmed", done_ledger_entry_id: null });
 });
 
-const wallTime = (iso: string) => new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+const wallTime = (shop: Shop, iso: string) => new Intl.DateTimeFormat("de-DE", { timeZone: shop.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 const scan = async (shop: Shop) => (await lookupRoute(request(`/api/cashier/lookup?code=${shop.card.scanCode}`, { cookie: shop.ownerCookie }))).json();
 
 it("a scanned card shows its appointment before the award, and the award completes it", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, quarterNow());
-  expect(await scan(shop)).toMatchObject({ stage: "open", appointment: { start: appointment.start, startLabel: wallTime(appointment.start), serviceName: "Haarschnitt", done: false } });
+  expect(await scan(shop)).toMatchObject({ stage: "open", appointment: { start: appointment.start, startLabel: wallTime(shop, appointment.start), serviceName: "Haarschnitt", done: false } });
   const response = await awardRoute(request("/api/cashier/award", { body: { membershipId: shop.card.id, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() }, cookie: shop.ownerCookie }));
   const { entryId } = await response.json();
   expect(await row(appointment.id)).toEqual({ status: "done", done_ledger_entry_id: entryId });
 });
 
 it("a scanned card whose appointment the owner already finished says so, so the cashier does not stamp twice", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, quarterNow());
   expect((await ownerDone(shop, appointment.id)).status).toBe(200);
-  expect(await scan(shop)).toMatchObject({ appointment: { startLabel: wallTime(appointment.start), serviceName: "Haarschnitt", done: true } });
+  expect(await scan(shop)).toMatchObject({ appointment: { startLabel: wallTime(shop, appointment.start), serviceName: "Haarschnitt", done: true } });
   expect(await awards(shop.card.id)).toBe(1);
 });
 
 it("a scanned card without an appointment in the window carries none", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   await bookAt(shop, new Date(quarterNow().getTime() + 3 * 3_600_000));
   expect(await scan(shop)).toMatchObject({ stage: "open", appointment: null });
 });
 
 it("the scan lookup stays inside its location and card, and never returns a cancelled or no-show appointment", async () => {
-  const shop = await bookingShop(), other = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() }), other = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, quarterNow());
   expect(await appointmentForCard(shop.scope.locationId, shop.card.id)).toMatchObject({ start: appointment.start, done: false });
   // The same card id asked at another shop's location, or another card at this location, finds nothing.

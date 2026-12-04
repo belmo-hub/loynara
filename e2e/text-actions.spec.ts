@@ -263,6 +263,16 @@ for (const view of views) for (const scheme of schemes) {
     // The dismiss is an outlined button, the last of the stacked actions, at the dialog's full width.
     expect(await dialog.evaluate(el => { const all = [...el.querySelectorAll(".ow-dialog-actions > *")]; const last = all.at(-1)!; return { outlined: last.classList.contains("ow-btn--secondary"), last: all.every(b => b.getBoundingClientRect().top <= last.getBoundingClientRect().top), full: all.every(b => Math.abs(b.getBoundingClientRect().width - el.querySelector(".ow-dialog-actions")!.getBoundingClientRect().width) < 1) }; })).toEqual({ outlined: true, last: true, full: true });
     await page.keyboard.press("Escape");
+    // „Zeit blocken“: its pair stacked at the dialog's width, the outlined dismiss last (pinned in pixels).
+    await page.getByRole("button", { name: "Zeit blocken" }).click();
+    const block = page.getByRole("dialog", { name: "Zeit blocken" });
+    await expect(block).toBeVisible();
+    await expect.poll(() => block.evaluate(el => el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth)).toBe(1); // landed: no scale left
+    await check(page, "Zeit blocken", view);
+    expect(await block.evaluate(el => { const row = el.querySelector(".ow-dialog-actions")!, all = [...row.children].map(b => b.getBoundingClientRect()), box = row.getBoundingClientRect();
+      const dismiss = [...row.children].find(b => b.classList.contains("ow-btn--secondary"))!.getBoundingClientRect();
+      return { two: all.length, stacked: all[0].bottom <= all[1].top || all[1].bottom <= all[0].top, full: all.every(b => Math.abs(b.width - box.width) < 1), outlinedDismissLast: dismiss.top === Math.max(...all.map(b => b.top)) }; })).toEqual({ two: 2, stacked: true, full: true, outlinedDismissLast: true });
+    await page.keyboard.press("Escape");
     await page.goto("/cashier");
     await expect(page.getByRole("button", { name: /Prüfen|Kamera öffnen/ }).first()).toBeVisible();
     await check(page, "Kasse", view);
