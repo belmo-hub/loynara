@@ -380,7 +380,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
             <Button variant="secondary" size="sm" autoFocus onClick={closeConfirm}>Behalten</Button>
           </div>
         </div> : <>
-          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}>{a.bookedLate ? lateBooking(view.shop.maxReschedulesPerMonth) : `Verschieben ging bis ${formatWhen(a.cancelDeadline, tz)}. Ruf kurz im Geschäft an.`}</p> : null}
+          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}>{lateBooking(view.shop.maxReschedulesPerMonth)}</p> : null}
           {a.canReschedule && onMove && view.reschedulesLeft === 0 ? <p className={card.muted}>Diesen Monat hast du schon {view.shop.maxReschedulesPerMonth}-mal verschoben. Sag ab und buch neu.</p> : null}
           <div className={styles.actions}>
             {a.canReschedule && onMove && view.reschedulesLeft > 0 ? <Button variant="secondary" size="sm" onClick={() => onMove(a)}>Verschieben</Button> : null}

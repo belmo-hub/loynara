@@ -25,8 +25,8 @@ describe("booking display helpers", () => {
   });
 
   it("states the late-booking rule forward, with no date", () => {
-    expect(lateBooking(2)).toBe("Kurzfristig gebucht: Verschieben geht online nicht mehr. Absagen geht bis zum Termin.");
-    expect(lateBooking(0)).toBe("Kurzfristig gebucht: Absagen geht bis zum Termin.");
+    expect(lateBooking(2)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz im Geschäft an.");
+    expect(lateBooking(0)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.");
     for (const line of [lateBooking(2), lateBooking(0)]) expect(line).not.toMatch(/\d/);
   });
 });

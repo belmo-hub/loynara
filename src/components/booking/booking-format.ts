@@ -52,7 +52,7 @@ export function attemptKey() {
 
 export type Appointment = {
   id: string; status: "requested" | "confirmed" | "done" | "no_show" | "cancelled_by_customer" | "cancelled_by_shop"; start: string; durationMin: number; priceMinor: number;
-  service: { id: string; name: string }; staff: { id: string; name: string }; rescheduleCount: number; lateCancel: boolean; canCancel: boolean; canReschedule: boolean; cancelDeadline: string; bookedLate: boolean;
+  service: { id: string; name: string }; staff: { id: string; name: string }; rescheduleCount: number; lateCancel: boolean; canCancel: boolean; canReschedule: boolean; cancelDeadline: string;
 };
 export type Service = { id: string; name: string; durationMin: number; priceMinor: number; priceFrom: boolean };
 export type BookingView = { enabled: false } | {
@@ -63,8 +63,8 @@ export type BookingView = { enabled: false } | {
 };
 export type PushView = { publicKey?: string; subscribed: boolean; rebookConsent: boolean };
 
-/** Audit H4: a booking inside the deadline states the rule going forward, never a past date. */
-export const lateBooking = (maxReschedulesPerMonth: number) => `Kurzfristig gebucht: ${maxReschedulesPerMonth > 0 ? "Verschieben geht online nicht mehr. " : ""}Absagen geht bis zum Termin.`;
+/** Audit H4 (Design r1): inside the deadline, say the rule going forward and what to do, never a past date. */
+export const lateBooking = (maxReschedulesPerMonth: number) => `Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.${maxReschedulesPerMonth > 0 ? " Zum Verschieben ruf kurz im Geschäft an." : ""}`;
 
 /** F-4: the answer when one peer has made too many bookings at this shop in the last hour (shared by the route and the page). */
 export const TOO_MANY_BOOKINGS = "Von hier kamen gerade sehr viele Terminanfragen. Versuch es in einer Stunde noch mal oder ruf kurz im Geschäft an.";

@@ -32,23 +32,6 @@ it("reschedules inside the rules, keeps the status, and cancels late with the fl
   expect(await cardView(token, now)).toMatchObject({ enabled: true, blocked: false, upcoming: [], past: [{ id, status: "cancelled_by_customer" }] });
 });
 
-it("the card view marks a booking made, or moved, inside its 24-hour deadline (audit H4)", async () => {
-  const shop = await bookingShop();
-  const token = shop.card.cardToken;
-  const early = (await book({ token, serviceId: shop.serviceId, start, customerName: "Mia", idempotencyKey: randomUUID() }, now)).appointment;
-  const later = (await book({ token, serviceId: shop.serviceId, start: at(48), customerName: "Mia", idempotencyKey: randomUUID() }, now)).appointment;
-  const late = (id: string) => cardView(token, at(-3)).then(view => view.upcoming?.find(a => a.id === id)?.bookedLate);
-  expect(await late(early.id)).toBe(false);
-  // created_at is the database clock; set it as if the guest had booked 23 hours before the start.
-  await pool.query("UPDATE booking_appointments SET created_at = $2 WHERE id = $1", [early.id, at(-23)]);
-  expect(await late(early.id)).toBe(true);
-  // Booked days ahead, then moved three hours before the new start: the move counts.
-  await cancelByCustomer({ token, appointmentId: early.id }, at(-3));
-  expect(await late(later.id)).toBe(false);
-  await reschedule({ token, appointmentId: later.id, start }, at(-3));
-  expect(await late(later.id)).toBe(true);
-});
-
 it("after the start only the shop decides: the customer's cancel is refused and the view hides the button", async () => {
   const shop = await bookingShop();
   const { appointment } = await book({ token: shop.card.cardToken, serviceId: shop.serviceId, start, customerName: "Mia", idempotencyKey: randomUUID() }, now);
