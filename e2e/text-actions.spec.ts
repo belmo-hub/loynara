@@ -153,6 +153,13 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: /Karte sichern/ }).click();
     await expect(page.getByRole("button", { name: "Andere Adresse eingeben" })).toBeVisible();
     await check(page, "the e-mail sheet, unconfirmed", view);
+    // Its remove confirm: both buttons fill the sheet at every width (Design, batch check).
+    await page.getByRole("button", { name: "Adresse entfernen" }).click();
+    const confirm = page.getByRole("button", { name: "Abbrechen", exact: true });
+    await expect(confirm).toBeVisible();
+    expect(await confirm.evaluate(el => { const row = el.parentElement!, s = getComputedStyle(row), inner = row.getBoundingClientRect().width - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
+      return [...row.querySelectorAll(":scope > button")].map(b => Math.round(b.getBoundingClientRect().width - inner)); })).toEqual([0, 0]);
+    await confirm.click();
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/card/${card}/termin`);
     await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();

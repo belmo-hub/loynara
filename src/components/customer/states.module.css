@@ -6,6 +6,7 @@
 .hint { margin: 0; font-size: var(--text-14); color: var(--color-ink-muted); }
 .link { margin: 0; }
 .link a { display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } /* the text action (ui/mix.module.css .link) */
+@media (hover: hover) and (pointer: fine) { .link a:hover { color: var(--color-action); } }
 .options { display: grid; gap: var(--space-2); }
 .options > div { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--color-line); border-radius: var(--radius-md); background: var(--color-raised); }
 .optionText { display: grid; }

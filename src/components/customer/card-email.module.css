@@ -11,6 +11,8 @@
 .error { composes: message from "./motion.module.css"; margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-danger); }
 .row { display: grid; gap: var(--space-2); justify-items: start; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-bg); }
 .row .actions:has(+ button) { margin-bottom: calc(var(--space-6) - var(--space-2)); } /* 16 + the row's 8: 24 between the stacked text actions' lines, their targets touch */
+/* The remove confirm's two buttons fill the sheet at every width (the 440 side panel on desktop too), as overlay actions stack. */
+.confirm > button { justify-self: stretch; }
 .row strong { font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .on { display: inline-flex; align-items: center; gap: var(--space-1); margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-success); }
 .off { margin: 0; font-size: var(--text-14); color: var(--color-ink-muted); }
