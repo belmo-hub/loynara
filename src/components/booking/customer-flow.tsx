@@ -202,7 +202,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
     setMoving(appointment); setResult(null); setService(target); setStaffId(appointment.staff.id); void loadSlots(target, appointment.staff.id, appointment.id); go("day");
   }
 
-  function reset() { moved.current = true; setMoving(null); setService(null); setSlot(null); setDay(null); setResult(null); setProblem(null); setStep("service"); }
+  function reset() { moved.current = true; setMoving(null); setService(null); setSlot(null); setDay(null); setResult(null); setProblem(null); setMineOpen(false); setStep("service"); }
 
   // Design r2: the page's „Zurück“ is the browser's Back while the step came from this visit's history, so the two never
   // walk in opposite directions.

@@ -173,13 +173,11 @@ for (const [path, controls] of [
   });
 }
 
-test("the Kundenkarte's idle save bar stands 16 under the card, with no line against it", async () => {
+test("the Kundenkarte at rest shows no save bar (H0 P5)", async () => {
   await page.goto("/merchant/program/card");
-  await expect(page.locator(".ow-savebar[data-idle]")).toBeVisible();
-  expect(await page.evaluate(() => {
-    const bar = document.querySelector(".ow-savebar")!, state = bar.querySelector(".ow-savestate")!, card = bar.previousElementSibling!;
-    return { gap: Math.round(state.getBoundingClientRect().top - card.getBoundingClientRect().bottom), line: getComputedStyle(bar).borderTopWidth };
-  })).toEqual({ gap: 16, line: "0px" });
+  await expect(page.getByLabel("Geschäftsname")).toBeVisible();
+  await expect(page.locator(".ow-savebar")).toHaveCount(0);
+  await expect(page.getByText("Keine Änderungen")).toHaveCount(0);
 });
 
 test("the Kasse's code field is 56 high, like its buttons", async () => {
@@ -219,7 +217,7 @@ test("at 320 px the pinned save bar covers neither the card's end nor a field br
   try {
     await page.goto("/merchant/program/card");
     await page.getByLabel("Programmname").fill("Ein anderer Name");
-    await expect(page.locator(".ow-savebar:not([data-idle])")).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toBeVisible();
     // Scrolled inside the poll: the page may still be growing when the bar appears.
     await expect.poll(() => page.evaluate(() => {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
@@ -268,7 +266,7 @@ test("on desktop no Tab stop lands under the sticky save bar, one row or wrapped
     await page.goto("/merchant/program/card");
     await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" });
     await page.getByLabel("Geschäftsname").fill("Ein anderer Name");
-    await expect(page.locator(".ow-savebar:not([data-idle])")).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toBeVisible();
     expect(await barHeight(), "one row").toBe(78);
     expect(await walk()).toEqual([]);
 

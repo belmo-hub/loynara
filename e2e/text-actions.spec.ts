@@ -119,6 +119,10 @@ test.beforeAll(async ({ baseURL }) => {
   const when = new Date(); when.setUTCDate(when.getUTCDate() + 3);
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(when);
   expect((await owner.post("/api/merchant/booking/caller", { data: { card: number, serviceId, staffId, start: `${day}T09:00:00.000Z`, customerName: "Gast", idempotencyKey: randomUUID() } })).status()).toBe(201);
+  // A second reward and a card news line, so the reward and news pages carry their closing rows.
+  expect((await owner.post("/api/merchant/program/rewards", { data: { programSlug, action: "create", title: "Haarwäsche", cost: 15 } })).ok()).toBe(true);
+  const { programId } = await (await owner.get("/api/me")).json() as { programId: string };
+  expect((await owner.post("/api/merchant/program/extras", { data: { programId, cardNews: "Ab Montag neue Öffnungszeiten." } })).status()).toBe(200);
   const [{ id: reward }] = (await pool.query("SELECT r.id FROM rewards r JOIN programs p ON p.id = r.program_id WHERE p.slug = $1 LIMIT 1", [programSlug])).rows;
   shop = { owner: JSON.stringify(await owner.storageState()), slug: programSlug, reward, day };
   await owner.dispose(); await guest.dispose();
@@ -158,7 +162,8 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
     await check(page, "booking step 2", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
-    await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
+    // A day well past the 24 h deadline, so the booked appointment can be moved later („Nicht verschieben“).
+    await page.getByRole("button", { name: /\d\d\.\d\d\./ }).last().click();
     await check(page, "booking step 3", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
@@ -187,6 +192,16 @@ for (const view of views) for (const scheme of schemes) {
     await check(page, "booking step 1 with Meine Termine", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Treuekarte"]);
     await expect(page.getByRole("link", { name: "Zurück zur Karte" })).toHaveCount(0);
+    // Step 2 with an open appointment: the folded line is the step's last line; opened, the list is its own panel 16 under.
+    await page.getByRole("button", { name: /Haarschnitt/ }).click();
+    await page.getByRole("button", { name: /offener Termin/ }).click();
+    await expect(page.locator("#booking-mine section")).toBeVisible();
+    expect(await page.evaluate(() => ({ inside: Boolean(document.querySelector("#booking-mine")!.closest("section")), gap: Math.round(document.querySelector("#booking-mine section")!.getBoundingClientRect().top - document.querySelector("section.booking-flow")!.getBoundingClientRect().bottom) }))).toEqual({ inside: false, gap: 16 });
+    // Moving it: the day step's back link says „Nicht verschieben“.
+    await page.getByRole("button", { name: "Verschieben" }).click();
+    await expect(page.getByRole("button", { name: "Nicht verschieben" })).toBeVisible();
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Nicht verschieben"]);
+    await check(page, "moving: the day step", view);
     for (const [path, label] of [["/forgot-password", "Anmeldung"], ["/reset-password", "Anmeldung"], ["/login", null]] as const) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
@@ -220,6 +235,47 @@ for (const view of views) for (const scheme of schemes) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       await check(page, path, view);
+    }
+    // P5: at rest Einrichten shows no save bar; once dirty, on desktop the bar keeps the form card's edges.
+    await page.goto("/merchant/termine/einrichten");
+    const goal = page.getByLabel(/Dein Ziel/);
+    await expect(goal).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toHaveCount(0);
+    await goal.fill(`Mehr Termine am Vormittag ${Date.now()}`); // the earlier views saved theirs
+    await expect(page.locator(".ow-savebar")).toBeVisible();
+    if (view.width >= 1024) expect(await page.evaluate(() => { const bar = document.querySelector(".ow-savebar")!.getBoundingClientRect(), form = document.querySelector("form.ow-card")!.getBoundingClientRect(); return [Math.round(bar.left - form.left), Math.round(bar.right - form.right)]; })).toEqual([0, 0]);
+    // On a phone it is pinned right on top of the tab bar (Design, #426).
+    else expect(await page.evaluate(() => { const bar = document.querySelector<HTMLElement>(".ow-savebar")!, tabs = document.querySelector(".ow-tabs")!.getBoundingClientRect(); return { fixed: getComputedStyle(bar).position, onTabs: Math.round(bar.getBoundingClientRect().bottom - tabs.top) }; })).toEqual({ fixed: "fixed", onTabs: 0 });
+    await check(page, "Einrichten, dirty", view);
+    // Saved: the status alone, and the focus that pressed „Speichern“ lands on it, not on the page (Design and Reviewer, #426).
+    await page.getByRole("button", { name: "Speichern", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator(".ow-savestate")).toContainText("Gespeichert");
+    await expect(page.locator(".ow-savebar button")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => document.activeElement?.classList.contains("ow-savestate"))).toBe(true);
+    // A failed save lands the focus on the status line too.
+    await goal.fill(`Mehr Termine am Nachmittag ${Date.now()}`);
+    await page.route("**/api/merchant/booking/setup", route => route.request().method() === "PUT" ? route.fulfill({ status: 500, json: { error: "Interner Fehler" } }) : route.continue());
+    await page.getByRole("button", { name: "Speichern", exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.locator('.ow-savestate[data-state="error"]')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.activeElement?.matches('.ow-savestate[data-state="error"]'))).toBe(true);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
+    // The card studio dirty: „Verwerfen“ is outlined, beside the primary.
+    await page.goto("/merchant/program/card");
+    await page.getByLabel("Geschäftsname").fill("Synthetic Salon Neu");
+    await expect(page.getByRole("button", { name: "Verwerfen" })).toHaveClass(/ow-btn--secondary/);
+    await page.getByRole("button", { name: "Verwerfen" }).click();
+    await expect(page.locator(".ow-savebar")).toHaveCount(0);
+    // Every closing row (it ends or deletes the page's object) carries the alert icon: Programm beenden, Prämie archivieren,
+    // Neuigkeit entfernen.
+    for (const path of ["/merchant/settings", `/merchant/program/rewards/${shop.reward}`, "/merchant/program/news"]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      const rows = page.locator(".ow-qlink[data-danger]");
+      await expect(rows, path).toHaveCount(1);
+      await check(page, path, view);
+      for (const row of await rows.all()) expect(await row.evaluate(el => ({ icon: getComputedStyle(el, "::before").content !== "none", height: el.getBoundingClientRect().height >= 56, centred: getComputedStyle(el).justifyContent }))).toEqual({ icon: true, height: true, centred: "center" });
     }
     // Screens the sweep reaches only by a tap: Einrichten › Öffnungszeiten and the campaign builder's audience with its card link.
     await page.goto("/merchant/termine/einrichten");

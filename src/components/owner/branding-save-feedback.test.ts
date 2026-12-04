@@ -24,6 +24,6 @@ describe("branding save acknowledgment feedback", () => {
   it("uses the uncertainty label only for a save error", () => {
     expect(renderToStaticMarkup(createElement(SaveBar, { state: "error", errorLabel: "Speicherstatus unklar", detail: "Check saved state" }))).toContain("Speicherstatus unklar");
     const html = renderToStaticMarkup(createElement(SaveBar, { state: "saved", errorLabel: "Speicherstatus unklar" }));
-    expect(html).toContain("Gespeichert"); expect(html).not.toContain("Speicherstatus unklar"); expect(html).toContain('disabled=""');
+    expect(html).toContain("Gespeichert"); expect(html).not.toContain("Speicherstatus unklar"); expect(html).not.toContain("<button"); // saved: the status alone (Design, #426)
   });
 });

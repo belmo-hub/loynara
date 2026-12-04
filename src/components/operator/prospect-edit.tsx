@@ -126,10 +126,9 @@ export function ProspectEdit({ id, name, done }: { id: string; name: string; don
       </div>
       {error ? <p className="ow-error" role="alert">{error}</p> : null}
       <Button type="submit" variant="primary" block loading={busy === "save"}>Speichern</Button>
-      <div className="ow-row">
-        <Button variant="secondary" disabled={!!busy} onClick={leave}>Abbrechen</Button>
-        <Button variant="quiet" disabled={!!busy} onClick={() => setConfirming(true)}>Löschen</Button>
-      </div>
+      <div className="ow-row"><Button variant="secondary" disabled={!!busy} onClick={leave}>Abbrechen</Button></div>
+      {/* The closing row, 24 under „Abbrechen“: it deletes the page's prospect, after its own confirm. */}
+      <button type="button" className="ow-qlink" data-danger style={{ marginTop: "var(--space-2)" }} disabled={!!busy} onClick={() => setConfirming(true)}>Löschen</button>
     </form>
   </div>;
 }

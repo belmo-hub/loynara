@@ -73,7 +73,7 @@ for (const width of [375, 1280]) {
       // A manual reload reads the server-authoritative committed configuration.
       // No automatic replay or invented save failure is needed to recover.
       await p.page.reload(); await expect(p.page.getByLabel("Geschäftsname", { exact: true })).toHaveValue(name);
-      await expect(p.status).toContainText("Keine Änderungen"); expect(writes).toBe(1);
+      await expect(p.page.locator(".ow-savebar")).toHaveCount(0); expect(writes).toBe(1);
       expect(await p.page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     } finally { await p.context.close(); }
   });
