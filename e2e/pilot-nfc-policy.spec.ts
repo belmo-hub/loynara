@@ -117,7 +117,7 @@ test("cashier screen shows the NFC confirmation panel only for staff-confirmed p
 test("login page carries no internal wording and offers registration only where it is enabled", async ({ page }) => {
   await page.goto("/login");
   await expect(page.getByRole("heading", { name: "Gut, dass du da bist." })).toBeVisible();
-  await expect(page.getByText(/Produktvorschau|synthet|Demodaten|Demo-Modus/i)).toHaveCount(0);
+  await expect(page.getByText(/Produktvorschau|synthet|Demo(?! anfragen)/i)).toHaveCount(0);
   // This suite's server has registration enabled (see PUBLIC_REGISTRATION_ENABLED); production keeps it disabled and shows „Noch keinen Zugang? Loynara richtet ihn gemeinsam mit dir ein.“ with a „Demo anfragen“ link instead.
   await expect(page.getByRole("link", { name: "Konto erstellen" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Anmelden", exact: true })).toBeEnabled();
