@@ -67,8 +67,6 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     // Its 44 target never runs into another control's box (rounding allowed), in the same layer (page or overlay).
     const layer = el.closest("dialog, [role=dialog], [role=alertdialog]");
     for (const other of document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary")) {
-      // The booking panel's „Zurück“ under „Weitere Tage“ / „Regeln des Geschäfts“ goes in PR 2 of H0 (the top back link).
-      if (location.pathname.endsWith("/termin") && [label, other.innerText.trim()].includes("Zurück")) continue;
       if (other === el || other.contains(el) || el.contains(other) || other.closest("dialog, [role=dialog], [role=alertdialog]") !== layer || other.closest(SKIP) || !other.getClientRects().length) continue;
       const ob = other.getBoundingClientRect();
       if (Math.min(box.right, ob.right) - Math.max(box.left, ob.left) > 1 && Math.min(box.bottom, ob.bottom) - Math.max(box.top, ob.top) > 1) faults.push({ label, why: `its target runs into „${(other.innerText || other.getAttribute("aria-label") || other.tagName).trim().slice(0, 30)}“` });
