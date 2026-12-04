@@ -234,8 +234,13 @@ test("a content tap after a tab tap is dropped before 120 ms and lands from 120 
 test("data that takes a placeholder's place fades in without a rise, and a new period does not arrive", async () => {
   let release = () => {};
   const held = new Promise<void>(done => { release = done; });
-  // The page's own read (the shell needs none of it), so the screen stands with its placeholders until it answers.
-  await page.route(/\/api\/merchant\/analytics\?/, async route => { await held; await route.continue(); });
+  // The page's own read (the shell needs none of it), so the screen stands with its placeholders until it answers. The
+  // seed shop is below Ergebnisse' data gate (sales review 13): served open, so the figures replace the placeholders.
+  await page.route(/\/api\/merchant\/analytics\?/, async route => {
+    await held;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
   await page.goto("/merchant/actions");
   await page.locator('.ow-content a[href="/merchant/analytics"]').click();
   const board = page.locator(".ow-content .ow-board");
@@ -251,12 +256,12 @@ test("data that takes a placeholder's place fades in without a rise, and a new p
   await page.waitForTimeout(400);
   expect(await started("ow-swap"), "it fades in instead of cutting").toBeGreaterThan(fadesBefore);
   expect(await started("ow-arrive", "ow-rise", "ow-row"), "no rise and no stagger").toBe(before);
-  await page.unroute(/\/api\/merchant\/analytics\?/);
 
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "90 Tage" }).click();
   expect(await entrances(), "the 90 days do not arrive").toBe(0);
   await expect(page.locator(".ow-content .ow-board-sub")).toContainText("90 Tage");
   expect(await started("ow-arrive", "ow-rise", "ow-row")).toBe(before);
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 // Design, #314: the Übersicht's board and next-step frame and the card's page hold their placeholders inside blocks of
@@ -283,6 +288,31 @@ for (const [where, url, read] of [["Übersicht", "/merchant", /\/api\/merchant\/
   expect(await started("ow-swap"), "it fades in instead of cutting").toBeGreaterThan(swaps);
   expect(await swapFaults(), "every swap shows at .4 first and climbs without a jump").toEqual([]);
   await page.unroute(read);
+});
+
+test("below the data gate, a slow read never shows the period switch or row placeholders (Design, 3 Dec)", async () => {
+  let release = () => {};
+  const held = new Promise<void>(done => { release = done; });
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    await held;
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: false, bookings: 3, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
+    await page.goto("/merchant/analytics");
+    await expect(page.locator(".ow-content .ow-board")).toHaveAttribute("aria-busy", "true");
+    await page.waitForTimeout(400);
+    await expect(page.locator(".ow-content .ow-seg"), "no switch while the read is out").toHaveCount(0);
+    await expect(page.locator(".ow-content .ow-loading"), "no row placeholders while the read is out").toHaveCount(0);
+    // CI is not the demo environment, so revenue is a visible surface here: its section must still wait for the gate.
+    await expect(page.getByText("Umsatz deiner Loynara-Kunden"), "no revenue section while the read is out").toHaveCount(0);
+    release();
+    await expect(page.locator(".ow-content .ow-gate")).toBeVisible();
+    await expect(page.locator(".ow-content .ow-seg")).toHaveCount(0);
+    await expect(page.locator(".ow-content .ow-loading")).toHaveCount(0);
+    await expect(page.getByText("Umsatz deiner Loynara-Kunden")).toHaveCount(0);
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 test("Back from a card and a filter chip are returns: nothing arrives again", async () => {
@@ -320,6 +350,13 @@ test("forced colours: the checkbox is the native control again", async () => {
 });
 
 test("a segmented control's pill slides after a pointer pick and not after keyboard picks", async () => {
+  // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
   await page.goto("/merchant/analytics");
   const segment = (days: number) => page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: `${days} Tage` });
   await expect(segment(90)).toBeVisible();
@@ -334,6 +371,7 @@ test("a segmented control's pill slides after a pointer pick and not after keybo
     await page.waitForTimeout(300);
     expect(await started("ow-slide"), `the keyboard pick of ${days} Tage changes at once`).toBe(1);
   }
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 test("a keyboard toggle shows its state at once; a pointer toggle slides", async () => {
@@ -349,6 +387,13 @@ test("a keyboard toggle shows its state at once; a pointer toggle slides", async
 });
 
 test("reduced motion: nothing arrives, slides, grows or loops", async () => {
+  // The seed shop is below Ergebnisse' data gate (sales review 13), which shows no period switch: served open here.
+  const pattern = /\/api\/merchant\/analytics\?/;
+  await page.route(pattern, async route => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...await response.json(), gate: { open: true, bookings: 20, needed: 20, days: 14, opensOn: null } } });
+  });
+  try {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/merchant/program");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
@@ -359,6 +404,7 @@ test("reduced motion: nothing arrives, slides, grows or loops", async () => {
   await page.getByRole("group", { name: "Zeitraum" }).getByRole("button", { name: "90 Tage" }).click();
   await page.waitForTimeout(600);
   for (const name of ["ow-arrive", "ow-rise", "ow-row", "ow-fade", "ow-slide", "ow-grow", "ow-drop", "ow-shimmer", "ow-pulse"]) expect(await started(name), name).toBe(0);
+  } finally { await page.unrouteAll({ behavior: "wait" }); }
 });
 
 // Design, #314 re-checks: on a cold load the screen fades in from its loading frame and the list, split or greeting
