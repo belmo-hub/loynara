@@ -39,11 +39,11 @@ describe("forms", () => {
     expect(rule(file, ".form")).toMatch(/gap: var\(--space-4\)/);
     expect(rule(file, ".form > button")).toMatch(/margin-top: var\(--space-2\)/);
   });
-  it("sign-in: 24 between the sheet's blocks, 16 between fields, 24 above the button, the forgot link 12 under its field", () => {
+  it("sign-in: 24 between the sheet's blocks, 16 between fields, 24 above the button, the forgot link's target 8 under its field, at its right edge", () => {
     const auth = "src/components/auth/auth.module.css";
     expect(rule(auth, ".sheet")).toMatch(/gap: var\(--space-6\)/);
     expect(rule(auth, ".form")).toMatch(/gap: var\(--space-4\)/);
     expect(rule(auth, '.form > button[type="submit"]')).toMatch(/margin-top: var\(--space-2\)/);
-    expect(rule(auth, ".forgot")).toContain("margin-top: calc(max(-1 * var(--space-3), (1.25rem - var(--target)) / 2) - var(--space-1))");
+    expect(rule(auth, ".forgot")).toContain("justify-self: end; margin-top: calc(var(--space-2) - var(--space-4)); margin-bottom: 0;");
   });
 });

@@ -186,7 +186,8 @@ Place:
 - **P2.** It starts on its container's text edge, never centred or indented by button padding; a row's action may stand
   at the row's end, a page-head action at the end of the title line.
 - **P3.** One that belongs to a button row stands under it, never beside the primary; several stack with 24 between their lines, so their 44 targets just touch. One that
-  belongs to a field stands under the field's hint, on its left edge.
+  belongs to a field stands under the field's hint, on its left edge; „Passwort vergessen?“ is the one exception, at the
+  password field's right edge (founder, 4 Dec).
 - **P4.** Measured on its 20 px line: 12 to what it belongs to (the button, field hint, chips or ticket content above),
   otherwise the container's gap (24 between groups in a panel, 16 between page blocks); the panel padding as the last
   line in a panel.
