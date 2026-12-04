@@ -10,7 +10,8 @@ let links = 0;
 for (const page of pages) {
   const html = readFileSync(page, 'utf8'), rel = page.slice(root.length);
   assert.ok(html.includes('<html lang="de" dir="ltr">'), `language: ${rel}`);
-  assert.match(html, /rel="canonical" href="https:\/\/getloynara\.com\//, `canonical: ${rel}`);
+  if (rel === '/404.html') assert.match(html, /name="robots" content="noindex,nofollow"/, 'the 404 page is not indexed');
+  else assert.match(html, /rel="canonical" href="https:\/\/getloynara\.com\//, `canonical: ${rel}`);
   assert.doesNotMatch(html, /LoopLocal|looplocal|localhost|preview\.getloynara\.com|getlyonara|loynara-audit\.pages\.dev|card_[A-Za-z0-9_-]{10,}|password/i, `private/old content: ${rel}`);
   const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]));
   for (const [, url] of html.matchAll(/(?:src|href)="([^"]+)"/g)) {
@@ -33,7 +34,7 @@ for (const file of walk(resolve(root, 'assets')).filter(f => f.endsWith('.js')))
   for (const [, p] of js.matchAll(/from\s*['"](\.[^'"]+)['"]/g)) assert.ok(existsSync(resolve(dirname(file), p)), `${file}: import ${p}`);
 }
 const headers = readFileSync(resolve(root, '_headers'), 'utf8');
-assert.match(headers, /script-src 'self'/); assert.match(headers, /connect-src 'none'/); assert.match(headers, /form-action 'none'/); assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval/);
+assert.match(headers, /script-src 'self'/); assert.match(headers, /connect-src 'none'/); assert.match(headers, /form-action 'none'/); assert.doesNotMatch(headers, /unsafe-inline|unsafe-eval/); assert.match(headers, /Strict-Transport-Security: max-age=\d+\n/);
 const robots = readFileSync(resolve(root, 'robots.txt'), 'utf8'); assert.match(robots, /Sitemap: https:\/\/getloynara\.com\/sitemap\.xml/); assert.doesNotMatch(robots, /Disallow: \//);
 for (const asset of ['assets/loynara-mark.svg', 'assets/social-preview.png', 'assets/home.js', 'assets/fonts/manrope-latin.woff2', 'assets/fonts/Manrope-OFL.txt', 'styles.css', 'home.css', 'home-static.css']) assert.ok(existsSync(resolve(root, asset)), asset);
 console.log(`PASS: ${pages.length} pages, ${links} links/anchors/assets, metadata, private-output and browser data-flow checks.`);

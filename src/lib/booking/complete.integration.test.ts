@@ -6,7 +6,7 @@ import { award, awardInTransaction } from "@/lib/loyalty";
 import { enroll } from "@/lib/product";
 import { acceptStaffInvite, createStaffInvite } from "@/lib/staff";
 import { book, completeAppointmentForAward, reschedule, transition } from "./appointments";
-import { bookingShop, futureStart, identity, request, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, futureStart, identity, request, withBookingDatabase } from "./test-fixture";
 
 withBookingDatabase();
 const code = (promise: Promise<unknown>) => promise.then(() => "OK", (error: { code?: string }) => error.code);
@@ -18,7 +18,7 @@ const bookAt = (shop: Awaited<ReturnType<typeof bookingShop>>, token: string, st
   book({ token, serviceId: shop.serviceId, start, customerName: "Mia", idempotencyKey: randomUUID() }, new Date(start.getTime() - 86_400_000)).then(r => r.appointment);
 
 it("done awards one stamp once; a second attempt is STALE; the cashier role cannot transition", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const appointment = await bookAt(shop, shop.card.cardToken, quarterNow());
   const path = `/api/merchant/booking/appointments/${appointment.id}/transition`, params = { params: Promise.resolve({ id: appointment.id }) };
 
@@ -62,7 +62,7 @@ it("a purchase programme credits only the amount the team typed at the newest ru
 });
 
 it("the cashier award completes the appointment from 30 minutes before the start to 90 minutes after the booked end, not outside", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   // Offsets of the start from the current quarter hour; the booked length is 30 minutes.
   for (const [offsetMin, completes] of [[15, true], [60, false], [-90, true], [-150, false]] as const) {
     const card = await enroll({ slug: shop.merchant.programSlug, acceptedTerms: true });
@@ -91,7 +91,7 @@ it("refuses done before the start and blocks the card after the third no-show", 
 });
 
 it("the tap path marks the matching appointment done without a second award; the owner's done is then STALE", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const other = await enroll({ slug: shop.merchant.programSlug, acceptedTerms: true });
   const appointment = await bookAt(shop, shop.card.cardToken, quarterNow());
   const otherCard = await bookAt(shop, other.cardToken, new Date(quarterNow().getTime() + 30 * 60_000));
@@ -108,7 +108,7 @@ it("the tap path marks the matching appointment done without a second award; the
 });
 
 it("the booking's „Fertig“ carries the welcome bonus like any staff award", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   await pool.query("UPDATE programs SET welcome_bonus = 2 WHERE id = $1", [shop.merchant.programId]);
   const appointment = await bookAt(shop, shop.card.cardToken, quarterNow());
   await transition({ ...shop.scope, userId: shop.owner.userId, appointmentId: appointment.id, to: "done", expected: "confirmed" });

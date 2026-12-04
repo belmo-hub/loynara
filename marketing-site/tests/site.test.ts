@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { homePage, legalPage } from '../template.js';
+import { homePage, legalPage, notFoundPage } from '../template.js';
 import { SITE } from '../src/site.js';
 
 const home = homePage();
@@ -33,7 +33,8 @@ test('hero: the sign is a real button that says what it does and that nothing is
 });
 test('scene: four steps with real headings in the order of one visit, each with a still for reduced motion', () => {
   const scene = home.slice(home.indexOf('id="ablauf"'), home.indexOf('id="geschaefte"'));
-  assert.deepEqual([...scene.matchAll(/<article class="step[^"]*"><div><h2>([^<]+)<\/h2>/g)].map(m => m[1]), ['Antippen. Ohne App.', 'Dein Team bestätigt.', 'Der Stempel landet.', 'Und manchmal eine Nachricht.']);
+  assert.deepEqual([...scene.matchAll(/<article class="step[^"]*"><div><h3>([^<]+)<\/h3>/g)].map(m => m[1]), ['Antippen. Ohne App.', 'Dein Team bestätigt.', 'Der Stempel landet.', 'Und manchmal eine Nachricht.'], 'the steps sit under the h2 „So läuft ein Besuch“');
+  assert.equal((scene.match(/<h2[ >]/g) ?? []).length, 1);
   assert.equal((scene.match(/<div class="still" aria-hidden="true">/g) ?? []).length, 4);
   assert.match(scene, /<div class="track" aria-hidden="true">/); assert.match(scene, /<div class="objs" aria-hidden="true">/);
   assert.match(visible(scene), /Höchstens zwei Nachrichten in sieben Tagen, und nur, wenn er zugestimmt hat\./);
@@ -120,6 +121,7 @@ test('calculator copy: disclaimer next to the result, the live example figures, 
   const calcHtml = home.slice(home.indexOf('id="rechner"'), home.indexOf('id="preis"'));
   assert.equal((calcHtml.match(/<input id="[kwz]" type="range" [^>]*aria-valuetext="/g) ?? []).length, 3);
   assert.match(calcHtml, /<p class="sr" aria-live="polite" id="calcSay"><\/p>/);
+  assert.match(readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8'), /\.sl label output\{white-space:nowrap;/, 'a value never breaks between number and unit');
   assert.match(browserSrc, /wholeEuros\(compute\(\{ visits: k, basket: w, days: 26, gain: z \}, SITE\.price\.amount\)\)/, 'the live maths, not a second formula');
 });
 test('the contact section states the honest mail-draft behaviour and promises no response time', () => {
@@ -149,6 +151,14 @@ test('publication changes survive: legal links, no terms link, legal fragments r
   const real = readFileSync(resolve(import.meta.dirname, '../legal/impressum.html'), 'utf8');
   assert.match(real, /Kassel/); assert.match(legalPage('impressum', { impressum: real, datenschutz: null }), /Friedrich-Ebert-Straße 70/);
 });
+test('unknown addresses get a real 404 page: not indexed, no canonical, a way home; HSTS starts short', () => {
+  const page = notFoundPage(), built = readFileSync(resolve(import.meta.dirname, '../site/404.html'), 'utf8');
+  assert.equal(built, page, 'site/404.html is built from notFoundPage()');
+  assert.match(page, /<meta name="robots" content="noindex,nofollow">/); assert.doesNotMatch(page, /rel="canonical"|og:url/);
+  assert.match(page, /<h1>Diese Seite gibt es nicht\.<\/h1>/); assert.match(page, /<p class="lead">Prüf den Link auf Tippfehler\.<\/p>/, 'Marketing, 4 Dec'); assert.match(page, /<a class="btn btn-primary" href="\/">Zur Startseite<\/a>/);
+  assert.doesNotMatch(readFileSync(resolve(import.meta.dirname, '../site/sitemap.xml'), 'utf8'), /404/);
+  assert.match(readFileSync(resolve(import.meta.dirname, '../site/_headers'), 'utf8'), /\n  Strict-Transport-Security: max-age=300\n/, 'raise step by step; includeSubDomains only once every subdomain is HTTPS');
+});
 test('robustness CSS: solid header fallback, prefixed blur, print shows every tab view and drops sticky positioning, no color-mix', () => {
   const css = readFileSync(resolve(import.meta.dirname, '../design/d.css'), 'utf8');
   assert.match(css, /\.top\{position:sticky;[^}]*background:var\(--canvas\)/);
@@ -156,6 +166,13 @@ test('robustness CSS: solid header fallback, prefixed blur, print shows every ta
   assert.match(css, /@media print\{\.top\{position:static\}\[data-show\]\[hidden\]\{display:block!important\}/);
   assert.doesNotMatch(css, /color-mix\(/);
   assert.match(css, /prefers-reduced-motion:reduce/);
+});
+test('page to page is a short cross-fade in both stylesheets, and only when motion is welcome', () => {
+  for (const f of ['home.css', 'd.css']) {
+    const css = readFileSync(resolve(import.meta.dirname, '../design', f), 'utf8');
+    assert.match(css, /@media \(prefers-reduced-motion:no-preference\)\{@view-transition\{navigation:auto\}::view-transition-group\(root\),::view-transition-old\(root\),::view-transition-new\(root\)\{animation-duration:(var\(--t-ui\)|220ms);/, f);
+    assert.equal(css.match(/@view-transition/g)?.length, 1, `${f}: never outside the motion query`);
+  }
 });
 test('NFC is live: the tap comes first and the QR code always stays the fallback; Apple Wallet on request, never Google Wallet (set only after the physical NFC acceptance passed in production)', () => {
   const head = home.slice(0, home.indexOf('</head>'));
@@ -167,4 +184,13 @@ test('NFC is live: the tap comes first and the QR code always stays the fallback
   assert.match(text, /Und wenn ein Handy kein NFC kann\? Dann scannt dein Kunde den QR-Code\. Er öffnet dieselbe Karte und bleibt immer als Alternative\./);
   for (const m of text.match(/[^.?]*Wallet[^.?]*[.?]/g) ?? []) assert.match(m, /Ausblick|auf Wunsch|\?$/, m);
   assert.doesNotMatch(text, /Google Wallet/);
+});
+test('forced colours: buttons, chips and panels keep an edge; the pressed chip draws its own pair instead of the text backplate', () => {
+  const home = readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8'), d = readFileSync(resolve(import.meta.dirname, '../design/d.css'), 'utf8');
+  const block = home.slice(home.indexOf('@media (forced-colors:active){'));
+  assert.match(block, /\.btn,\.menu,\.chips button\{border:2px solid ButtonText\}/);
+  assert.match(block, /\.chips button\[aria-pressed="true"\]\{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;outline-color:CanvasText\}/, 'the opted-out chip keeps a visible focus ring');
+  assert.match(block, /\.bars i\{background:CanvasText\}/, 'the example chart keeps its bars');
+  for (const sel of ['.phone', '.plate', '.tile', '.sliders', '.pcard', '.form', '.av']) assert.ok(block.includes(sel), sel);
+  assert.match(d, /@media \(forced-colors:active\)\{\.phone,\.lcard,\.price-card,\.owner-card,\.avatar\{border:2px solid CanvasText\}/);
 });
