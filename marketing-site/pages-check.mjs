@@ -43,12 +43,15 @@ for (const path of paths.slice(0, 3)) {
   const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: reflow at 200 % text ${z}`); checks++;
   await ctx.close();
 }
-// 200 % browser zoom on a 390 px phone leaves 195 CSS px: no page may scroll sideways (Design, 4 Dec: was 46 to 108 px).
+// 200 % browser zoom on a 390 px phone leaves 195 CSS px, also with the reduced-motion stills; the legal h1 at 320 px.
+// No page may scroll sideways (Design, 4 Dec).
 for (const path of [...paths, '/impressum/', '/datenschutz/', '/404.html']) {
-  const ctx = await browser.newContext({ viewport: { width: 195, height: 422 }, isMobile: true, hasTouch: true }); const page = await ctx.newPage();
-  await page.goto(base + path, { waitUntil: 'networkidle' });
-  const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at 195 px ${z}`); checks++;
-  await ctx.close();
+  for (const [w, reduced] of [[195, false], [195, true], [320, false]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 422 }, isMobile: true, hasTouch: true, reducedMotion: reduced ? 'reduce' : 'no-preference' }); const page = await ctx.newPage();
+    await page.goto(base + path, { waitUntil: 'networkidle' });
+    const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at ${w} px${reduced ? ' reduced motion' : ''} ${z}`); checks++;
+    await ctx.close();
+  }
 }
 // Without JavaScript the pages are complete (they ship no script).
 for (const path of paths.slice(0, 3)) { const ctx = await browser.newContext({ javaScriptEnabled: false }); const page = await ctx.newPage(); await page.goto(base + path); assert.ok((await page.locator('details').count()) >= 5); assert.ok(await page.locator('a[href^="mailto:"]').count() >= 1); checks++; await ctx.close(); }

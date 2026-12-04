@@ -205,6 +205,8 @@ test('audit 4 Dec: the form works without script, share and icon metadata, Organ
   assert.deepEqual(JSON.parse(ld[1]), { '@context': 'https://schema.org', '@type': 'Organization', name: 'Loynara', url: 'https://getloynara.com/', logo: 'https://getloynara.com/assets/apple-touch-icon.png', email: SITE.supportEmail });
   assert.doesNotMatch(ld[1], /€|price|Ltd|GmbH|UG/, 'no price and no legal entity (item 8 waits for the company facts)');
   // 200 % zoom on a 390 px phone leaves 195 CSS px; pages-check.mjs measures it in a browser, this keeps the rule in place.
+  assert.match(readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8'), /@media \(prefers-reduced-motion:reduce\) and \(max-width:299px\)\{\.step\{grid-template-columns:minmax\(0,1fr\)\}\.still\{zoom:\.66\}/, 'reduced-motion stills fit at 195 px');
+  assert.match(readFileSync(resolve(import.meta.dirname, '../design/d.css'), 'utf8'), /\.legal h1\{[^}]*hyphens:auto;overflow-wrap:break-word/, '„Datenschutzerklärung“ fits at 320 px');
   for (const f of ['home.css', 'd.css']) assert.match(readFileSync(resolve(import.meta.dirname, `../design/${f}`), 'utf8'), /@media \(max-width:299px\)\{body\{overflow-wrap:anywhere;hyphens:auto\}/, f);
 });
 test('win-back copy names the 14-day window and the single bonus, as the app does (WINBACK_WINDOW_DAYS)', () => {
