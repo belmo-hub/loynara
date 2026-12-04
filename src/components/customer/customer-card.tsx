@@ -65,6 +65,8 @@ export type CustomerCardProps = {
   locale?: "de" | "fr";
   /** The programme's last day (already formatted): stated first on the card, with what still works until then (ENG-075). */
   endsOn?: string;
+  /** „Nächster Termin“ and „Termin buchen“, right under the code (booking design §5, audit H1); renders nothing while booking is off. */
+  booking?: ReactNode;
   /** Binding prompts and errors from the card page, shown right under the code (the code comes first at the counter). */
   notices?: ReactNode;
   /** ENG-100: changes waiting for their date, one line each under the card (W31, W45, W46, W58); a long new rule is
@@ -187,6 +189,7 @@ export function CustomerCard(props: CustomerCardProps) {
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
         {cardLocator ? <p className={`customer-card-number ${styles.locator}`}><span>{t.cardNumber}</span><strong translate="no">{cardLocator}</strong><small>{toldReady > 0 ? t.showToRedeem : t.cardNumberHint}</small></p> : null}
       </section>
+      {props.booking}
 
       {wallets.length ? <Wallet {...props} t={t} buttons={wallets} /> : null}
       {props.onRefresh ? <div className={styles.refresh}>
