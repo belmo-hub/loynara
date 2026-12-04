@@ -274,18 +274,23 @@ test("„Mit Passkey anmelden“ pressed before the autofill has started still s
     const real = navigator.credentials.get.bind(navigator.credentials);
     // The autofill request only waits (so only the button can sign in); the button's prompt answers after 2.5 s.
     navigator.credentials.get = options => options?.mediation === "conditional"
-      ? new Promise((_, reject) => options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))))
+      ? new Promise((_, reject) => { (window as unknown as { waiting: number }).waiting = ((window as unknown as { waiting?: number }).waiting ?? 0) + 1; options.signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError"))); })
       : new Promise((resolve, reject) => {
       const timer = setTimeout(() => real(options).then(resolve, reject), 2_500);
       options?.signal?.addEventListener("abort", () => { clearTimeout(timer); reject(new DOMException("Aborted", "AbortError")); });
     });
   });
-  let first = true;
+  let first = true, asked = 0;
   await page.route("**/api/auth/passkey/generate-authenticate-options*", async route => {
+    asked += 1;
     if (first) { first = false; await new Promise(resolve => setTimeout(resolve, 1_500)); }
     await route.continue();
   });
   await page.goto("/login");
+  // Development mounts the form twice, so two autofill requests can go out at once. Pressed while the second one's options
+  // were still coming too, both would end the button's prompt, one more than its one retry: wait until every autofill
+  // request but the held one waits in the browser.
+  await expect.poll(async () => asked > 0 && await page.evaluate(() => (window as unknown as { waiting?: number }).waiting ?? 0) >= asked - 1).toBe(true);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page).toHaveURL(/\/merchant/, { timeout: 15_000 });
   await page.unrouteAll({ behavior: "ignoreErrors" });

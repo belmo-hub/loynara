@@ -147,6 +147,8 @@ test.describe("cashier on phones", () => {
     // At rest at 390 × 844 nothing sits under the dock: with one reward, ready, the band names it and the row is left out.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(page.locator(".reward-action-list")).toHaveCount(0);
+    // The band and the dock are still arriving here (dock-in, arrive): read once they stand still.
+    await dockSettled(page);
     const atRest = await page.evaluate(() => {
       const dock = document.querySelector("[data-dock]")!.getBoundingClientRect();
       const last = [...document.querySelectorAll("main > *")].filter(el => el.getBoundingClientRect().height > 1).pop()!.getBoundingClientRect();

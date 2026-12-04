@@ -465,6 +465,9 @@ test("Back with the card scrolled out of view is a plain screen change; browser 
     // Next.js runs no view transition for the history's Back, here as on every owner screen.
     await cardRow().click();
     await expect(page.locator("[data-card-face]")).toBeVisible();
+    // The open's layers are still listed, finished, in its last frame, and the pair stays named until the change ends: wait
+    // for that end, or watchCard reads the open's own layers as a shrink.
+    await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-ow-card")), { message: "the open has ended" }).toBe(false);
     await settled();
     frames = watchCard();
     await page.goBack();
@@ -655,7 +658,7 @@ test("back to Programm scrolled below the example: the example has not played", 
   const answers = new Map<string, { status: number; headers: Record<string, string>; body: Buffer }>();
   await page.route(reads, async route => {
     const key = route.request().url();
-    if (!answers.has(key)) { const response = await route.fetch(); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
+    if (!answers.has(key)) { const response = await route.fetch({ maxRetries: 1 }); answers.set(key, { status: response.status(), headers: response.headers(), body: await response.body() }); }
     await route.fulfill(answers.get(key)!);
   });
   await tab("Programm").click();
@@ -702,7 +705,7 @@ test("a card opened again after a booking shows the new balance, never the row's
   await settled();
   // A booking since: the card's read answers one more than the row had.
   await page.route(/\/api\/merchant\/customers\/[^?/]+$/, async route => {
-    const response = await route.fetch();
+    const response = await route.fetch({ maxRetries: 1 });
     const body = await response.json() as { member: { balance: number } };
     body.member.balance += 1;
     await route.fulfill({ response, json: body });
