@@ -275,18 +275,20 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.getByRole("heading", { name: "Öffnungszeiten" })).toBeVisible();
     await check(page, "Einrichten › Öffnungszeiten", view);
     await page.goto("/merchant/campaigns");
+    // The step runs its own audience preview as it opens: answer it from the start, so no real answer races the error below.
+    await page.route("**/api/merchant/campaigns/preview**", route => route.fulfill({ status: 500, json: { error: "Interner Fehler" } }));
     await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
     const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
     await expect(inspect).toBeVisible();
     await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
     await check(page, "campaign builder audience", view);
     // An audience error stands 12 under the card link, as a result would.
-    await page.route("**/api/merchant/campaigns/preview**", route => route.fulfill({ status: 500, json: { error: "Interner Fehler" } }));
+    await expect(inspect).toBeEnabled();
     await inspect.click();
     const failed = page.locator(".ow-live-under .ow-error");
     await expect(failed).toBeVisible();
-    // Line box to line box: the link's 20 px line (its box less the −12 margin) to the live region's top.
-    expect(await failed.evaluate(el => { const link = [...document.querySelectorAll("a")].find(a => /Diese Karten ansehen/.test(a.textContent ?? ""))!; return Math.round(el.closest(".ow-live-under")!.getBoundingClientRect().top - (link.getBoundingClientRect().bottom + parseFloat(getComputedStyle(link).marginBottom))); })).toBe(12);
+    // Line box to line box: the link's 20 px line (its box less the −12 margin) to the live region's top, once it settles.
+    await expect.poll(() => failed.evaluate(el => { const link = [...document.querySelectorAll("a")].find(a => /Diese Karten ansehen/.test(a.textContent ?? ""))!; return Math.round(el.closest(".ow-live-under")!.getBoundingClientRect().top - (link.getBoundingClientRect().bottom + parseFloat(getComputedStyle(link).marginBottom))); })).toBe(12);
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
