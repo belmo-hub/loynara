@@ -608,8 +608,8 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-reward-main > strong { font-size: var(--text-16); }
 /* Campaign rows: the text takes a line of its own on a phone instead of a narrow column beside the actions. */
 .ow-campaign-main { flex: 1 1 260px; }
-/* A live region at a grid's foot: empty it takes back the row gap; its result line brings its own 12. */
-.ow-live-under { margin-top: calc(var(--space-3) * -1); }
+/* A live region at a grid's foot: empty, it takes back the row gap; with a result or an error it stands 12 under. */
+.ow-live-under:empty { margin-top: calc(var(--space-3) * -1); }
 .ow-reward-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; align-items: center; }
 /* Text actions stacked on their own lines: 24 between the 20 px lines, so their 44 targets just touch (H0 P3). */
 .ow-textstack { display: grid; flex-basis: 100%; justify-items: start; row-gap: var(--space-6); margin-top: var(--space-1); } /* 12 under „Bearbeiten“ */

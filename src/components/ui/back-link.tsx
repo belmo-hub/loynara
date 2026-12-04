@@ -7,5 +7,5 @@ import mix from "./mix.module.css";
  *  button when the page walks its own history (the booking steps). */
 export function BackLink({ href, onClick, children }: { href?: string; onClick?: () => void; children: ReactNode }) {
   const inside = <><ChevronLeft aria-hidden="true" />{children}</>;
-  return href ? <Link href={href} className={mix.back}>{inside}</Link> : <button type="button" className={mix.back} onClick={onClick}>{inside}</button>;
+  return href ? <Link href={href} className={mix.back} data-back="">{inside}</Link> : <button type="button" className={mix.back} data-back="" onClick={onClick}>{inside}</button>;
 }

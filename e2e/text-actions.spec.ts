@@ -38,7 +38,7 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     const label = (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 40);
     if (!label || !box.width || style.visibility === "hidden" || el.closest(SKIP) || el.closest("dialog:not([open]), [hidden], [inert]")) continue;
     if (!clear(style.backgroundColor) || (parseFloat(style.borderTopWidth) > 0 && !clear(style.borderTopColor))) continue;
-    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton|back)/.test(String(el.className)) || el.matches("[data-danger]")) continue;
+    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton|back)/.test(String(el.className)) || el.matches("[data-danger], [data-back]")) continue;
     const ink = probe(el.parentElement!, "color", "var(--color-ink)");
     if (style.display === "inline") {
       const parentSize = getComputedStyle(el.parentElement!).fontSize;
@@ -91,7 +91,7 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
 }) as Promise<Fault[]>;
 
 /** The screen's back links: at most one, top left on the gutter, above everything but the shell's head. */
-const backLinks = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("a[class*=__back], button[class*=__back], .ow-back")].filter(el => el.getClientRects().length).map(el => {
+const backLinks = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-back], .ow-back")].filter(el => el.getClientRects().length).map(el => {
   const box = el.getBoundingClientRect(), main = document.querySelector("main")!.getBoundingClientRect(), heading = document.querySelector("main h1, main h2, header h1");
   return { label: el.innerText.trim(), first: !heading || box.bottom <= heading.getBoundingClientRect().top + 1, gutter: Math.abs(el.querySelector("svg path")!.getBoundingClientRect().left - main.left - parseFloat(getComputedStyle(document.querySelector("main")!).paddingLeft)) <= 1 }; // the path's box, its 1 px stroke half outside
 }));
@@ -161,8 +161,10 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: /Haarschnitt/ }).click();
     await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
     await check(page, "booking step 2", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
     await check(page, "booking step 3", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
     await expect(page.getByLabel("Dein Name")).toBeVisible();
     await check(page, "booking step 4", view);
@@ -178,6 +180,11 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: "Termin buchen" }).click();
     await expect(page.getByRole("button", { name: "Noch einen Termin buchen" })).toBeVisible();
     await check(page, "booking success", view);
+    // Opened, „Meine Termine“ is its own panel after the done panel, never inside it (Design r2 on #425).
+    await page.getByRole("button", { name: /offener Termin/ }).click();
+    await expect(page.locator("#booking-mine section")).toBeVisible();
+    expect(await page.evaluate(() => ({ inside: Boolean(document.querySelector("#booking-mine")!.closest("section")), gap: Math.round(document.querySelector("#booking-mine section")!.getBoundingClientRect().top - document.querySelector("#booking-step-title")!.closest("section")!.getBoundingClientRect().bottom) }))).toEqual({ inside: false, gap: 16 });
+    await page.getByRole("button", { name: /offener Termin/ }).click();
     expect(await backLinks(page), "none on the success panel: „Zur Karte“ is its primary").toEqual([]);
     await page.getByRole("button", { name: "Noch einen Termin buchen" }).click();
     await expect(page.getByRole("heading", { name: "Meine Termine" })).toBeVisible();
@@ -253,6 +260,14 @@ for (const view of views) for (const scheme of schemes) {
     await expect(inspect).toBeVisible();
     await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
     await check(page, "campaign builder audience", view);
+    // An audience error stands 12 under the card link, as a result would.
+    await page.route("**/api/merchant/campaigns/preview**", route => route.fulfill({ status: 500, json: { error: "Interner Fehler" } }));
+    await inspect.click();
+    const failed = page.locator(".ow-live-under .ow-error");
+    await expect(failed).toBeVisible();
+    // Line box to line box: the link's 20 px line (its box less the −12 margin) to the live region's top.
+    expect(await failed.evaluate(el => { const link = [...document.querySelectorAll("a")].find(a => /Diese Karten ansehen/.test(a.textContent ?? ""))!; return Math.round(el.closest(".ow-live-under")!.getBoundingClientRect().top - (link.getBoundingClientRect().bottom + parseFloat(getComputedStyle(link).marginBottom))); })).toBe(12);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
     await check(page, "Termine", view);

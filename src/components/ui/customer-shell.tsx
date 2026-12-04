@@ -22,8 +22,9 @@ export function CustomerShell({ brandColor, locale = "de", header, footer, child
   const style = { ...shared, "--merchant-text-light": light.merchantText, "--merchant-text-dark": dark.merchantText } as CSSProperties;
   return <div className={cx("ly-theme-auto", styles.shell, className)} style={style} lang={locale} data-wide={wide || undefined}>
     <ToastProvider closeLabel={locale === "fr" ? "Fermer la notification" : "Hinweis schließen"}>
-      {back ? <div className={styles.back}>{back}</div> : null}
-      {header ? <header className={styles.header}>{header}</header> : null}
+      {/* The back link sits in the header landmark when there is one (axe region), else on its own above main. */}
+      {back && !header ? <div className={styles.back}>{back}</div> : null}
+      {header ? <header className={styles.header}>{back ? <div className={styles.back}>{back}</div> : null}{header}</header> : null}
       <main id="inhalt" className={styles.main}>{children}</main>
       {footer ? <footer className={styles.footer}>{footer}</footer> : null}
       {cover ? <div className={styles.cover} aria-hidden="true">{cover.header ? <div className={styles.header}>{cover.header}</div> : null}<div className={styles.main}>{cover.main}</div></div> : null}
