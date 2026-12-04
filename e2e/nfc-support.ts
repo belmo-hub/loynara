@@ -40,10 +40,14 @@ export async function resetPeerLimits() { await resetPeerLimitsWith(sql); }
 
 /** The same reset through the caller's own database access (a spec that checks its database itself, not the NFC one). */
 export async function resetPeerLimitsWith(query: (text: string, params: unknown[]) => Promise<unknown>) {
+  await query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [PEER_SCOPES.map(scope => rateKey(scope, "untrusted-peer"))]);
+}
+
+/** A limit's row key, as src/lib/rate-limit.ts writes it. */
+export function rateKey(scope: string, identity: string) {
   const secret = process.env.BETTER_AUTH_SECRET ?? dotenv.parse(readFileSync(path.resolve(process.cwd(), ".env"))).BETTER_AUTH_SECRET;
-  if (!secret) throw new Error("BETTER_AUTH_SECRET is needed to reset the peer rate limits");
-  const hashes = PEER_SCOPES.map(scope => createHmac("sha256", secret).update(scope).update("\0").update("untrusted-peer").digest("hex"));
-  await query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [hashes]);
+  if (!secret) throw new Error("BETTER_AUTH_SECRET is needed to reset rate limits");
+  return createHmac("sha256", secret).update(scope).update("\0").update(identity).digest("hex");
 }
 
 /** A merchant with an owner, one invited cashier of its only location, and one registered counter tag (staff-confirmed taps). `program` overrides the stamp programme, e.g. purchase points. */
@@ -56,7 +60,8 @@ export async function merchantWithTag(baseURL: string, businessName = "NFC Café
   expect((await signUp(owner, { data: { name: "NFC owner", email: `nfc-owner-${randomUUID()}@example.test`, password: `Local!${randomUUID()}Aa` } })).status()).toBe(200);
   const onboard = await owner.post("/api/merchant/onboard", { data: { businessName, locationName: "Erster Standort", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "NFC card", programType: "stamp", rulesText: "Ein Stempel je Besuch.", rewardTitle: "Kaffee", rewardCost: 5, ...program } });
   expect(onboard.status()).toBe(201);
-  const me = await (await owner.get("/api/me")).json() as { programId: string; tenantId: string; locationId: string; programSlug: string };
+  // Every read here is resent once on ECONNRESET, as in pendingOf below.
+  const me = await (await owner.get("/api/me", { maxRetries: 1 })).json() as { programId: string; tenantId: string; locationId: string; programSlug: string };
   expect((await owner.post("/api/merchant/tap", { data: { action: "policy", programId: me.programId, mode: "staff_confirmed", cooldownSeconds: 1 } })).status()).toBe(200);
 
   // a cashier of this location
@@ -99,7 +104,7 @@ export async function customerWithCard(browser: Browser, baseURL: string, progra
     const joined = await guest.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true } });
     expect(joined.status()).toBe(201);
     const { cardToken } = await joined.json() as { cardToken: string };
-    const card = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string; cardLocator: string };
+    const card = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`, { maxRetries: 1 })).json() as { scanCode: string; cardLocator: string };
     const cardLocator = K_NUMBER.exec(card.cardLocator)?.[0];
     if (!cardLocator) throw new Error("card API returned no K-number");
     const context = await browser.newContext({ baseURL, storageState: await guest.storageState() });
@@ -121,7 +126,7 @@ export async function customerCardNumber(page: Page): Promise<string> {
 
 export async function balanceOf(baseURL: string, cardToken: string) {
   const reader = await apiRequest.newContext({ baseURL });
-  try { return ((await (await reader.get(`/api/card/${encodeURIComponent(cardToken)}`)).json()) as { balance: number }).balance; }
+  try { return ((await (await reader.get(`/api/card/${encodeURIComponent(cardToken)}`, { maxRetries: 1 })).json()) as { balance: number }).balance; }
   finally { await reader.dispose(); }
 }
 

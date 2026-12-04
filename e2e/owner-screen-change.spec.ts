@@ -465,6 +465,9 @@ test("Back with the card scrolled out of view is a plain screen change; browser 
     // Next.js runs no view transition for the history's Back, here as on every owner screen.
     await cardRow().click();
     await expect(page.locator("[data-card-face]")).toBeVisible();
+    // The open's layers are still listed, finished, in its last frame, and the pair stays named until the change ends: wait
+    // for that end, or watchCard reads the open's own layers as a shrink.
+    await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-ow-card")), { message: "the open has ended" }).toBe(false);
     await settled();
     frames = watchCard();
     await page.goBack();

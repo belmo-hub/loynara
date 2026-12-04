@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, request as apiRequest, test, type Page } from "@playwright/test";
+import { pool } from "../src/db";
+import { rateKey } from "./nfc-support";
 import { smallTargets } from "./support/targets";
 import { signUp } from "./support/sign-up";
 
@@ -26,6 +28,10 @@ test.beforeAll(async ({ browser }) => {
   await page.getByLabel("Passwort").fill(access.ownerPassword);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await page.waitForURL("/merchant");
+  // The owner job's earlier specs open Übersicht as this owner often enough to spend its reads' budgets (60 in a fixed
+  // 15 minutes): refused, the board says „Die Zahlen sind gerade nicht da.“ and draws no diary. Start on fresh budgets.
+  const { rows: [owner] } = await pool.query<{ id: string }>('select id from "user" where email = $1', [access.ownerEmail]);
+  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [["merchant_location_analytics_user", "merchant_spend_user", "merchant_retention_user"].map(scope => rateKey(scope, owner.id))]);
   // The seed's own bookings do not count outside the demo environment, so the diary and a card's history would be
   // empty. One synthetic card gets two stamps the way the Kasse books them.
   const origin = new URL(page.url()).origin, headers = { Origin: origin };
@@ -41,7 +47,7 @@ test.beforeAll(async ({ browser }) => {
     expect(booked.ok(), `stamp ${stamp + 1} booked at the Kasse`).toBe(true);
   }
 });
-test.afterAll(() => page.close());
+test.afterAll(async () => { await page.close(); await pool.end(); });
 
 const rhythm = () => page.evaluate(() => {
   const box = (el: Element) => el.getBoundingClientRect(), px = (n: number) => Math.round(n * 2) / 2, main = document.getElementById("ow-main")!;
