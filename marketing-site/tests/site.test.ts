@@ -149,6 +149,14 @@ test('publication changes survive: legal links, no terms link, legal fragments r
   const real = readFileSync(resolve(import.meta.dirname, '../legal/impressum.html'), 'utf8');
   assert.match(real, /Kassel/); assert.match(legalPage('impressum', { impressum: real, datenschutz: null }), /Friedrich-Ebert-Straße 70/);
 });
+test('unknown addresses get a real 404 page: not indexed, no canonical, a way home; HSTS starts short', () => {
+  const page = notFoundPage(), built = readFileSync(resolve(import.meta.dirname, '../site/404.html'), 'utf8');
+  assert.equal(built, page, 'site/404.html is built from notFoundPage()');
+  assert.match(page, /<meta name="robots" content="noindex,nofollow">/); assert.doesNotMatch(page, /rel="canonical"|og:url/);
+  assert.match(page, /<h1>Diese Seite gibt es nicht\.<\/h1>/); assert.match(page, /<a class="btn btn-primary" href="\/">Zur Startseite<\/a>/);
+  assert.doesNotMatch(readFileSync(resolve(import.meta.dirname, '../site/sitemap.xml'), 'utf8'), /404/);
+  assert.match(readFileSync(resolve(import.meta.dirname, '../site/_headers'), 'utf8'), /\n  Strict-Transport-Security: max-age=300\n/, 'raise step by step; includeSubDomains only once every subdomain is HTTPS');
+});
 test('robustness CSS: solid header fallback, prefixed blur, print shows every tab view and drops sticky positioning, no color-mix', () => {
   const css = readFileSync(resolve(import.meta.dirname, '../design/d.css'), 'utf8');
   assert.match(css, /\.top\{position:sticky;[^}]*background:var\(--canvas\)/);
@@ -167,12 +175,4 @@ test('NFC is live: the tap comes first and the QR code always stays the fallback
   assert.match(text, /Und wenn ein Handy kein NFC kann\? Dann scannt dein Kunde den QR-Code\. Er öffnet dieselbe Karte und bleibt immer als Alternative\./);
   for (const m of text.match(/[^.?]*Wallet[^.?]*[.?]/g) ?? []) assert.match(m, /Ausblick|auf Wunsch|\?$/, m);
   assert.doesNotMatch(text, /Google Wallet/);
-});
-test('unknown addresses get a real 404 page: not indexed, no canonical, a way home; HSTS starts short', () => {
-  const page = notFoundPage(), built = readFileSync(resolve(import.meta.dirname, '../site/404.html'), 'utf8');
-  assert.equal(built, page, 'site/404.html is built from notFoundPage()');
-  assert.match(page, /<meta name="robots" content="noindex,nofollow">/); assert.doesNotMatch(page, /rel="canonical"|og:url/);
-  assert.match(page, /<h1>Diese Seite gibt es nicht\.<\/h1>/); assert.match(page, /<a class="btn btn-primary" href="\/">Zur Startseite<\/a>/);
-  assert.doesNotMatch(readFileSync(resolve(import.meta.dirname, '../site/sitemap.xml'), 'utf8'), /404/);
-  assert.match(readFileSync(resolve(import.meta.dirname, '../site/_headers'), 'utf8'), /\n  Strict-Transport-Security: max-age=300\n/, 'raise step by step; includeSubDomains only once every subdomain is HTTPS');
 });
