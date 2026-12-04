@@ -153,7 +153,7 @@ test('unknown addresses get a real 404 page: not indexed, no canonical, a way ho
   const page = notFoundPage(), built = readFileSync(resolve(import.meta.dirname, '../site/404.html'), 'utf8');
   assert.equal(built, page, 'site/404.html is built from notFoundPage()');
   assert.match(page, /<meta name="robots" content="noindex,nofollow">/); assert.doesNotMatch(page, /rel="canonical"|og:url/);
-  assert.match(page, /<h1>Diese Seite gibt es nicht\.<\/h1>/); assert.match(page, /<a class="btn btn-primary" href="\/">Zur Startseite<\/a>/);
+  assert.match(page, /<h1>Diese Seite gibt es nicht\.<\/h1>/); assert.match(page, /<p class="lead">Prüf den Link auf Tippfehler\.<\/p>/, 'Marketing, 4 Dec'); assert.match(page, /<a class="btn btn-primary" href="\/">Zur Startseite<\/a>/);
   assert.doesNotMatch(readFileSync(resolve(import.meta.dirname, '../site/sitemap.xml'), 'utf8'), /404/);
   assert.match(readFileSync(resolve(import.meta.dirname, '../site/_headers'), 'utf8'), /\n  Strict-Transport-Security: max-age=300\n/, 'raise step by step; includeSubDomains only once every subdomain is HTTPS');
 });

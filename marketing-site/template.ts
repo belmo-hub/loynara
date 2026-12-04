@@ -42,5 +42,5 @@ export function legalPage(kind: 'impressum' | 'datenschutz', fragments: LegalFra
 
 /** Served by Cloudflare Pages with status 404 for any unknown address (rulings S2): sub-page shell, not indexed, no canonical. Words from the app's not-found screen. */
 export function notFoundPage(): string {
-  return `${head({ title: 'Seite nicht gefunden – Loynara', description: 'Diese Seite gibt es nicht.', robots: 'noindex,nofollow' })}</head><body>${header(false)}<main id="inhalt"><section class="hero"><div class="wrap"><h1>Diese Seite gibt es nicht.</h1><p class="lead">Prüf den Link auf Tippfehler. Oder fang auf der Startseite an.</p><div class="ctas"><a class="btn btn-primary" href="/">Zur Startseite</a><a class="btn btn-ghost" href="/#anfrage">Demo anfragen</a></div></div></section></main>${footer}</body></html>`;
+  return `${head({ title: 'Seite nicht gefunden – Loynara', description: 'Diese Seite gibt es nicht.', robots: 'noindex,nofollow' })}</head><body>${header(false)}<main id="inhalt"><section class="hero"><div class="wrap"><h1>Diese Seite gibt es nicht.</h1><p class="lead">Prüf den Link auf Tippfehler.</p><div class="ctas"><a class="btn btn-primary" href="/">Zur Startseite</a><a class="btn btn-ghost" href="/#anfrage">Demo anfragen</a></div></div></section></main>${footer}</body></html>`;
 }
