@@ -65,7 +65,7 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     const left = hb.left + parseFloat(hs.borderLeftWidth) + parseFloat(hs.paddingLeft), right = hb.right - parseFloat(hs.borderRightWidth) - parseFloat(hs.paddingRight);
     const text = textBox(el);
     const icon = el.querySelector("svg"); const start = icon && icon.getBoundingClientRect().left < text.left ? icon.getBoundingClientRect().left : text.left;
-    if (forgot ? Math.abs(box.right - document.querySelector("#login-password")!.getBoundingClientRect().right) > 1 : Math.abs(start - left) > 1 && Math.abs(box.right - right) > 1) faults.push({ label, why: `text at ${Math.round(start)}, container edge ${Math.round(left)}` });
+    if (forgot ? Math.abs(box.right - document.querySelector("#login-password")!.getBoundingClientRect().right) > 1 : Math.abs(start - left) > 1 && Math.abs(box.right - right) > 1) faults.push({ label, why: forgot ? `ends at ${Math.round(box.right)}, not the password field's right edge` : `text at ${Math.round(start)}, container edge ${Math.round(left)}` });
     // Its 44 target never runs into another control's box (rounding allowed), in the same layer (page or overlay).
     const layer = el.closest("dialog, [role=dialog], [role=alertdialog]");
     for (const other of document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary")) {
@@ -229,12 +229,12 @@ for (const view of views) for (const scheme of schemes) {
     expect(await backLinks(page)).toEqual([]);
     await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toHaveAttribute("href", "/login");
     await check(page, "register sent", view);
-    // „Passwort vergessen?“ ends at the password field's right edge, its text 21 under the field (as rc b64f0ff3).
+    // „Passwort vergessen?“ ends at the password field's right edge, its text 20 under the field (as rc b64f0ff3).
     await page.goto("/login");
     expect(await page.evaluate(() => {
       const field = document.querySelector("#login-password")!.getBoundingClientRect(), link = document.querySelector<HTMLElement>("a[href='/forgot-password']")!;
       const range = document.createRange(); range.selectNodeContents(link); const text = range.getBoundingClientRect();
-      return { right: Math.round(link.getBoundingClientRect().right - field.right), under: Math.abs(text.top - field.bottom - 21) <= 1 };
+      return { right: Math.round(link.getBoundingClientRect().right - field.right), under: Math.abs(text.top - field.bottom - 20) <= 1 };
     })).toEqual({ right: 0, under: true });
     for (const path of ["/login", "/register", "/forgot-password", "/gibt-es-nicht"]) {
       await page.goto(path);
