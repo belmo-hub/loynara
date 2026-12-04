@@ -17,7 +17,7 @@
 }
 @media (min-width:1024px){:root{--gutter:64px}}
 @media (max-width:767px){:root{--section:96px}}
-@media (max-width:359px){:root{--stepsH:300px}h2{font-size:26px}.step h2{font-size:26px!important}}
+@media (max-width:359px){:root{--stepsH:300px}h2{font-size:26px}.step h3{font-size:26px!important}}
 /* A jump or a focus never lands under the sticky header (from 1024 px) or under the phone bar (below). */
 @media (min-width:1024px){html{scroll-padding-top:96px}}
 @media (max-width:1023px){html{scroll-padding-bottom:calc(var(--bar) + 16px)}}
@@ -189,11 +189,11 @@ p{text-wrap:pretty}
 .scene[data-step="3"] .track b{color:var(--on-field-2)}
 .step{position:absolute;left:0;right:0;top:44px;opacity:0;transform:translateY(18px);transition:opacity var(--t-reward) var(--ease),transform var(--t-reward) var(--ease)}
 .scene[data-step="0"] .step:nth-of-type(1),.scene[data-step="1"] .step:nth-of-type(2),.scene[data-step="2"] .step:nth-of-type(3),.scene[data-step="3"] .step:nth-of-type(4){opacity:1;transform:none}
-.step h2{font-size:clamp(40px,4.6vw,64px)}
+.step h3{font-size:clamp(40px,4.6vw,64px);letter-spacing:-.035em;line-height:.98}
 .step>div:first-child p{margin-top:24px}
 .still p{margin:0}
 .still .ex{margin-top:8px;text-align:center}
-.scene[data-step="3"] .step h2{color:var(--on-field)}
+.scene[data-step="3"] .step h3{color:var(--on-field)}
 .scene[data-step="3"] .step>div:first-child p{color:var(--on-field-2)}
 .still{display:none}
 .still>div{display:flex;flex-direction:column;align-items:center}
@@ -237,7 +237,7 @@ p{text-wrap:pretty}
   .steps{min-height:var(--stepsH)}
   .track{margin-bottom:16px}
   .step{top:30px}
-  .step h2{font-size:30px}
+  .step h3{font-size:30px}
   .step>div:first-child p{margin-top:12px;font-size:17px}
   .objs{height:calc(100svh - 28px - var(--stepsH) - var(--bar) - 12px)}
   #scenePhone{--pw:min(200px,24vh)}
@@ -256,7 +256,7 @@ p{text-wrap:pretty}
   .track,.objs{display:none}
   .steps{min-height:0;display:grid;gap:var(--section)}
   .step{position:static;opacity:1!important;transform:none!important;display:grid;grid-template-columns:5fr 6fr;gap:48px;align-items:center}
-  .step h2,.step>div:first-child p{color:inherit!important}
+  .step h3,.step>div:first-child p{color:inherit!important}
   .still{display:flex;justify-content:center;align-items:flex-end;gap:16px;min-height:0}
   .still .phone{position:relative;left:auto;top:auto;transform:none}
   .step.dark{background:var(--field);color:var(--on-field);border-radius:var(--r-xl);padding:48px}
@@ -342,7 +342,7 @@ section.block{padding:var(--section) 0 0}
 .sliders,.result{border-radius:var(--r-xl);padding:40px}
 .sliders{background:var(--surface);display:grid;gap:28px;box-shadow:0 0 0 1px var(--line)}
 .sl label{display:flex;justify-content:space-between;gap:16px;font-weight:720}
-.sl label output{font-variant-numeric:tabular-nums;font-size:22px;font-weight:800}
+.sl label output{white-space:nowrap;font-variant-numeric:tabular-nums;font-size:22px;font-weight:800}
 .sl input{width:100%;margin-top:12px;accent-color:var(--action);height:44px}
 .sl small{display:block;color:var(--muted);font-size:14px}
 .result{background:var(--field);color:var(--on-field);display:flex;flex-direction:column;gap:12px}
