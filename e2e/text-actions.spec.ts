@@ -235,6 +235,17 @@ for (const view of views) for (const scheme of schemes) {
       await check(page, path, view);
       for (const row of await rows.all()) expect(await row.evaluate(el => ({ icon: getComputedStyle(el, "::before").content !== "none", height: el.getBoundingClientRect().height >= 56, centred: getComputedStyle(el).justifyContent }))).toEqual({ icon: true, height: true, centred: "center" });
     }
+    // Screens the sweep reaches only by a tap: Einrichten › Öffnungszeiten and the campaign builder's audience with its card link.
+    await page.goto("/merchant/termine/einrichten");
+    await page.getByRole("button", { name: /Öffnungszeiten/ }).click();
+    await expect(page.getByRole("heading", { name: "Öffnungszeiten" })).toBeVisible();
+    await check(page, "Einrichten › Öffnungszeiten", view);
+    await page.goto("/merchant/campaigns");
+    await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
+    const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
+    for (let step = 0; step < 2 && !await inspect.isVisible(); step++) await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
+    await check(page, "campaign builder audience", view);
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
     await check(page, "Termine", view);
