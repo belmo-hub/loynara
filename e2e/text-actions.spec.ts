@@ -162,7 +162,8 @@ for (const view of views) for (const scheme of schemes) {
     await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
     await check(page, "booking step 2", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
-    await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
+    // A day well past the 24 h deadline, so the booked appointment can be moved later („Nicht verschieben“).
+    await page.getByRole("button", { name: /\d\d\.\d\d\./ }).last().click();
     await check(page, "booking step 3", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
@@ -191,6 +192,16 @@ for (const view of views) for (const scheme of schemes) {
     await check(page, "booking step 1 with Meine Termine", view);
     expect((await backLinks(page)).map(link => link.label)).toEqual(["Treuekarte"]);
     await expect(page.getByRole("link", { name: "Zurück zur Karte" })).toHaveCount(0);
+    // Step 2 with an open appointment: the folded line is the step's last line; opened, the list is its own panel 16 under.
+    await page.getByRole("button", { name: /Haarschnitt/ }).click();
+    await page.getByRole("button", { name: /offener Termin/ }).click();
+    await expect(page.locator("#booking-mine section")).toBeVisible();
+    expect(await page.evaluate(() => ({ inside: Boolean(document.querySelector("#booking-mine")!.closest("section")), gap: Math.round(document.querySelector("#booking-mine section")!.getBoundingClientRect().top - document.querySelector("section.booking-flow")!.getBoundingClientRect().bottom) }))).toEqual({ inside: false, gap: 16 });
+    // Moving it: the day step's back link says „Nicht verschieben“.
+    await page.getByRole("button", { name: "Verschieben" }).click();
+    await expect(page.getByRole("button", { name: "Nicht verschieben" })).toBeVisible();
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Nicht verschieben"]);
+    await check(page, "moving: the day step", view);
     for (const [path, label] of [["/forgot-password", "Anmeldung"], ["/reset-password", "Anmeldung"], ["/login", null]] as const) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
