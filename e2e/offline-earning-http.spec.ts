@@ -53,12 +53,13 @@ test("offline award lease is cashier-scoped and revoked staff sees a reviewable 
     await page.locator(".cashier-award-now").click();
     await page.getByRole("button", { name: "Offline-Vergabe vormerken" }).click();
     await expect(page.getByText("1 ausstehend", { exact: false })).toBeVisible();
-    await cashierBrowser.setOffline(false);
+    // Revoked while the till is offline: the queue syncs by itself once the connection returns (sales review 9), and
+    // the server refuses the queued event with a reason the cashier can review.
     expect((await owner.post("/api/staff/revoke", { data: { userId: (await cashier.get("/api/me").then(response => response.json())).userId } })).status()).toBe(200);
     const revoked = await cashier.post("/api/cashier/offline/sync", { data: { ...firstEvent, eventId: randomUUID(), eventAt: new Date().toISOString() } });
     expect(revoked.status()).toBe(200);
     expect(await revoked.json()).toMatchObject({ status: "rejected", reason: "STAFF_REVOKED" });
-    await page.getByRole("button", { name: "Ausstehende Vergaben synchronisieren" }).click();
+    await cashierBrowser.setOffline(false);
     await expect(page.getByText("Der Teamzugang ist nicht mehr aktiv.", { exact: false })).toBeVisible();
     await expect(page.getByRole("button", { name: "Offline-Vergabe vormerken" })).toHaveCount(0);
     await page.screenshot({ path: "screenshots/platform-after-offline-rejected.png", fullPage: true });
