@@ -74,7 +74,7 @@ test('public home and industry FAQs explain live lookup, correction and secure m
     assert.match(text, /gleiche Mitgliedschaft/);
     assert.match(text, /alte Link, der alte QR-Code und eine auf Wunsch gespeicherte Apple-Wallet-Karte[^.]*nicht mehr/);
     assert.doesNotMatch(text, /kommt mit dem nächsten Update|mit dem nächsten Update|comes with the next update/i);
-    assert.doesNotMatch(html.replaceAll(`href="${SITE.registerUrl}"`, ''), /href="[^"\s]*\.invalid[^"\s]*"|href="[^"\s]*(?:sign-up|signup|register|checkout)[^"\s]*"/i, 'the only sign-up link is the app\'s own');
+    assert.doesNotMatch(html, /href="[^"\s]*\.invalid[^"\s]*"|href="[^"\s]*(?:sign-up|signup|register|checkout)[^"\s]*"|Jetzt starten/i, 'sign-up is closed: no page links to /register or says Jetzt starten');
   }
 });
 
