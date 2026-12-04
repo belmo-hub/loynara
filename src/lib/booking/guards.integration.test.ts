@@ -9,7 +9,7 @@ import { enroll } from "@/lib/product";
 import { blockCustomer, book, cancelByCustomer, reschedule, transition } from "./appointments";
 import { deliverRebook, queueRebookPushes, sendCustomerPush, setRebookConsent } from "./notify";
 import { getSetup, saveSetup } from "./setup";
-import { bookingShop, request, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, request, withBookingDatabase } from "./test-fixture";
 
 // The Reviewer's merge conditions for #330 (engineering/reviews/330-2026-11-22.md, P-1 to P-9): customer-data and credit
 // guards that held, but whose removal no test caught. Each test below fails under that break.
@@ -70,7 +70,7 @@ it("P-3: a queued rebook push re-checks consent at send time: withdrawn after th
 });
 
 it("P-4: „Fertig“ never links a credit outside the award window; that visit gets its own credit", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const { appointment } = await book({ token: shop.card.cardToken, serviceId: shop.serviceId, start: new Date(quarterNow().getTime() - 5 * 3_600_000), customerName: "Mia", idempotencyKey: randomUUID() }, new Date(Date.now() - 86_400_000));
   const today = await bareAward(shop); // now: five hours after the appointment, a different visit
   expect((await fertig(shop, appointment.id)).status).toBe(200);
@@ -80,7 +80,7 @@ it("P-4: „Fertig“ never links a credit outside the award window; that visit 
 });
 
 it("P-5: „Fertig“ never links a reversed credit; that visit gets its own credit", async () => {
-  const shop = await bookingShop();
+  const shop = await bookingShop({ timezone: noonZone() });
   const { appointment } = await book({ token: shop.card.cardToken, serviceId: shop.serviceId, start: quarterNow(), customerName: "Mia", idempotencyKey: randomUUID() }, new Date(Date.now() - 86_400_000));
   const wrong = await bareAward(shop);
   await pool.query("INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, reversal_of_id, reason) VALUES ($1, $2, $3, -1, 'reversal', 'staff_correction', $4, gen_random_uuid(), $5, $6, 'Synthetic correction')",
