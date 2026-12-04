@@ -359,11 +359,14 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. */}
           {r.bookingEnabled && <p className="ow-muted">Zurück zu 49 €: erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
           {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
-          {r.status === "active" ? <div><Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button></div> : null}
-          {/* Rows are per programme, the point per location: only its first row carries it. */}
-          {rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-6)" }}>
-            {r.latitude !== null ? <a className="ow-link ow-link--block" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
-            <Button variant="quiet" onClick={() => openPoint(r)}>{r.latitude !== null ? "Koordinaten ändern" : "Koordinaten setzen"}</Button>
+          {/* H0: the row's text actions in one stack, 12 under the line above, 24 between them; „Keine Koordinaten“ 12 above its action. */}
+          {r.status === "active" || rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-6)", marginTop: "var(--space-3)" }}>
+            {r.status === "active" ? <Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button> : null}
+            {/* Rows are per programme, the point per location: only its first row carries it. */}
+            {rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: r.latitude !== null ? "var(--space-6)" : "var(--space-3)" }}>
+              {r.latitude !== null ? <a className="ow-link ow-link--block" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
+              <Button variant="quiet" onClick={() => openPoint(r)}>{r.latitude !== null ? "Koordinaten ändern" : "Koordinaten setzen"}</Button>
+            </div> : null}
           </div> : null}
         </li>)}
       </ul>

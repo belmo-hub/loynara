@@ -67,8 +67,8 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     // Its 44 target never runs into another control's box (rounding allowed), in the same layer (page or overlay).
     const layer = el.closest("dialog, [role=dialog], [role=alertdialog]");
     for (const other of document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary")) {
-      // The booking panel's „Zurück“ under „Weitere Tage“ / „Regeln des Geschäfts“ goes in PR 2 of H0 (the top back link).
-      if (location.pathname.endsWith("/termin") && [label, other.innerText.trim()].includes("Zurück")) continue;
+      // H0 PR 2: delete with the panel's Zurück (the in-panel „Zurück“ under „Weitere Tage“ / „Regeln des Geschäfts“).
+      if ([el, other].some(x => x.closest(".booking-flow") && x.innerText.trim() === "Zurück")) continue;
       if (other === el || other.contains(el) || el.contains(other) || other.closest("dialog, [role=dialog], [role=alertdialog]") !== layer || other.closest(SKIP) || !other.getClientRects().length) continue;
       const ob = other.getBoundingClientRect();
       if (Math.min(box.right, ob.right) - Math.max(box.left, ob.left) > 1 && Math.min(box.bottom, ob.bottom) - Math.max(box.top, ob.top) > 1) faults.push({ label, why: `its target runs into „${(other.innerText || other.getAttribute("aria-label") || other.tagName).trim().slice(0, 30)}“` });
@@ -173,6 +173,17 @@ for (const view of views) for (const scheme of schemes) {
       await expect(page.locator("h1").first()).toBeVisible();
       await check(page, path, view);
     }
+    // Screens the sweep reaches only by a tap: Einrichten › Öffnungszeiten and the campaign builder's audience with its card link.
+    await page.goto("/merchant/termine/einrichten");
+    await page.getByRole("button", { name: /Öffnungszeiten/ }).click();
+    await expect(page.getByRole("heading", { name: "Öffnungszeiten" })).toBeVisible();
+    await check(page, "Einrichten › Öffnungszeiten", view);
+    await page.goto("/merchant/campaigns");
+    await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
+    const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
+    for (let step = 0; step < 2 && !await inspect.isVisible(); step++) await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
+    await check(page, "campaign builder audience", view);
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
     await check(page, "Termine", view);
