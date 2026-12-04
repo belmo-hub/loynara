@@ -164,6 +164,18 @@ for (const view of views) for (const scheme of schemes) {
       expect(await backLinks(page), path).toEqual(label ? [{ label, first: true, gutter: true }] : []);
       await expect(page.getByRole("link", { name: "Zurück zur Anmeldung" })).toHaveCount(0);
     }
+    // Register after sending (Marketing, 4 Dec): no back link; „Zur Anmeldung“ is the way on, a text action.
+    await page.goto("/register");
+    await page.getByLabel("Dein Name").fill("Synthetic Inhaberin");
+    await page.getByLabel("E-Mail-Adresse").fill(`h0-register-${randomUUID()}@example.test`);
+    const password = `Local!${randomUUID()}Aa`;
+    await page.getByLabel("Passwort", { exact: true }).fill(password);
+    await page.getByLabel("Passwort wiederholen").fill(password);
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByRole("heading", { name: "Schau in dein Postfach." })).toBeVisible();
+    expect(await backLinks(page)).toEqual([]);
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toHaveAttribute("href", "/login");
+    await check(page, "register sent", view);
     for (const path of ["/login", "/register", "/forgot-password"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();

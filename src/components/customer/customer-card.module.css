@@ -25,7 +25,7 @@
 
 /* The ticket: the code left, the number right, in a mix panel, white in both themes so scanners read dark on light.
    120 keeps the ticket's line to two lines beside it (Design, 18 Nov); 128 below 360, where it stands alone. */
-section.ticket { --color-ink: #17291F; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-5); background: #FFFFFF; color: #17291F; } /* ink is the ticket's own in both themes */
+section.ticket { --color-ink: #17291F; --color-ink-muted: #58645C; --color-action: #245D47; --color-danger: #A3321E; --color-focus: #17291F; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-5); background: #FFFFFF; color: #17291F; } /* the light theme's ink, focus, hover and alert in both themes: the ticket stays white */
 .qr { width: 120px; aspect-ratio: 1; }
 .qr img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .missingQr { margin: 0; font-size: var(--text-14); }

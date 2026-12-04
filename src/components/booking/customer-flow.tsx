@@ -91,7 +91,7 @@ export function CustomerFlow({ token }: { token: string }) {
   useEffect(() => { void load(); }, [load]);
 
   if (loadError && !view) return <CustomerState title="Termine nicht erreichbar" message={loadError} tone="error"><Button onClick={() => void load()}>Noch mal laden</Button></CustomerState>;
-  if (!view) return <CustomerShell footer={<LegalLinks newTab />}><div className={mix.stack} aria-busy="true" aria-label="Termine werden geladen.">
+  if (!view) return <CustomerShell back={<BackLink href={`/card/${encodeURIComponent(token)}`}>Treuekarte</BackLink>} footer={<LegalLinks newTab />}><div className={mix.stack} aria-busy="true" aria-label="Termine werden geladen.">
     <Skeleton height={48} width="60%" radius={14} /><Skeleton height={140} radius={20} /><Skeleton height={280} radius={20} />
   </div></CustomerShell>;
   if (!view.enabled) return <CustomerState title="Hier gibt es keine Online-Termine." message="Frag im Geschäft nach einem Termin."><Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ variant: "secondary" })}>Zur Karte</Link></CustomerState>;
@@ -405,7 +405,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
   if (!view.upcoming.length && !cancelled) return null;
   // Design r3: folded under the step, „ansehen“ opens the panel in the house Disclosure (Reveal), and closes it again.
   return <>
-    {view.upcoming.length ? <p className={styles.mineLine}><button type="button" className={styles.rulesToggle} aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · {expanded ? "ausblenden" : "ansehen"}<ChevronDown aria-hidden="true" /></button></p> : null}
+    {view.upcoming.length ? <p className={styles.mineLine}><button type="button" className={styles.rulesToggle} aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}><span>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · <span className={styles.keep}>{expanded ? "ausblenden" : "ansehen"}<ChevronDown aria-hidden="true" /></span></span></button></p> : null}
     <Reveal open={expanded || !view.upcoming.length} gap="var(--space-3)"><div id="booking-mine">{panel}</div></Reveal>
   </>;
 }
