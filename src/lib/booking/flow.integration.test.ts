@@ -37,7 +37,7 @@ it("the card view marks a booking made, or moved, inside its 24-hour deadline (a
   const token = shop.card.cardToken;
   const early = (await book({ token, serviceId: shop.serviceId, start, customerName: "Mia", idempotencyKey: randomUUID() }, now)).appointment;
   const later = (await book({ token, serviceId: shop.serviceId, start: at(48), customerName: "Mia", idempotencyKey: randomUUID() }, now)).appointment;
-  const late = (id: string) => cardView(token, at(-3)).then(view => view.enabled && view.upcoming.find(a => a.id === id)?.bookedLate);
+  const late = (id: string) => cardView(token, at(-3)).then(view => view.upcoming?.find(a => a.id === id)?.bookedLate);
   expect(await late(early.id)).toBe(false);
   // created_at is the database clock; set it as if the guest had booked 23 hours before the start.
   await pool.query("UPDATE booking_appointments SET created_at = $2 WHERE id = $1", [early.id, at(-23)]);
