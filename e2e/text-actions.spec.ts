@@ -147,6 +147,13 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto(`/card/${card}`);
     await expect(page.locator(".customer-qr img")).toBeVisible();
     await check(page, "card", view);
+    // The e-mail sheet with an unconfirmed address (the feature is off in the test env, so its read is answered here).
+    await page.route("**/api/card/*/contact", route => route.request().method() === "GET" ? route.fulfill({ json: { available: true, marketingAvailable: false, contactPresent: true, emailVerified: false, marketingEmail: false, maskedEmail: "m***@example.test", pending: "recovery", linkExpired: false, marketingSince: null, recoverUrl: "/recover", offer: false } }) : route.continue());
+    await page.reload();
+    await page.getByRole("button", { name: /Karte sichern/ }).click();
+    await expect(page.getByRole("button", { name: "Andere Adresse eingeben" })).toBeVisible();
+    await check(page, "the e-mail sheet, unconfirmed", view);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/card/${card}/termin`);
     await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();
     await check(page, "booking step 1", view);
@@ -243,7 +250,7 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto("/merchant/campaigns");
     await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
     const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
-    for (let step = 0; step < 2 && !await inspect.isVisible(); step++) await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(inspect).toBeVisible();
     await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
     await check(page, "campaign builder audience", view);
     await page.goto(`/merchant/termine?date=${shop.day}`);
