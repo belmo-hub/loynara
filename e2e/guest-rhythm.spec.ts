@@ -28,7 +28,9 @@ for (const [name, path, want] of [
   ["Karte wiederfinden", "/recover", { first: 24, tileToTitle: null, titleToLead: 4, form: [24] }],
   ["an unknown card link (an error: the tile)", "/card/not-a-real-card-token-0000000000000000000000000000", { first: 24, tileToTitle: 16, titleToLead: 4, form: [] }],
   ["a page that does not exist (no tile)", "/gibt-es-nicht", { first: 24, tileToTitle: null, titleToLead: 4, form: [] }],
-  ["sign-in", "/login", { first: 24, tileToTitle: null, titleToLead: 4, form: [16, 8, 24] }],
+  // H0: „Passwort vergessen?“ is a text action whose 44 target reaches 12 into each gap, so its box sits 0 under the field
+  // and 12 over the button: its 20 px line is 12 under the field and 24 over the button.
+  ["sign-in", "/login", { first: 24, tileToTitle: null, titleToLead: 4, form: [16, 0, 12] }],
 ] as const) {
   test(`${name} keeps the rhythm`, async ({ page }) => {
     await page.goto(path);
@@ -64,10 +66,10 @@ test("sign-in: fields and the button are 48 high", async ({ page }) => {
   expect(await heights(page, "main input, main button[type=submit]")).toEqual([48]);
 });
 
-test("a page that does not exist ends in 48 px ways out", async ({ page }) => {
+test("a page that does not exist ends in a 48 px way out and a text action with its 44 target", async ({ page }) => {
   await page.goto("/gibt-es-nicht");
   await expect(page.locator("main h1")).toBeVisible();
-  expect(await heights(page, "main section a[class*=button]")).toEqual([48]);
+  expect(await heights(page, "main section a[class*=button]")).toEqual([48, 44]);
 });
 
 test("join: the button is 48 high and the sentence that names it sits 8 above it", async ({ page }) => {

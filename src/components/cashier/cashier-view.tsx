@@ -351,8 +351,8 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     {typedNext && <form className={cx(styles.dockCode, codeRejected && styles.rejected)} onSubmit={lookup} noValidate>
       {/* Beside „Rückgängig“ the full words do not fit: the placeholder says „Kartennummer“, the name keeps them all. */}
       <input id="cashier-code" aria-label={t.manual} placeholder={booked.undo === "available" && onUndo && locale === "de" ? "Kartennummer" : t.manual} ref={focusInPlace} value={code} onChange={event => { setCode(event.target.value); if (codeRejected) onCodeEdit?.(); }} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-      {/* On the typed path „Rückgängig“ stands beside the field, so the stack keeps the open dock's height. */}
-      {booked.undo === "available" && onUndo && <Button variant="secondary" size="lg" icon={<Undo2 size={20} />} onClick={onUndo} disabled={busy}>{t.undo}</Button>}
+      {/* On the typed path „Rückgängig“ stands beside the field as the Kasse's text action, so the stack keeps the open dock's height. */}
+      {booked.undo === "available" && onUndo && <Button variant="quiet" size="lg" onClick={onUndo} disabled={busy}>{t.undo}</Button>}
     </form>}
   </section> : card ? <>
     {purchaseMode

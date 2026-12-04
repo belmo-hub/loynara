@@ -50,7 +50,7 @@
 /* Points programmes and cards without a reward keep today's card until Design draws them on the mix card: the one
    panel with the balance, its unit and the level on one line, the ladder under it. */
 .card { position: relative; display: grid; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-xl); }
-.cardHead > :global(button) { margin-right: calc(-1 * var(--space-2)); }
+.cardHead > :global(button) { margin-block: calc((var(--target) - var(--target-cashier)) / 2); } /* the outlined 56 „Andere Karte“ (H0) takes the old 44 row: the card keeps its two rows */
 .level { margin-left: auto; color: var(--color-ink-muted); font-size: var(--text-14); font-weight: var(--weight-label); }
 /* Card arrive: the surface is its own layer, so it can settle (.98 to 1, fading in) while the card number and the
    balance on it stand still from the first frame. */
@@ -278,6 +278,8 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
    dock with the badge at least 16 under its edge (Design, 18 Nov). */
 .bookedCompact { gap: 6px; } /* not the 4 px grid: 8 would outgrow the held dock on the typed path, a 16 px badge inset and the 24 under the field are the ruled distances */
 .bookedCompact .bookedActions { margin-top: 0; }
+/* H0: on the scan path „Rückgängig“ is a 56 outlined button; 4 between the lines keeps the badge 16 under the held edge. */
+.bookedCompact:not(.bookedTyped):has(.bookedActions) { gap: var(--space-1); }
 .bookedCompact .bookedIcon { width: 64px; height: 64px; }
 .bookedTyped { grid-template-columns: minmax(0, 1fr); align-content: start; grid-template-rows: repeat(5, auto) 1fr; margin-top: calc(var(--space-4) - var(--space-6) - 1px); } /* the badge 16 under the outer edge, so the booked dock is 315 */
 /* With the field below, the typed stack fits the open dock: 12 above the chip (6 + 6), the chip at 32, and 12 clear

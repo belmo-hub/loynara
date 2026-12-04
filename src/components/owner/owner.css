@@ -665,6 +665,9 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-seg.ow-seg--chips button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; box-shadow: 0 0 0 1px var(--color-line-strong); }
 .ow-seg.ow-seg--chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-ink); }
 .ow-studio-preview > * { max-width: 100%; }
+/* The sticky preview ends with „Mehr dazu“: focused, it scrolls the page to the studio's end, where the column comes loose
+   from under the save bar (its 44 target no longer adds height, so the column stays stuck behind the bar otherwise). */
+.ow-studio-preview .ow-more > summary { scroll-margin-bottom: 100vh; }
 
 /* Icon+label segmented buttons */
 .ow-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
