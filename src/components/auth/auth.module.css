@@ -8,9 +8,10 @@
 .form { display: grid; gap: var(--space-4); }
 .form > button[type="submit"] { margin-top: var(--space-2); }
 
-/* Under the password field, right-aligned like a footnote to it; a full 44 px target. */
-.forgot { justify-self: end; display: inline-flex; align-items: center; min-height: var(--target); margin-top: calc(var(--space-2) - var(--space-4)); color: var(--color-action); font-size: var(--text-14); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-sm); }
-.forgot:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+/* The text action (ui/mix.module.css .link); „Passwort vergessen?“ on the password field's left edge, 12 under it. */
+.forgot, .lone { justify-self: start; display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); color: var(--color-ink); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; border-radius: var(--radius-sm); }
+.forgot { margin-top: calc(max(-1 * var(--space-3), (1.25rem - var(--target)) / 2) - var(--space-1)); }
+.forgot:focus-visible, .lone:focus-visible, .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Form-level problem: ink text on a faint danger wash, so it reads in both themes and never only by colour. */
 .alert { display: flex; gap: var(--space-3); align-items: flex-start; margin: 0; padding: var(--space-3) var(--space-4); border: 1.5px solid var(--color-danger); border-radius: var(--radius-md); background: color-mix(in oklab, var(--color-danger) 7%, var(--color-raised)); color: var(--color-ink); font-size: var(--text-14); line-height: 1.45; text-wrap: pretty; }
@@ -33,9 +34,8 @@
 /* After a mail went out the button rests: the secondary disabled look, no hover or press; it keeps focus. */
 .resend button.resting, .resend button.resting:hover, .resend button.resting:active { color: var(--color-ink-muted); border-color: var(--color-line); transform: none; cursor: default; }
 .note { margin: 0; color: var(--color-ink-muted); font-size: var(--text-14); line-height: 1.5; text-wrap: pretty; }
-.link { color: var(--color-action); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-sm); }
+.link { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; border-radius: var(--radius-sm); }
 .page h1[tabindex="-1"]:focus { outline: none; } /* a title focused to announce a new state is not a control */
-.lone { display: inline-flex; align-items: center; min-height: var(--target); margin-block: calc((1lh - var(--target)) / 2); } /* a link alone on its line gets the house target, as .forgot */
 
 /* Invitation: who invites you, before anything is asked of you. */
 .summary { display: grid; gap: var(--space-3); margin: 0; padding: var(--space-4); border-radius: var(--radius-md); background: var(--color-surface); }
@@ -43,7 +43,7 @@
 .summary dt { color: var(--color-ink-muted); font-size: var(--text-14); }
 .summary dd { margin: 0; font-weight: var(--weight-strong); overflow-wrap: anywhere; }
 .alternative { display: grid; gap: var(--space-2); padding-top: var(--space-5); border-top: 1px solid var(--color-line); }
-.alternative .actions { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; }
+.alternative .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 /* The privacy sentence sits 16 px under its action, as under „Zugang einrichten“ (the grid gap gives 8). */
 .alternative .actions + .note { margin-top: calc(var(--space-4) - var(--space-2)); }
 
@@ -54,8 +54,8 @@
 .page > :nth-child(n + 3) { animation-delay: 80ms; }
 .alert { animation: alert-in var(--dur-ui) var(--ease-out) backwards; }
 .alert[data-tone="ok"] { animation: none; } /* arrives with its sheet, not like a field error (Design, 22 Nov) */
-.forgot, .link { transition: color var(--dur-press) var(--ease-out); }
-@media (hover: hover) and (pointer: fine) { .forgot:hover, .link:hover { color: var(--color-action-hover); } }
+.forgot, .lone, .link { transition: color var(--dur-press) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) { .forgot:hover, .lone:hover, .link:hover { color: var(--color-action); } }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 @keyframes alert-in { from { opacity: 0; transform: translateY(-4px); } }
 @keyframes alert-fade { from { opacity: 0; } }

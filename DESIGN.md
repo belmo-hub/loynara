@@ -130,7 +130,7 @@ the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, a
 - Touch targets: 44 × 44 px minimum; cashier actions 56 px, primary booking button 64 px. A link that stands on its
   own (a footer row, a line of its own, beside a button) is a target too: `min-height: var(--target)` or a positioned
   `::after` that extends its hit area. A link inside a sentence is exempt (WCAG 2.5.8 inline exception) and is always
-  underlined, `--color-ink`, at least 14 px, with the focus ring. `e2e/support/targets.ts` is the one check every
+  underlined, `--color-ink`, the sentence's size (at least 14 px), weight 650, with the focus ring. `e2e/support/targets.ts` is the one check every
   phone spec uses.
 - Heights per area: one field height and one primary height in each.
 
@@ -141,12 +141,16 @@ the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, a
   | Customer, sign-in, invite | 48 | 48 | 44: the card's small inline actions („Karte aktualisieren“, the link copy) |
   | Dialogs and sheets | the area's | 48 | none |
 
+  Text actions (below) keep a 44 target that adds no height; the Kasse's is 16 with a 56 target (`margin-block: -18px`).
+
   System pages take their area's primary: root not-found, error and global-error 48, the Kasse error 56, the owner
   error and not-found 52. The Apple and Google Wallet badges keep their own artwork's 52.
 - Overlays: dialogs and sheets are one family. Radius `--radius-xl`; inset 20; the title 20 from the top edge (8 under
   a phone sheet's handle); 12 from the title to the first text, 24 from the last text to the actions; buttons 48. A
-  pinned footer has its hairline 12 below the content and 12 above its buttons. Below 480 px a dialog's actions stack
-  full width with the confirming one on top, as `ui/dialog` draws it; Tab order stays the source order. The Kasse
+  pinned footer has its hairline 12 below the content and 12 above its buttons. Every action in an overlay is a button; the
+  dismiss („Schließen“, „Abbrechen“, „Zurück“, „Termine behalten“) is outlined and comes last. Owner dialogs stack their
+  actions full width; below 480 px every dialog does, with the confirming one on top, as `ui/dialog` draws it; Tab
+  order stays the source order. The Kasse
   amount sheet keeps its 64 booking button; the Kasse menu is a popover, with a 12 inset and 56 rows.
 - Toasts: one look everywhere, ink on `--radius-xl` (a pill on one line, since 28 is clamped to half of 48; rounded
   corners when a message wraps), min-height 48, padding 8 16, a 20 px icon, and a 44 px close button inside it where it
@@ -155,6 +159,41 @@ the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, a
   caption and sits 8 above it. A destructive confirm inside a panel („Schließung verbindlich bestätigen“) is a
   full-width button at least 48 high; its label may wrap.
 - Z-index: `--z-sticky` 10 · `--z-nav` 20 · `--z-sheet` 40 · `--z-dialog` 50 · `--z-toast` 60.
+
+### Actions: four kinds
+
+Every tappable thing is one of four kinds, each with one look. Green, grey and red text are never actions.
+
+1. **Button.** Filled primary, outlined secondary, danger; pills, heights per area. At most one primary per panel. Two
+   actions a person weighs against each other are the same kind: two outlined buttons 8 apart („Verschieben“ beside
+   „Absagen“, „Rückgängig“ beside „Andere Karte“). In the Kasse every control is 56, its outlined pairs too.
+2. **Text action** (`ui/mix.module.css` `.link`, `Button variant="quiet"`, the owner's one rule in `owner.css`): ink
+   `--text-14`/720, `1.25rem` line, the label underlined (1 px, offset 3); no fill, border or side padding. Its 44 target
+   reaches into the gaps with `margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2)`, so it never adds
+   height. At most one icon, `1.15em` in ink: a trailing chevron-down for a disclosure, a leading refresh for „Karte
+   aktualisieren“; never a gear, plus, arrow, X or alert. Hover `--color-action` with a fine pointer; the house focus
+   ring. It is the lesser way: a dismiss („Nein, danke“), a reveal („Weitere Tage“), a second path („Passwort
+   vergessen?“), or an action that opens its own confirm.
+3. **Back link.** One per screen, top left before the page head on the gutter: ink `--text-16`/720 with a `1.25em`
+   chevron-left (`.ow-back`), 44 tall, 8 to the page head.
+4. **Row.** Panel rows with an arrow, the panel closer, and the closing row: a white panel line, red 720, centred, 56
+   tall, with the 20 px alert icon, only for what ends or deletes the page's whole object.
+
+Place:
+- **P1.** A text action lives in a container: a panel, the page head, a button row, a row's end or the save bar. Only the
+  back link and the legal footer stand on the grey ground.
+- **P2.** It starts on its container's text edge, never centred or indented by button padding; a row's action may stand
+  at the row's end, a page-head action at the end of the title line.
+- **P3.** One that belongs to a button row stands under it, never beside the primary; several stack 24 apart. One that
+  belongs to a field stands under the field's hint, on its left edge.
+- **P4.** Measured on its 20 px line: 12 to what it belongs to (the button, field hint, chips or ticket content above),
+  otherwise the container's gap (24 between groups in a panel, 16 between page blocks); the panel padding as the last
+  line in a panel.
+- **P5.** The save bar renders only when there is something to say, within the form column's edges: status on the
+  left, „Verwerfen“ (outlined) and the primary on the right.
+
+Not text actions: sidebar and tab bar items, segmented controls, chips, step pills, Wallet badges, previews, inline
+links (ink, underlined, the sentence's size, 650) and the legal footer.
 
 ## Motion
 

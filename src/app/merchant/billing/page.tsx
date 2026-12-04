@@ -78,7 +78,7 @@ export default function MerchantBillingPage() {
           {canStart && <Row key="start" icon={FlaskConical} title="Lokalen Zahlungstest öffnen" onClick={() => { if (!busy) void startFixture(); }} />}
           {canEnd && (!confirmCancel
             ? <Row key="end" icon={FlaskConical} title="Testperiode zum Ende beenden" onClick={() => setConfirmCancel(true)} />
-            : <div key="confirm" className="ow-qpanel ow-stack"><p>Die Testperiode endet zum angezeigten Periodenende. Bestehende Karten und Buchungen bleiben erhalten.</p><div className="ow-row"><button type="button" className="ow-btn ow-btn--danger" disabled={busy} onClick={() => void cancelFixture()}>Beendigung bestätigen</button><button type="button" className="ow-btn ow-btn--ghost" onClick={() => setConfirmCancel(false)}>Zurück</button></div></div>)}
+            : <div key="confirm" className="ow-qpanel ow-stack"><p>Die Testperiode endet zum angezeigten Periodenende. Bestehende Karten und Buchungen bleiben erhalten.</p><div className="ow-row"><button type="button" className="ow-btn ow-btn--danger" disabled={busy} onClick={() => void cancelFixture()}>Beendigung bestätigen</button><button type="button" className="ow-btn ow-btn--secondary" onClick={() => setConfirmCancel(false)}>Zurück</button></div></div>)}
         </Rows>}
       </div>
     </div>

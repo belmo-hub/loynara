@@ -249,7 +249,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
         {awaiting.map(a => <li key={a.tenantId} style={{ display: "grid", gap: 4, paddingTop: 8, borderTop: "1px solid var(--color-line, currentColor)" }}>
           <span><strong>{a.tenant}</strong> · {a.location} ({a.city})</span>
           <span className="ow-muted" style={{ overflowWrap: "anywhere" }}>{INVITE_STATUS[a.status]} · {a.email}{a.status === "pending" ? ` · gültig bis ${date(a.expiresAt)}` : ""}</span>
-          {a.status === "pending" ? <div><Button variant="quiet" style={{ color: "var(--color-danger)" }} onClick={() => setRevoking(a)}>Einladung widerrufen</Button></div>
+          {a.status === "pending" ? <div><Button variant="quiet" onClick={() => setRevoking(a)}>Einladung widerrufen</Button></div>
             : a.status !== "accepted" ? <Button variant="secondary" block style={{ overflowWrap: "anywhere" }} loading={busy} onClick={() => void shop({ action: "reissue", tenantId: a.tenantId, ownerEmail: a.email }, a.tenant)}>Neue Einladung an {a.email}</Button> : null}
         </li>)}
       </ul> : null}
@@ -280,7 +280,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           <span><strong>{b.tenant}</strong> · <Badge tone={b.status === "active" ? "success" : "neutral"}>{BILLING_STATUS[b.status] ?? b.status}</Badge></span>
           {b.lastFreeDay ? <div style={{ display: "grid", gap: 4 }}><span className="ow-muted">Kostenlos bis {b.lastFreeDay}{b.cancelling ? " · gekündigt, keine Rechnung" : ""}</span>
             {b.status === "active" && !b.cancelling ? (endFor === b.tenantId
-              ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button variant="danger" loading={busy} onClick={() => void endFreeMonth(b.tenantId)}>Vertrag zum {b.lastFreeDay} beenden, ohne Rechnung</Button><Button variant="quiet" onClick={() => setEndFor(null)}>Zurück</Button></div>
+              ? <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button variant="danger" loading={busy} onClick={() => void endFreeMonth(b.tenantId)}>Vertrag zum {b.lastFreeDay} beenden, ohne Rechnung</Button><Button variant="secondary" onClick={() => setEndFor(null)}>Zurück</Button></div>
               : <div><Button variant="quiet" onClick={() => setEndFor(b.tenantId)}>Gekündigt im kostenlosen Monat</Button></div>) : null}</div>
             : b.started ? null
               : b.checkoutFirst ? <span className="ow-muted">Abo noch nicht abgeschlossen: Der Inhaber schließt es vor dem Go-live im Inhaberbereich ab.</span>
@@ -293,7 +293,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
                   <TextField id="op-8" error={fields.error("op-8")} label="Ort" value={recipient.city} onChange={event => setRecipient(r => ({ ...r, city: event.target.value }))} required autoComplete="off" />
                   <TextField id="op-9" error={fields.error("op-9")} label="E-Mail für Rechnungen" type="email" value={recipient.email} onChange={event => setRecipient(r => ({ ...r, email: event.target.value }))} required autoComplete="off" />
                   {error ? <p role="alert">{error}</p> : null}
-                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button type="submit" loading={busy}>Heute starten bestätigen</Button><Button type="button" variant="quiet" onClick={() => setStartFor(null)}>Zurück</Button></div>
+                  <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}><Button type="submit" loading={busy}>Heute starten bestätigen</Button><Button type="button" variant="secondary" onClick={() => setStartFor(null)}>Zurück</Button></div>
                 </form>
                 : <div><Button variant="secondary" onClick={() => openStart(b)}>Abrechnung starten (Go-live)</Button></div>}
         </li>)}
@@ -362,7 +362,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {r.status === "active" ? <div><Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button></div> : null}
           {/* Rows are per programme, the point per location: only its first row carries it. */}
           {rows.findIndex(other => other.locationId === r.locationId) === index ? <div>
-            {r.latitude !== null ? <a className="ow-muted" style={{ textDecoration: "underline" }} href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
+            {r.latitude !== null ? <a className="ow-link" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
             <Button variant="quiet" onClick={() => openPoint(r)}>{r.latitude !== null ? "Koordinaten ändern" : "Koordinaten setzen"}</Button>
           </div> : null}
         </li>)}
@@ -370,7 +370,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     </Card>
 
     <Sheet open={!!revoking} onClose={() => setRevoking(null)} title="Einladung widerrufen?"
-      footer={revoking ? <><Button variant="quiet" onClick={() => setRevoking(null)}>Abbrechen</Button><Button variant="danger" loading={busy} onClick={() => void shop({ action: "revoke", inviteId: revoking.inviteId }, revoking.tenant).then(() => setRevoking(null))}>Widerrufen</Button></> : null}>
+      footer={revoking ? <><Button variant="secondary" onClick={() => setRevoking(null)}>Abbrechen</Button><Button variant="danger" loading={busy} onClick={() => void shop({ action: "revoke", inviteId: revoking.inviteId }, revoking.tenant).then(() => setRevoking(null))}>Widerrufen</Button></> : null}>
       {revoking ? <p>Der Link für <strong>{revoking.email}</strong> ({revoking.tenant}) funktioniert danach nicht mehr. Du kannst eine neue Einladung schicken.</p> : null}
     </Sheet>
 
@@ -418,7 +418,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           <p className={fieldStyles.hint}>Der Punkt kommt aus der Suche. Loynara frischt ihn regelmäßig bei Google auf.</p>
           {error ? <p className={fieldStyles.error} aria-live="polite"><span className="ow-qerror"><OwnerIcon name="alert" size={20} />{error}</span></p> : null}
         </div> : <TextField label="Koordinaten" hint="Nimm nur Werte, die das Geschäft nennt oder die du vor Ort misst. Kopier sie nie aus Google Maps." placeholder="z. B. 51.31270, 9.47970" error={error ? <span className="ow-qerror"><OwnerIcon name="alert" size={20} />{error}</span> : undefined} readOnly={busy} style={FIGURES} value={coordinates} onChange={event => { const next = handTypedPoint(event.target.value); setPlace(next.place); setCoordinates(next.coordinates); setPointPreview(null); setError(""); }} autoComplete="off" spellCheck={false} />}
-        {pointPreview ? <p role="status"><a style={{ textDecoration: "underline", ...FIGURES }} href={mapsUrl(pointPreview)} target="_blank" rel="noopener noreferrer">{point5(pointPreview)} in Google Maps prüfen</a>{pointPreview.changed ? "" : " (keine Änderung)"}</p> : null}
+        {pointPreview ? <p role="status"><a className="ow-link" style={FIGURES} href={mapsUrl(pointPreview)} target="_blank" rel="noopener noreferrer">{point5(pointPreview)} in Google Maps prüfen</a>{pointPreview.changed ? "" : " (keine Änderung)"}</p> : null}
         {pointPreview?.changed
           ? <Button loading={busy} onClick={() => sendPoint(true)}>Speichern</Button>
           : <Button loading={busy} disabled={!coordinates.trim()} onClick={() => sendPoint(false)}>Prüfen</Button>}

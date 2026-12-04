@@ -110,8 +110,8 @@ export function InviteClient({ token, registrationOpen = true, invite }: { token
         <div className={styles.alternative}>
           <p className={styles.note}>Schon ein Konto mit dieser Adresse? Melde dich an, öffne diesen Link danach noch einmal und nimm die Einladung hier an.</p>
           <div className={styles.actions}>
-            <Link className={styles.link} href={withInviteReturn("/login", here)}>Zur Anmeldung</Link>
-            <Button variant="quiet" size="sm" onClick={accept} loading={busy}>Angemeldet: Einladung annehmen</Button>
+            <Link className={buttonClassName({ variant: "secondary", size: "sm" })} href={withInviteReturn("/login", here)}>Zur Anmeldung</Link>
+            <Button variant="secondary" size="sm" onClick={accept} loading={busy}>Angemeldet: Einladung annehmen</Button>
           </div>
           {privacy}
         </div>

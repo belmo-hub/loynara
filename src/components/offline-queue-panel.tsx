@@ -32,7 +32,7 @@ export function OfflineQueuePanel({ events, currency, busy, error, onSync, onAck
       <strong>{"quantity" in item.award ? `${locale === "fr" ? "Quantité" : "Menge"}: ${item.award.quantity}` : `${locale === "fr" ? "Achat" : "Kaufbetrag"}: ${amount(item.award.purchaseAmountMinor, currency, locale)}`}</strong>
       <small>{item.cardLocator ?? (locale === "fr" ? "Carte sans numéro" : "Karte ohne Nummer")} · {locale === "fr" ? new Date(item.eventAt).toLocaleString("fr-FR", { timeZone: BERLIN }) : germanDate(item.eventAt, "feed")}</small>
       <span className={item.state === "rejected" ? styles.rejected : styles.state}>{item.state === "pending" ? locale === "fr" ? "En attente du serveur" : "Wartet auf Server" : item.state === "accepted" ? locale === "fr" ? "Accepté par le serveur" : "Vom Server angenommen" : locale === "fr" ? `Refusé : ${item.reason ?? "inconnu"}` : `Abgelehnt: ${reasons[item.reason ?? ""] ?? "Unbekannter Grund"}`}</span>
-      {item.state !== "pending" && <button type="button" className={buttonClassName({ variant: "quiet", size: "sm" })} onClick={() => onAcknowledge(item.eventId)}>{locale === "fr" ? "Vérifié, retirer" : "Geprüft, aus Liste entfernen"}</button>}
+      {item.state !== "pending" && <button type="button" className={buttonClassName({ variant: "quiet", size: "lg" })} onClick={() => onAcknowledge(item.eventId)}>{locale === "fr" ? "Vérifié, retirer" : "Geprüft, aus Liste entfernen"}</button>}
     </li>)}</ul>}
   </section>;
 }

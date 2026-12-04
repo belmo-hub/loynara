@@ -32,10 +32,9 @@
 
 /* D3: the shop's rules under the button as one disclosure; the folded „Meine Termine“ line sits on the content edge. */
 .mineLine { margin: 0; }
-.rulesToggle { justify-self: start; display: flex; align-items: center; gap: var(--space-1); min-height: var(--target); padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: var(--weight-strong); cursor: pointer; }
+.rulesToggle { composes: link from "../ui/mix.module.css"; }
 .rulesToggle svg { transition: transform var(--dur-press) var(--ease-out); }
 .rulesToggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-.rulesToggle:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; border-radius: var(--radius-sm); }
 .rulesBody { display: grid; gap: var(--space-2); }
 
 /* D8 (Design, 22 Nov): each step and each problem line arrives (an 8 px rise over --dur-ui); chips and rows press. */
@@ -45,8 +44,6 @@
 .chip:active:not(:disabled), .rewardRow:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .arrive { animation: none; } .rulesToggle svg { transition: none; } .chip, .rewardRow { transition: none; } .chip:active:not(:disabled), .rewardRow:active { transform: none; } }
 
-/* Quiet buttons in a left-aligned flow (Design, 22 Nov): the label sits on the content edge, the 44 px hit area stays. */
-.edge { justify-self: start; align-self: flex-start; margin-inline-start: calc(-1 * var(--space-4)); }
 
 /* Design r2, the confirm step's groups inside the panel's 12 gap: facts 4 apart, then 24, inputs, then 24, the button,
    fine print 8 under it, and „Zurück“ the panel's 12 below. */

@@ -22,7 +22,7 @@
 @starting-style { .menu:popover-open { opacity: 0; transform: scale(.96); } }
 /* One hand, ten seconds: every menu item is a full-width row at cashier height (height, so it beats the 44 px floor). */
 .menu:popover-open > * { width: 100%; }
-.menu:popover-open :is(a, button) { display: flex; align-items: center; justify-content: flex-start; width: 100%; height: var(--target-cashier); font-size: var(--text-18); }
+.menu:popover-open :is(a, button) { display: flex; align-items: center; justify-content: flex-start; width: 100%; height: var(--target-cashier); font-size: var(--text-18); margin: 0; padding-inline: var(--space-3); text-decoration: none; } /* rows, not text actions */
 /* Where anchor positioning exists the menu hangs 8 under its button wherever the header puts it (larger text wraps
    the header); the fixed inset above stays the fallback, so inset and margin are only reset inside the check. Only
    with overlay too: WebKit 26 has anchors but no overlay, and there the anchored menu opened invisible (Design r2).

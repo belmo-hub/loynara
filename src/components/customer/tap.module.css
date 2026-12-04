@@ -10,7 +10,7 @@
 .muted { margin: 0; font-size: var(--text-14); line-height: 1.5; color: var(--color-ink-muted); text-wrap: pretty; }
 .actions { display: grid; gap: var(--space-3); width: 100%; }
 .link { margin: 0; }
-.link a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+.link a { display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } /* the text action (ui/mix.module.css .link) */
 .card { width: 100%; }
 /* Facts arrive without moving: the card number, the balance and what was added only fade in (customer-state.module.css). */
 .number, .balance, .credited, .card { --arrive-shift: 0px; }

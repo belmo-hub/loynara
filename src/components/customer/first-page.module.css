@@ -72,7 +72,7 @@
 .form > p, .blocks > p { line-height: calc(20 / 14); }
 .form > [role="alert"] { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 .terms:has(+ [role="alert"]) { margin-bottom: 0; }
-.form a, .rules a { color: var(--color-action); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
+.form a, .rules a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
 /* The terms sentence belongs to the button: 8 above it. */
 .terms { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 .terms p { font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); }

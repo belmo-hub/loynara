@@ -76,7 +76,7 @@ export function NewAppointmentDialog({ day, services, onClose, onBooked }: { day
     setPicked(null);
   };
 
-  const cancel = <button type="button" className="ow-btn ow-btn--ghost" onClick={onClose} disabled={busy}>Abbrechen</button>;
+  const cancel = <button type="button" className="ow-btn ow-btn--secondary" onClick={onClose} disabled={busy}>Abbrechen</button>;
   if (!card) return (
     <OwnerDialog view={`card:${tries}`} title="Termin eintragen" onClose={onClose} actions={<>{cancel}<button type="button" className="ow-btn ow-btn--primary" onClick={() => void find()} disabled={busy || !number.trim()} aria-busy={busy}>Karte suchen</button></>}>
       <p>Frag nach der Kartennummer. Sie steht auf der Karte unter dem QR-Code.</p>

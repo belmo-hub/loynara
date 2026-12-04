@@ -40,15 +40,15 @@
 .form > button { margin-top: var(--space-2); white-space: normal; text-wrap: balance; } /* large text: the label takes a second line, not more width (Design R1) */
 /* A sentence that names the button is its caption: 8 above it. */
 .form > .notice + button { margin-top: calc(var(--space-2) - var(--space-4)); }
-.form a, .link a { color: var(--color-action); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
+.form a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
 .link { margin: 0; }
-.link a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-14); }
+.link a { display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } /* the text action (ui/mix.module.css .link) */
 .footer { margin: 0; text-align: center; }
 
 /* ENG-100: a change waiting for its date, after the text it changes (Design 63, 67); the stale join's ring (64). */
 .change { display: flex; gap: var(--space-2); align-items: flex-start; font-weight: var(--weight-label); }
 .change svg { flex: none; margin-top: 0; margin-top: calc((1lh - 20px) / 2); color: var(--color-warning); }
-.ruleToggle { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.ruleToggle { display: inline; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
 .newRule { composes: message from "./motion.module.css"; white-space: pre-wrap; }
 .rules[data-stale] { padding: var(--space-3); border-radius: var(--radius-md); box-shadow: 0 0 0 2px var(--color-action); }
 

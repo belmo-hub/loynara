@@ -208,7 +208,7 @@ export function CampaignsView() {
         {head}{notices}
         <Notice tone={mode === "disabled" ? "warn" : "info"}>{mode === "mailpit" ? "Lokaler Mailpit-Testkanal: nur synthetische .test-Adressen, keine externe Zustellung." : mode === "mailgun_eu" ? "Freigeschalteter EU-Versandkanal. Vor jeder Zustellung werden Einwilligung, Adresse, Zielgruppe und Versandgrenzen erneut geprüft." : <><strong>E-Mail-Versand ist noch nicht freigeschaltet.</strong> Du kannst Zielgruppen prüfen und Entwürfe vollständig vorbereiten. Gesendet wird nichts, bis der Versand freigegeben ist und du selbst planst.</>}</Notice>
         <section aria-labelledby="goal-h"><h2 id="goal-h" className="ow-section-head">Womit möchtest du starten?</h2>
-          <div className="ow-goals">{Object.entries(GOALS).map(([id, item]) => <button key={id} type="button" className="ow-goal" onClick={() => start(item.make(me.businessName, {}), 0, null, id)}><strong>{item.label}</strong><span>{item.text({})}</span><span className="ow-link" aria-hidden="true">Entwurf beginnen →</span></button>)}</div>
+          <div className="ow-goals">{Object.entries(GOALS).map(([id, item]) => <button key={id} type="button" className="ow-goal" onClick={() => start(item.make(me.businessName, {}), 0, null, id)}><strong>{item.label}</strong><span>{item.text({})}</span><span className="ow-link" aria-hidden="true">Entwurf beginnen</span></button>)}</div>
         </section>
         <section className="ow-card" aria-labelledby="camp-h">
           <div className="ow-card-head"><div><h2 id="camp-h">Deine Kampagnen</h2><p>Für {me.locationName}</p></div></div>
@@ -259,7 +259,7 @@ export function CampaignsView() {
           {e.kind === "frequent_visitors" && <div className="ow-field"><label htmlFor="c-min">Mindestens bestätigte Vorgänge</label><input id="c-min" className="ow-input ow-field--narrow" type="number" min={1} max={10000} value={e.minCheckouts} onChange={event => change({ minCheckouts: Number(event.target.value) })} /></div>}
           {e.kind === "close_to_reward" && <div className="ow-grid-2"><div className="ow-field"><label htmlFor="c-rem">Höchstens fehlende {unit}</label><input id="c-rem" className="ow-input" type="number" min={1} max={100000} value={e.maxRemaining} onChange={event => change({ maxRemaining: Number(event.target.value) })} /></div><div className="ow-field"><label htmlFor="c-rw">Prämie</label><select id="c-rw" className="ow-select" value={e.rewardId} onChange={event => change({ rewardId: event.target.value })}><option value="">Nächste aktive Prämie</option>{program.state === "ok" && program.data.rewards.map(reward => <option key={reward.rewardId} value={reward.rewardId}>{reward.title}</option>)}</select></div></div>}
           <div className="ow-readonly"><strong>{audienceSentence(e, unit)}.</strong>
-            <div className="ow-row ow-mt-2"><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}>{preview.state === "loading" ? "Wird berechnet …" : "Zielgruppe prüfen"}</button>{cardViewFor(e) && <a className="ow-link" href={cardViewFor(e)!} target="_blank" rel="noopener">Diese Karten ansehen (neuer Tab)</a>}</div>
+            <div className="ow-row ow-mt-2"><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}>{preview.state === "loading" ? "Wird berechnet …" : "Zielgruppe prüfen"}</button>{cardViewFor(e) && <a className="ow-link ow-link--block" href={cardViewFor(e)!} target="_blank" rel="noopener">Diese Karten ansehen (neuer Tab)</a>}</div>
             <div role="status" aria-live="polite" className="ow-mt-2">{preview.state === "ok" && p && <span><strong className="ow-num">{p.total}</strong> {p.total === 1 ? "Karte" : "Karten"}, davon <strong className="ow-num">{p.eligibleCount}</strong> per E-Mail erreichbar. Stand {germanDate(p.asOf, "feed")}.</span>}{preview.state === "error" && <span className="ow-error">{preview.message}</span>}</div>
           </div>
         </>}
@@ -307,7 +307,7 @@ export function CampaignsView() {
           )}
         </>}
         <div className="ow-row" style={{ justifyContent: "space-between" }}>
-          <span className="ow-row"><button type="button" className="ow-btn ow-btn--ghost" onClick={() => { if (builder.step === 0) { closeBuilder(); } else setBuilder({ ...builder, step: builder.step - 1 }); }}>{builder.step === 0 ? "Abbrechen" : "Zurück"}</button></span>
+          <span className="ow-row"><button type="button" className="ow-btn ow-btn--secondary" onClick={() => { if (builder.step === 0) { closeBuilder(); } else setBuilder({ ...builder, step: builder.step - 1 }); }}>{builder.step === 0 ? "Abbrechen" : "Zurück"}</button></span>
           <span className="ow-row">
             {builder.step === 2 && builder.savedId && !dirty && <button type="button" className="ow-btn ow-btn--ghost" onClick={() => { closeBuilder(); reloadList(); }}>Zur Kampagnenliste</button>}
             {builder.step === 2 && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => void saveDraft()} disabled={busy || !okStep0 || !okStep1} aria-busy={busy}>{busy ? "Speichern …" : builder.savedId ? "Entwurf aktualisieren" : "Entwurf speichern"}</button>}

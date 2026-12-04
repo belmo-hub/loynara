@@ -57,8 +57,6 @@ section.ticket { container: ticket / inline-size; }
 
 .alert { composes: message from "./motion.module.css"; margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-danger); }
 .refresh { display: grid; justify-items: center; gap: var(--space-1); }
-.refresh .refreshButton { color: var(--color-ink-muted); font-size: var(--text-16); font-weight: var(--weight-strong); } /* 16/720 as in the picture */
-@media (hover: hover) { .refresh .refreshButton:hover { background: var(--color-fill); color: var(--color-ink); } }
 /* „Karte aktualisieren“ answers the press with one turn of its icon (Press), whatever the read takes; never a loop. */
 .turn { animation: turn var(--dur-ui) var(--ease-out); }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -118,7 +116,7 @@ section.ticket { container: ticket / inline-size; }
 .sheetBody > button { margin-top: var(--space-3); }
 .rules { margin: 0; font-size: var(--text-14); line-height: 1.5; color: var(--color-ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .links { display: flex; flex-wrap: wrap; gap: 0 var(--space-5); margin: 0; }
-.links a { display: inline-flex; align-items: center; min-height: var(--target); font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-action); text-decoration: underline; text-underline-offset: 3px; }
+.links a { display: inline-flex; align-items: center; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; } /* the text action (ui/mix.module.css .link) */
 .steps { display: grid; gap: var(--space-2); margin: 0; padding-left: var(--space-5); list-style: decimal; line-height: 1.5; }
 .steps li::marker { font-weight: var(--weight-strong); color: var(--color-ink-muted); }
 .steps strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -151,9 +149,9 @@ section.ticket { container: ticket / inline-size; }
 .endingTitle { margin: 0; font-size: var(--text-18); font-weight: var(--weight-heavy); line-height: 1.3; text-wrap: balance; }
 
 /* „Bedingungen“ after the win-back line: an inline link to the programme rules (Legal: the rules one tap away). */
-.inlineLink { display: inline; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.inlineLink { display: inline; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 /* ENG-100: a change waiting for its date is a „Gut zu wissen“ row; a long new rule opens under its line. */
-.ruleToggle { display: inline; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
+.ruleToggle { display: inline; padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; cursor: pointer; }
 .newRule { composes: message from "./motion.module.css"; display: block; margin-top: var(--space-2); font-weight: var(--weight-body); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* The one green surface on the card: shown only while a reward is ready. */
