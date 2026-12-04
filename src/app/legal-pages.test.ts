@@ -76,7 +76,7 @@ describe("customer legal pages", () => {
     expect(html).toContain("erstellen wir den Pass mit deinem Kartenstand selbst, und dein Gerät lädt ihn von unserem Server.");
     expect(html).not.toContain("PassFast");
     // ENG-201: the Terminbuchung Stand, a placeholder set to the ship date like the AVV (Legal, 22 Nov).
-    expect(html).toContain("Stand: 29. November 2026.");
+    expect(html).toContain("Stand: 5. Dezember 2026.");
     expect(html).not.toContain("Stand: 21. November 2026.");
   });
 
@@ -84,12 +84,15 @@ describe("customer legal pages", () => {
     const html = renderToStaticMarkup(createElement(TeilnahmebedingungenPage));
     expect(html).toContain("Es gelten die Regeln, die auf deiner Karte angezeigt werden. Das Geschäft kann sie für die Zukunft ändern. Verbesserungen gelten sofort. Ändert das Geschäft etwas zu deinem Nachteil, zeigt deine Karte das mindestens vier Wochen vorher mit Datum an, zum Beispiel wenn eine Prämie mehr Stempel oder Punkte braucht, kleiner oder eingeschränkt wird oder wegfällt, oder wenn du für deinen Einkauf weniger bekommst. Bis dahin gilt die bisherige Regel. Deine gesammelten Stempel und Punkte bleiben erhalten. Extra-Boni wie den Willkommen-zurück- oder den Geburtstagsbonus kann das Geschäft jederzeit ändern oder beenden; schon gebuchte Boni bleiben dir.");
     // ENG-201: the Online-Termine Stand, a placeholder set to the ship date like the AVV (Legal, 22 Nov).
-    expect(html).toContain("Stand: 29. November 2026.");
+    expect(html).toContain("Stand: 5. Dezember 2026.");
     expect(html).not.toContain("Stand: 30. Oktober 2026.");
     // ENG-207 (Legal, 10 Nov): the Startbonus at sign-up is the one exception to "confirmed by the team", once per person.
     expect(html).toContain("Stempel und Punkte werden gutgeschrieben, wenn das Team des Geschäfts deinen Besuch oder Einkauf bestätigt hat. Ausnahme ist ein Startbonus bei der Anmeldung (siehe unten). Teilen oder Öffnen allein bringt nichts.");
     expect(html).toContain("Bietet das Geschäft einen Startbonus bei der Anmeldung an, bekommt deine neue Karte die Stempel oder Punkte, die auf der Anmeldeseite stehen, sobald sie erstellt ist. Den Startbonus gibt es einmal pro Person. Auf einer weiteren Karte derselben Person kann das Geschäft ihn mit Begründung zurückbuchen.");
     expect(html).not.toContain("die bei der Anmeldung für das gewählte Programm angezeigt werden");
+    // Legal, 4 Dec: this release has no Überraschungsbonus, so the heading names the Startbonus only; the id stays.
+    expect(html).toContain('<h2 id="startbonus-und-ueberraschungsbonus">Startbonus</h2>');
+    expect(html).not.toContain("Überraschungsbonus");
   });
 });
 
@@ -235,7 +238,7 @@ describe("owner sign-up acceptance", () => {
     expect(html).toContain("die physische Sicherheit verantworten diese Anbieter. Die Festplatten der Arbeitsgeräte sind verschlüsselt (FileVault); der Bildschirm sperrt sich nach 5 Minuten.</p>");
     expect(html).toContain("bei den Dienstleistern erreichbar. Zwei-Faktor-Anmeldung ist bei Railway, Cloudflare, Mailgun, dem Apple-Entwicklerkonto und GitHub eingeschaltet, ebenso beim Google-Konto, über das sich der Anbieter bei Dienstleistern anmeldet. Schlüssel und Passwörter");
     // Legal § 6 (20 Nov): Annex 2 says only what is true today; the restore test is a dated commitment, not a claim.
-    expect(html).toContain("<strong>Verfügbarkeit und Wiederherstellung.</strong> Tägliche automatische Datenbanksicherung, verschlüsselt (age) und außerhalb des Hosters gespeichert. Der Anbieter prüft die Wiederherstellung aus einer Sicherung in einer getrennten Umgebung, erstmals bis zum 4. Dezember 2026, danach mindestens einmal im Kalendervierteljahr, und hält jeden Test mit Datum und Ergebnis fest. Jede Freigabe hält die vorherigen Versionen als Ziel für eine Rücknahme fest. Erreichbarkeit, Hintergrunddienst und Sicherung werden überwacht; bei einem Ausfall wird der Anbieter benachrichtigt.</p>");
+    expect(html).toContain("<strong>Verfügbarkeit und Wiederherstellung.</strong> Tägliche automatische Datenbanksicherung, verschlüsselt (age) und außerhalb des Hosters gespeichert. Der Anbieter prüft die Wiederherstellung aus einer Sicherung in einer getrennten Umgebung, erstmals bis zum 31. Dezember 2026, danach mindestens einmal im Kalendervierteljahr, und hält jeden Test mit Datum und Ergebnis fest. Jede Freigabe hält die vorherigen Versionen als Ziel für eine Rücknahme fest. Erreichbarkeit, Hintergrunddienst und Sicherung werden überwacht; bei einem Ausfall wird der Anbieter benachrichtigt.</p>");
     expect(html).toContain("Verbindungen zur Anwendung und zu den Dienstleistern laufen über HTTPS (TLS).");
     expect(html).toContain("Leistung: DNS, TLS und Schutz der Verbindung; Speicher für verschlüsselte Sicherungen (R2).");
     expect(html).not.toMatch(/bereits angewendet|öffentlichen Port|Cloudflare-Tunnel|Wiederherstellungsperson|Release-Protokoll|Alle Verbindungen|zuletzt am|Mobiltelefone/);
@@ -250,7 +253,7 @@ describe("Loynara Termin legal texts", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
     expect(html).toContain("<p>Loynara setzt auf deinem Gerät nur technisch notwendige Cookies und Browserspeicher ein. Sie verbinden dein Gerät mit deiner Karte, damit du sie wieder öffnen kannst und das Team einen Besuch für die richtige Karte bestätigen kann. Es gibt keine Werbe- oder Analyse-Cookies und keine Tracker von Drittanbietern.</p>");
     expect(html).not.toContain("bleiben auf deinem Gerät gespeichert, damit sie beim nächsten Termin schon eingetragen sind");
-    expect(html).toContain("Stand: 29. November 2026.");
+    expect(html).toContain("Stand: 5. Dezember 2026.");
   });
 
   it("the privacy notice's Terminbuchung section is Legal's five paragraphs, in order, and nothing of the old one", () => {
