@@ -90,6 +90,9 @@ describe("customer legal pages", () => {
     expect(html).toContain("Stempel und Punkte werden gutgeschrieben, wenn das Team des Geschäfts deinen Besuch oder Einkauf bestätigt hat. Ausnahme ist ein Startbonus bei der Anmeldung (siehe unten). Teilen oder Öffnen allein bringt nichts.");
     expect(html).toContain("Bietet das Geschäft einen Startbonus bei der Anmeldung an, bekommt deine neue Karte die Stempel oder Punkte, die auf der Anmeldeseite stehen, sobald sie erstellt ist. Den Startbonus gibt es einmal pro Person. Auf einer weiteren Karte derselben Person kann das Geschäft ihn mit Begründung zurückbuchen.");
     expect(html).not.toContain("die bei der Anmeldung für das gewählte Programm angezeigt werden");
+    // Legal, 4 Dec: this release has no Überraschungsbonus, so the heading names the Startbonus only; the id stays.
+    expect(html).toContain('<h2 id="startbonus-und-ueberraschungsbonus">Startbonus</h2>');
+    expect(html).not.toContain("Überraschungsbonus");
   });
 });
 
