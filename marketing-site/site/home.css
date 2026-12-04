@@ -170,7 +170,7 @@ p{text-wrap:pretty}
   .hero .phone{--pw:min(196px,52vw)}
   .tapzone{margin-top:-110px}
   .tap{--plw:min(300px,calc(100vw - 48px))}
-  .mobile-acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:20px 0 0}
+  .mobile-acts{display:grid;grid-template-columns:1fr;gap:10px;padding:20px 0 0}
   .mobile-acts .btn{padding:14px 12px;font-size:16px;white-space:normal;text-align:center}
   .mobile-acts .price{grid-column:1/-1;font-size:15px;font-weight:650;color:var(--muted);text-align:center;margin-top:6px}
 }
