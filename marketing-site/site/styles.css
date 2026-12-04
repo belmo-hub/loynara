@@ -557,6 +557,8 @@ p.fine,.res-note{max-width:38em}
 .clip-wide video{max-width:600px}
 #inhaber .clip-box{background:var(--deep)}
 [data-clip]:not([hidden]) + .scene-visual{display:none}
+/* Forced colours drop backgrounds and shadows, so the drawings and the price card keep an edge (WCAG 1.4.11). */
+@media (forced-colors:active){.phone,.lcard,.price-card,.owner-card{border:2px solid CanvasText}.top{border-bottom:1px solid CanvasText}}
 
 [data-brand="wald"]{--b-dark:#143D2E;--b-mid:#245D47;--b-accent:#F4DDD0;--b-soft:#E6EEDF}.sw-wald{--sw:#143D2E}
 [data-brand="terrakotta"]{--b-dark:#7A3320;--b-mid:#A8472B;--b-accent:#FBE6D6;--b-soft:#F6E4DA}.sw-terrakotta{--sw:#7A3320}

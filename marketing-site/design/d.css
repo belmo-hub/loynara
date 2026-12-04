@@ -557,3 +557,5 @@ p.fine,.res-note{max-width:38em}
 .clip-wide video{max-width:600px}
 #inhaber .clip-box{background:var(--deep)}
 [data-clip]:not([hidden]) + .scene-visual{display:none}
+/* Forced colours drop backgrounds and shadows, so the drawings and the price card keep an edge (WCAG 1.4.11). */
+@media (forced-colors:active){.phone,.lcard,.price-card,.owner-card{border:2px solid CanvasText}.top{border-bottom:1px solid CanvasText}}
