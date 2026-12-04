@@ -28,6 +28,8 @@ type OwnerValue = {
   setupDraft: SetupDraft | null;
   /** Before setup: whether the shop about to be created will wait for its Abo (setup's last step says so). */
   setupAwaitsAbo: boolean;
+  /** Setup may offer the Startbonus at sign-up (HEAD_START, ENG-207). */
+  setupHeadStart: boolean;
   error: string;
   locations: OwnerLocation[];
   switching: boolean;
@@ -64,15 +66,15 @@ type AccountResult =
   | { kind: "ok"; me: MeResponse; locations: OwnerLocation[] }
   | { kind: "cashier" }
   | { kind: "login" }
-  | { kind: "unprovisioned"; draft: SetupDraft | null; awaitsAbo: boolean }
+  | { kind: "unprovisioned"; draft: SetupDraft | null; awaitsAbo: boolean; headStart: boolean }
   | { kind: "ended"; info: EndedInfo }
   | { kind: "error"; message: string };
 
 async function fetchAccount(): Promise<AccountResult> {
   try {
-    const me = await apiJson<MeResponse | EndedAccountResponse | { userId: string; tenantId: null; publicBaseUrl: string; setupDraft?: SetupDraft | null; awaitsAbo?: boolean }>("/api/me");
+    const me = await apiJson<MeResponse | EndedAccountResponse | { userId: string; tenantId: null; publicBaseUrl: string; setupDraft?: SetupDraft | null; awaitsAbo?: boolean; setupHeadStart?: boolean }>("/api/me");
     if ("programEnded" in me) return me.programEnded.role === "cashier" ? { kind: "cashier" } : { kind: "ended", info: me.programEnded };
-    if (me.tenantId === null) return { kind: "unprovisioned", draft: "setupDraft" in me ? me.setupDraft ?? null : null, awaitsAbo: "awaitsAbo" in me && me.awaitsAbo === true }; // identity-only account, explicitly confirmed by the server
+    if (me.tenantId === null) return { kind: "unprovisioned", draft: "setupDraft" in me ? me.setupDraft ?? null : null, awaitsAbo: "awaitsAbo" in me && me.awaitsAbo === true, headStart: "setupHeadStart" in me && me.setupHeadStart === true }; // identity-only account, explicitly confirmed by the server
     if (!me.locationId || !me.programSlug || !["owner", "manager", "cashier"].includes(me.role)) {
       return { kind: "error", message: SETUP_INCOMPLETE };
     }
@@ -95,6 +97,7 @@ export function OwnerProvider({ children, hiddenSurfaces = [], role = "owner" }:
   const [ended, setEnded] = useState<EndedInfo | null>(null);
   const [setupDraft, setSetupDraft] = useState<SetupDraft | null>(null);
   const [setupAwaitsAbo, setSetupAwaitsAbo] = useState(false);
+  const [setupHeadStart, setSetupHeadStart] = useState(false);
   const [error, setError] = useState("");
   const [locations, setLocations] = useState<OwnerLocation[]>([]);
   const [switching, setSwitching] = useState(false);
@@ -109,7 +112,7 @@ export function OwnerProvider({ children, hiddenSurfaces = [], role = "owner" }:
     if (result.kind === "cashier") { router.replace("/cashier"); return; }
     if (result.kind === "login") { router.replace("/login"); return; }
     if (result.kind === "ok") { setMe(result.me); setLocations(result.locations); setStatus("ready"); return; }
-    if (result.kind === "unprovisioned") { setMe(null); setSetupDraft(result.draft); setSetupAwaitsAbo(result.awaitsAbo); setStatus("unprovisioned"); return; }
+    if (result.kind === "unprovisioned") { setMe(null); setSetupDraft(result.draft); setSetupAwaitsAbo(result.awaitsAbo); setSetupHeadStart(result.headStart); setStatus("unprovisioned"); return; }
     if (result.kind === "ended") { setMe(null); setEnded(result.info); setStatus("ended"); return; }
     if (kind === "silent") return; // keep the last known account instead of blanking the shell on a transient error
     setError(result.message); setStatus("error");
@@ -190,9 +193,9 @@ export function OwnerProvider({ children, hiddenSurfaces = [], role = "owner" }:
   }, [apply, guard, load, me?.locationId, switching]);
 
   const value = useMemo<OwnerValue>(() => ({
-    hiddenSurfaces, role, status, me, ended, setupDraft, setupAwaitsAbo, error, locations, switching, switchError, epoch,
+    hiddenSurfaces, role, status, me, ended, setupDraft, setupAwaitsAbo, setupHeadStart, error, locations, switching, switchError, epoch,
     refresh: () => load("silent"), reload: () => { setStatus("loading"); setError(""); void load("initial"); }, resetAfterSignOut, setDirty, guard, switchLocation, announce: setMessage,
-  }), [hiddenSurfaces, role, status, me, ended, setupDraft, setupAwaitsAbo, error, locations, switching, switchError, epoch, load, resetAfterSignOut, setDirty, guard, switchLocation]);
+  }), [hiddenSurfaces, role, status, me, ended, setupDraft, setupAwaitsAbo, setupHeadStart, error, locations, switching, switchError, epoch, load, resetAfterSignOut, setDirty, guard, switchLocation]);
 
   return (
     <OwnerContext.Provider value={value}>

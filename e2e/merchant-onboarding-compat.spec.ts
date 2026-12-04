@@ -16,7 +16,7 @@ test("identity-only account completes the wizard and safely retries the complete
       await page.getByLabel("Geschäftsname").fill("Synthetic Bridge Café");
       await page.getByLabel("Stadt").fill("Kassel");
       const weiter = () => page.getByRole("button", { name: "Weiter", exact: true }).click();
-      await weiter(); await weiter(); await page.getByText("Kaffee aufs Haus", { exact: true }).click(); await weiter();
+      await weiter(); await weiter(); await page.getByText("Kaffee aufs Haus", { exact: true }).click(); await weiter(); await weiter(); // the Extras step keeps its proposal
       const sent = page.waitForResponse(response => response.url().endsWith("/api/merchant/onboard") && response.request().method() === "POST");
       await page.getByRole("button", { name: "Programm starten", exact: true }).click();
       const first = await sent;

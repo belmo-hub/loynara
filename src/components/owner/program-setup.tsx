@@ -3,17 +3,18 @@
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ChevronLeft, Coins, Gift, ReceiptText, ScrollText, Stamp, Store, Users } from "lucide-react";
+import { BadgePlus, ChevronLeft, Coins, Gift, ReceiptText, ScrollText, Stamp, Store, Users } from "lucide-react";
 import { ClientApiError, imageToDataUrl, postJson } from "@/components/client-api";
 import { parsePurchaseAmountMinor, purchaseRuleSentence } from "@/lib/points";
 import { AVERAGE_VISIT_SPEND_MAX_MINOR, SPEND_COPY } from "@/lib/spend-copy";
-import { withUnit } from "@/lib/units";
-import { setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
+import { keepUnits, withUnit } from "@/lib/units";
+import { almostGap, winbackBonusMax } from "@/lib/wallet-message-rules";
+import { setupExtras, setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
 import { useDirtyGuard, useOwner } from "./owner-context";
 import { ShopSearch, type ShopPlace } from "./shop-search";
 import { CardLinePreview, Notice, NumberStepper } from "./owner-ui";
 import { quoteStart } from "./program-list";
-import { Choices, Control, FieldError } from "./question-form";
+import { Choices, Control, FieldError, SwitchRow } from "./question-form";
 import { confirmSentence, draftRules, euro, EXTRA_RULES_LABEL, MAX_POINTS_PER_CURRENCY_UNIT, minimumSpendMinor, MIN_SPEND_LABEL, noMinSpendNote, parseWholeNumber, purchaseExample, REWARD_NAME_MISSING, RULE_PLACEHOLDER, ruleKind, SETUP_EXTRA_RULES_HINT, SHORT_NAME, SHORT_RULE, unitDative, unitName, WHOLE_NUMBER, type EarningMode, type ProgramKind } from "./program-helpers";
 
 type Preset = { id: string; label: string; type: ProgramKind; reward: string; cost: number };
@@ -27,7 +28,9 @@ const PRESETS: Preset[] = [
 ];
 const SWATCHES = ["#1F4A3A", "#2F6B58", "#A8492C", "#2B4A66", "#6B3A6F", "#23282B"];
 // Screens 19–22 (ENG-122f): one question per step, the bar under them carries the step (R19 FINAL).
-const TITLES = ["Wie heißt dein Geschäft?", "Wie sammeln deine Kunden?", "Was gibt es als erste Prämie?", "Passt das so?"];
+// Sales review 3, CTO D1–D5 (3 Dec): the retention extras are proposed in a step of their own, after the reward.
+const TITLES = ["Wie heißt dein Geschäft?", "Wie sammeln deine Kunden?", "Was gibt es als erste Prämie?", "Welche Extras sollen dabei sein?", "Passt das so?"];
+const LAST = TITLES.length - 1;
 const HEX = /^#[0-9a-fA-F]{6}$/;
 const TIME_ZONE = "Europe/Berlin"; // every new shop is set up in Germany
 const COST_MAX = 100_000; // the server's limit for a reward's threshold
@@ -51,6 +54,8 @@ export function ProgramSetup() {
     programName: "", brandColor: "#1F4A3A", logoData: undefined as string | undefined, logoError: "", date: shopToday(TIME_ZONE), place: null as ShopPlace | null,
   });
   const [amount, setAmount] = useState("");
+  // The proposal (D1/D2): Startbonus 1 Stempel or 10 Punkte, the reminder and win-back on. `bonus` null: the proposal.
+  const [extra, setExtra] = useState({ bonus: null as number | null, almost: true, winback: true });
   // Setup step 3, stamp cards only (sales review 8; Design's exception to one question per step, 3 Dec): the average bon
   // for the revenue estimate. Optional: empty is skipped, only an unreadable amount stops „Weiter“.
   const [bon, setBon] = useState("");
@@ -81,11 +86,12 @@ export function ProgramSetup() {
     { businessName: f.businessName.trim().length < 2 ? "Bitte den Geschäftsnamen eingeben." : "", city: f.city.trim().length < 2 ? "Bitte die Stadt eingeben." : "" },
     { rate: rateValid ? "" : `Gib eine ganze Zahl von 1 bis ${MAX_POINTS_PER_CURRENCY_UNIT} ein.`, rules: !extras && rulesText.trim().length < 10 ? SHORT_RULE : "" },
     { rewardName: !f.rewardName.trim() ? REWARD_NAME_MISSING : f.rewardName.trim().length < 2 ? SHORT_NAME : "", cost: cost === null ? WHOLE_NUMBER : "", bon: askBon && bonMinor === undefined ? SPEND_COPY.averageError : "" },
+    {},
     { brandColor: HEX.test(f.brandColor) ? "" : "Bitte einen Farbwert wie #1F4A3A eingeben.", logo: f.logoError, ...reviewValidation.problems },
   ];
   const stepProblems = Object.entries(problems[step]).filter(([, message]) => message);
   const firstProblem = problems.findIndex(group => Object.values(group).some(Boolean));
-  const reach = firstProblem < 0 ? 3 : firstProblem; // the furthest step the input allows
+  const reach = firstProblem < 0 ? LAST : firstProblem; // the furthest step the input allows
 
   useEffect(() => { heading.current?.focus(); }, [step]);
   useEffect(() => { if (error) fail.current?.scrollIntoView({ block: "nearest" }); }, [error]);
@@ -139,6 +145,7 @@ export function ProgramSetup() {
         rulesText: rulesText.trim(), rewardTitle: f.rewardName.trim(), rewardCost: cost,
         ...location,
         brandColor: f.brandColor, effectiveDate: f.date, logoData: f.logoData,
+        extras: extrasPayload,
         ...(askBon && bonMinor ? { averageVisitSpendMinor: bonMinor } : {}),
       });
       if (!await owner.refresh()) throw new Error("Die Einrichtung konnte noch nicht geladen werden. Sie kann bereits gespeichert sein. Bitte prüfe den gespeicherten Stand, bevor du erneut startest.");
@@ -157,18 +164,21 @@ export function ProgramSetup() {
   const reward = cost !== null ? `${withUnit(cost, f.type)} → ${f.rewardName.trim()}` : "–";
   // As the sign-up page shows the rules: by purchase amount the system's sentence opens and the owner's text adds to it.
   const shownRules = extras ? [purchaseRuleSentence(rate, currency), rulesText.trim()].filter(Boolean).join("\n\n") : rulesText.trim();
+  const { bonusOptions, bonus, almostOffered, payload: extrasPayload, line: extrasLine } = setupExtras({ type: f.type, cost, headStart: owner.setupHeadStart, walletMessages: !owner.hiddenSurfaces.includes("walletMessages"), picks: extra });
+  const bonusLine = `${withUnit(bonus, f.type)} extra ${owner.setupHeadStart ? "bei der Anmeldung" : "mit der ersten Buchung"}`;
   const points = f.type === "points", sample = f.preset !== "other" && PRESETS.find(preset => preset.id === f.preset)?.type === f.type; // only then did the preset bring its value
 
   return (
     <div className="ow-page ow-qpage ow-qsetup">
       <header className="ow-pagehead"><div className="ow-qhead">
         {step > 0 && <button type="button" className="ow-back" onClick={() => window.history.back()}><ChevronLeft size={20} aria-hidden="true" />Schritt {step}</button>}
-        {/* No „Schritt n von 4“ line above the question (Design's finish review): the bar carries the step. */}
-        <div id="su-step" className="ow-qstep" role="img" aria-label={`Schritt ${step + 1} von 4`}><span className="ow-qbar" aria-hidden="true">{TITLES.map((title, index) => <i key={title} data-on={index <= step || undefined} />)}</span></div>
+        {/* No „Schritt n von 5“ line above the question (Design's finish review): the bar carries the step. */}
+        <div id="su-step" className="ow-qstep" role="img" aria-label={`Schritt ${step + 1} von ${TITLES.length}`}><span className="ow-qbar" aria-hidden="true">{TITLES.map((title, index) => <i key={title} data-on={index <= step || undefined} />)}</span></div>
         <h1 ref={heading} tabIndex={-1} aria-describedby="su-step">{TITLES[step]}</h1>
-        {step === 0 && <p>Vier kurze Schritte. Nichts wird gespeichert, bis du am Ende bestätigst.</p>}
+        {step === 3 && <p>Das sind Vorschläge. Du kannst sie jederzeit ändern oder ausschalten.</p>}
+        {step === 0 && <p>Fünf kurze Schritte. Nichts wird gespeichert, bis du am Ende bestätigst.</p>}
       </div></header>
-      <form className="ow-q" onSubmit={event => { event.preventDefault(); if (step < 3) next(); else void submit(); }} noValidate>
+      <form className="ow-q" onSubmit={event => { event.preventDefault(); if (step < LAST) next(); else void submit(); }} noValidate>
         {step === 0 && <>
           <Field panel id="su-businessName" label="Geschäftsname" error={err("businessName")}><input id="su-businessName" className="ow-input" value={f.businessName} maxLength={120} autoComplete="organization" onChange={event => set({ businessName: event.target.value })} {...invalid("businessName")} placeholder="z. B. Café am Platz" /></Field>
           <Field panel id="su-city" label="Stadt" error={err("city")}><input id="su-city" className="ow-input" value={f.city} maxLength={120} autoComplete="address-level2" onChange={event => set({ city: event.target.value })} {...invalid("city")} placeholder="z. B. Kassel" /></Field>
@@ -227,11 +237,22 @@ export function ProgramSetup() {
           </div>}
         </>}
         {step === 3 && <>
+          {bonusOptions.length > 1 && <div className="ow-qpanel ow-stack">
+            <div className="ow-prog-text" id="su-bonus-l"><strong>Startbonus</strong>{bonus > 0 && <small>{keepUnits(bonusLine)}</small>}</div>
+            <div className="ow-seg" role="group" aria-labelledby="su-bonus-l">
+              {bonusOptions.map(value => { const label = value ? `+${value}` : "Aus"; return <button key={value} type="button" aria-pressed={bonus === value} onClick={() => setExtra({ ...extra, bonus: value })}><span data-label={label}>{label}</span></button>; })}
+            </div>
+          </div>}
+          {almostOffered && <SwitchRow label="Erinnerung vor der Prämie" sub={keepUnits(points ? `Wenn nur noch bis zu ${withUnit(almostGap("points"), "points")} fehlen` : `Wenn nur noch ${withUnit(almostGap("stamp"), "stamp")} fehlt`)} checked={extra.almost} onChange={almost => setExtra({ ...extra, almost })} />}
+          <SwitchRow label="Willkommen zurück" sub={keepUnits(`Nach 30 Tagen Pause: ${withUnit(winbackBonusMax(f.type, cost ?? 0), f.type)} extra`)} checked={extra.winback} onChange={winback => setExtra({ ...extra, winback })} />
+          {almostOffered && <p className="ow-hint">Erinnerungen gehen nur an Kunden mit Apple Wallet, die Nachrichten erlaubt haben.</p>}
+        </>}
+        {step === LAST && <>
           <div className="ow-qpanel">
             <CardLinePreview label="So sieht deine Karte aus" shop={f.businessName.trim()} brandColor={HEX.test(f.brandColor) ? f.brandColor : undefined} rules={shownRules}>{reward}</CardLinePreview>
           </div>
           <ul className="ow-rows">
-            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [points ? Coins : Stamp, "Kartenart", cardTypeLine(f.type)], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)]] as const).map(([Icon, title, sub]) => (
+            {([[Store, "Geschäft", `${f.businessName.trim()} · ${locationName}`], [points ? Coins : Stamp, "Kartenart", cardTypeLine(f.type)], [Gift, "Prämie", reward], [ScrollText, "Regel", quoteStart(shownRules)], [BadgePlus, "Extras", extrasLine]] as const).map(([Icon, title, sub]) => (
               <li key={title}><div className="ow-prog-row"><span className="ow-prog-icon"><Icon size={22} aria-hidden="true" /></span><span className="ow-prog-main"><span className="ow-prog-text"><strong>{title}</strong><small>{sub}</small></span></span></div></li>
             ))}
           </ul>
@@ -242,7 +263,7 @@ export function ProgramSetup() {
                 <div className="ow-swatches" role="group" aria-labelledby="su-color-l">{SWATCHES.map(hex => <button key={hex} type="button" className="ow-swatch" style={{ backgroundColor: hex }} aria-label={`Farbe ${hex}`} aria-pressed={f.brandColor.toLowerCase() === hex.toLowerCase()} onClick={() => set({ brandColor: hex })} />)}</div>
                 <div className="ow-colorrow"><input type="color" aria-label="Farbe wählen" value={HEX.test(f.brandColor) ? f.brandColor : "#000000"} onChange={event => set({ brandColor: event.target.value })} /><div className="ow-field"><label htmlFor="su-brandColor" className="ow-hint">Farbwert (Hex)</label><input id="su-brandColor" className="ow-input" value={f.brandColor} maxLength={7} spellCheck={false} onChange={event => set({ brandColor: event.target.value.startsWith("#") ? event.target.value : `#${event.target.value}` })} aria-invalid={!HEX.test(f.brandColor)} aria-describedby={HEX.test(f.brandColor) ? undefined : "su-brandColor-error"} /></div></div>
                 {/* Shown while typing, like the card studio: the well and preview already react to the value. */}
-                <FieldError id="su-brandColor-error">{HEX.test(f.brandColor) ? "" : problems[3].brandColor}</FieldError>
+                <FieldError id="su-brandColor-error">{HEX.test(f.brandColor) ? "" : problems[LAST].brandColor}</FieldError>
               </div>
               {!logoHidden && <Field id="su-logo" label="Logo (optional)" hint="PNG, JPG oder WebP bis 2 MB." error={f.logoError}><div className="ow-logo-row">
                 {/* The picked logo itself, as in the card studio, and a German button instead of the browser's own file control. */}
@@ -261,7 +282,7 @@ export function ProgramSetup() {
           <p className="ow-hint">Papierstempel werden nicht automatisch übernommen. Dein Team prüft und bestätigt jede Übertragung einzeln.</p>
           {error && <div ref={fail} className="ow-qfail"><Notice tone="danger" role="alert">{error} Deine Eingaben sind noch da.</Notice></div>}
         </>}
-        <div className="ow-qsave">{step < 3 ? <button type="submit" className="ow-btn ow-btn--primary">Weiter</button> : <button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}>{busy ? "Speichern …" : "Programm starten"}</button>}</div>
+        <div className="ow-qsave">{step < LAST ? <button type="submit" className="ow-btn ow-btn--primary">Weiter</button> : <button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}>{busy ? "Speichern …" : "Programm starten"}</button>}</div>
       </form>
     </div>
   );

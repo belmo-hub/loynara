@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
+import { setupExtras, setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
 const valid = { programName: "Treuekarte", date: "2026-10-10" };
 describe("merchant setup review fields", () => {
   // Audit 22 Nov, finding 5: at 00:30 in Berlin the UTC day is still yesterday.
@@ -27,5 +27,32 @@ describe("merchant setup review fields", () => {
     expect(sent).toEqual({ locationName: "Kassel", latitude: 51.3127, longitude: 9.4797, googlePlaceId: "place_1" });
     expect(setupLocation({ city: "Kassel", locationName: "Mitte", place }, { city: "Kassel" }, true).locationName).toBe("Mitte");
     expect(setupLocation({ city: "Kassel", locationName: "", place }, null, false)).toEqual({ locationName: "Kassel" });
+  });
+});
+
+// CTO, 3 Dec (#406): the hidden Wallet-messages state, pinned where the save payload and the review line are made.
+describe("setup's Extras step", () => {
+  const proposal = { bonus: null, almost: true, winback: true };
+  const extras = (over: Partial<Parameters<typeof setupExtras>[0]> = {}) => setupExtras({ type: "stamp", cost: 8, headStart: false, walletMessages: true, picks: proposal, ...over });
+
+  it("proposes the Startbonus, the reminder and win-back where Wallet messages are shown", () => {
+    expect(extras()).toMatchObject({ almostOffered: true, bonusOptions: [0, 1, 2], payload: { welcomeBonus: 1, winback: true, almost: true }, line: "Startbonus +1, Erinnerung, Willkommen zurück" });
+    expect(extras().payload).not.toHaveProperty("welcomeBonusAt");
+  });
+
+  it("leaves the reminder out and off where Wallet messages are hidden, even if it was picked", () => {
+    expect(extras({ walletMessages: false })).toMatchObject({ almostOffered: false, payload: { welcomeBonus: 1, winback: true, almost: false }, line: "Startbonus +1, Willkommen zurück" });
+  });
+
+  it("gives the Startbonus at sign-up only with the switch on, and offers only what a quarter of the reward allows", () => {
+    expect(extras({ headStart: true }).payload).toMatchObject({ welcomeBonus: 1, welcomeBonusAt: "enrollment" });
+    expect(extras({ cost: 3 })).toMatchObject({ bonusOptions: [0], payload: { welcomeBonus: 0 } });
+    expect(extras({ type: "points", cost: 100 })).toMatchObject({ bonusOptions: [0, 10, 20], payload: { welcomeBonus: 10 } });
+  });
+
+  it("drops a pick the card type no longer offers for the proposal, and keeps one it does", () => {
+    expect(extras({ type: "points", cost: 100, picks: { ...proposal, bonus: 2 } }).payload.welcomeBonus).toBe(10);
+    expect(extras({ picks: { ...proposal, bonus: 2 } }).payload.welcomeBonus).toBe(2);
+    expect(extras({ walletMessages: false, picks: { bonus: 0, almost: false, winback: false } }).line).toBe("Keine Extras eingeschaltet");
   });
 });

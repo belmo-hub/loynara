@@ -14,6 +14,7 @@ test("focus lands on the picked place after a slow place-location answer", async
   await weiter(page);
   await page.getByText("Kaffee aufs Haus", { exact: true }).click();
   await weiter(page);
+  await weiter(page); // the Extras step keeps its proposal
   await page.getByText("Weitere Einstellungen", { exact: true }).click();
   const search = page.getByRole("combobox", { name: "Dein Geschäft (optional)" });
   test.skip(!await search.count(), "the app runs without GOOGLE_MAPS_API_KEY, so setup offers no shop search");
