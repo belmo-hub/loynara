@@ -8,7 +8,7 @@ import { POST as transitionRoute } from "@/app/api/merchant/booking/appointments
 import { APPOINTMENT_ALREADY_CREDITED, awardInTransaction } from "@/lib/loyalty";
 import { prepareOfflineAward, syncOfflineAward } from "@/lib/offline-earning";
 import { book, completeAppointmentForAward } from "./appointments";
-import { bookingShop, origin, request, withBookingDatabase } from "./test-fixture";
+import { bookingShop, noonZone, origin, request, withBookingDatabase } from "./test-fixture";
 
 // ENG-201 F-1 (Reviewer, 22 Nov): one booked visit is credited once, whichever of counter, offline sync, plate tap or
 // the owner's „Fertig“ comes first.
@@ -37,7 +37,7 @@ async function offline(shop: Shop) {
 }
 
 it("control: counter first completes the appointment; „Fertig“ afterwards is STALE; one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   expect((await counter(shop)).status).toBe(200);
   const late = await fertig(shop, appointment.id);
   expect(late.status).toBe(409);
@@ -46,7 +46,7 @@ it("control: counter first completes the appointment; „Fertig“ afterwards is
 });
 
 it("an offline-synced award completes the appointment; „Fertig“ afterwards is STALE; one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   const synced = await offline(shop);
   expect(synced).toMatchObject({ status: "accepted" });
   expect(await row(appointment.id)).toEqual({ status: "done", done_ledger_entry_id: synced.entryId });
@@ -55,7 +55,7 @@ it("an offline-synced award completes the appointment; „Fertig“ afterwards i
 });
 
 it("a plate credit completes the appointment through the award completion; one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   const entryId = await plateCredit(shop);
   expect(await completeAppointmentForAward(entryId)).toBe(appointment.id);
   expect((await fertig(shop, appointment.id)).status).toBe(409);
@@ -63,7 +63,7 @@ it("a plate credit completes the appointment through the award completion; one c
 });
 
 it.each([["a counter award whose completion did not run", bareAward], ["a plate credit nothing completed", plateCredit]] as const)("„Fertig“ after %s links that entry and credits nothing", async (_name, credit) => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   const made = await credit(shop);
   const entryId = typeof made === "string" ? made : made.entryId;
   const done = await fertig(shop, appointment.id);
@@ -74,7 +74,7 @@ it.each([["a counter award whose completion did not run", bareAward], ["a plate 
 });
 
 it("after „Fertig“, a counter award, an offline sync and a tap confirmation in the window are the same visit: refused, one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   expect((await fertig(shop, appointment.id)).status).toBe(200);
   const refused = await counter(shop);
   expect(refused.status).toBe(409);
@@ -94,12 +94,12 @@ it("after „Fertig“, a counter award, an offline sync and a tap confirmation 
 });
 
 it("outside the window a counter award is a new visit; a reversed „Fertig“ credit does not block one", async () => {
-  const shop = await bookingShop(), past = await bookAt(shop, new Date(quarterNow().getTime() - 4 * 3_600_000));
+  const shop = await bookingShop({ timezone: noonZone() }), past = await bookAt(shop, new Date(quarterNow().getTime() - 4 * 3_600_000));
   expect((await fertig(shop, past.id)).status).toBe(200);
   expect((await counter(shop)).status).toBe(200);
   expect(await credits(shop)).toBe(2);
 
-  const other = await bookingShop(), now = await bookAt(other, quarterNow());
+  const other = await bookingShop({ timezone: noonZone() }), now = await bookAt(other, quarterNow());
   expect((await fertig(other, now.id)).status).toBe(200);
   const { done_ledger_entry_id: entryId } = await row(now.id);
   await pool.query("INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, reversal_of_id, reason) VALUES ($1, $2, $3, -1, 'reversal', 'staff_correction', $4, gen_random_uuid(), $5, $6, 'Synthetic correction')",
@@ -113,7 +113,7 @@ const counterAt = (shop: Shop, deviceAt: Date) => awardRoute(request("/api/cashi
 const dayBack = () => new Date(Date.now() - 86_400_000);
 
 it("C1: „Fertig“, then an online award claiming a till time a day back, is refused; one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   expect((await fertig(shop, appointment.id)).status).toBe(200);
   const refused = await counterAt(shop, dayBack());
   expect(refused.status).toBe(409);
@@ -122,7 +122,7 @@ it("C1: „Fertig“, then an online award claiming a till time a day back, is r
 });
 
 it("C2: an online award claiming a till time a day back completes the appointment; „Fertig“ afterwards is STALE; one credit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   const response = await counterAt(shop, dayBack());
   expect(response.status).toBe(200);
   const { entryId } = await response.json();
@@ -132,7 +132,7 @@ it("C2: an online award claiming a till time a day back completes the appointmen
 });
 
 it("C2, linked at „Fertig“: an online award with an old till time whose completion did not run is still this visit", async () => {
-  const shop = await bookingShop(), appointment = await bookAt(shop, quarterNow());
+  const shop = await bookingShop({ timezone: noonZone() }), appointment = await bookAt(shop, quarterNow());
   const made = await db.transaction(tx => awardInTransaction(tx, { userId: shop.owner.userId, locationId: shop.scope.locationId, membershipId: shop.card.id, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID(), deviceAt: dayBack() }));
   expect((await fertig(shop, appointment.id)).status).toBe(200);
   expect(await row(appointment.id)).toEqual({ status: "done", done_ledger_entry_id: made.entryId });

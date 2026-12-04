@@ -34,10 +34,10 @@ export async function identity() {
 export const allWeek = (start = "00:00", end = "24:00"): WorkingDay[] => [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, start, end, breaks: [] }));
 
 /** A Berlin shop with booking enabled, one 30-minute service (25 €), one staff member and one card. */
-export async function bookingShop(options: { programType?: "stamp" | "points"; workingHours?: WorkingDay[]; autoConfirm?: boolean } = {}) {
+export async function bookingShop(options: { programType?: "stamp" | "points"; workingHours?: WorkingDay[]; autoConfirm?: boolean; timezone?: string } = {}) {
   const owner = await identity();
   const points = options.programType === "points";
-  const merchant = await createMerchant({ userId: owner.userId, businessName: "Synthetic Barber", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic programme",
+  const merchant = await createMerchant({ userId: owner.userId, businessName: "Synthetic Barber", city: "Kassel", country: "DE", timezone: options.timezone ?? "Europe/Berlin", locale: "de", currency: "EUR", programName: "Synthetic programme",
     programType: points ? "points" : "stamp", ...(points ? { earningMode: "purchase" as const, pointsPerCurrencyUnit: 3 } : {}), rulesText: "Synthetic booking rules text", rewardTitle: "Reward", rewardCost: 10 });
   const scope = { tenantId: merchant.tenantId, locationId: merchant.locationId };
   await saveSetup(scope, {
@@ -50,6 +50,10 @@ export async function bookingShop(options: { programType?: "stamp" | "points"; w
   const card = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
   return { owner, merchant, scope, serviceId: setup.services[0].id, staffId: setup.staff[0].id, card, ownerCookie: `${owner.cookie}; ${selectionCookieName(owner.userId)}=${merchant.locationId}` };
 }
+
+/** A fixed-offset zone whose local time is now 12:00–12:59. Tests that book around the real clock use it: a slot never
+ *  crosses the shop's local midnight, which the day's 00:00–24:00 hours cannot offer (SLOT_TAKEN near 23:45 Berlin). */
+export const noonZone = () => { const offset = 12 - new Date().getUTCHours(); return `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`; };
 
 /** A start seven days ahead at 09:00Z (10:00 or 11:00 Berlin): tests whose code path meets the database clock stay green on any day. */
 export const futureStart = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 7, 9)); };
