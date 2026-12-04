@@ -66,7 +66,7 @@ export type SaveState = "clean" | "dirty" | "saving" | "saved" | "error";
 const SAVE_LABEL: Record<SaveState, string> = { clean: "", dirty: "Ungespeicherte Änderungen", saving: "Speichern …", saved: "Gespeichert", error: "Speichern fehlgeschlagen" };
 
 /** Consistent save pattern: nothing material is saved silently, the state is always visible and announced. */
-export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, saveLabel = "Speichern", detail, asSubmit = false, alwaysDiscard = false, discardLabel = "Verwerfen", section }: { state: SaveState; /** Names the card while unsaved, where several cards share a page. */ section?: string; errorLabel?: string; onSave?: () => void; onDiscard?: () => void; canSave?: boolean; saveLabel?: string; detail?: string; asSubmit?: boolean; alwaysDiscard?: boolean; discardLabel?: string }) {
+export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, saveLabel = "Speichern", detail, asSubmit = false, discardLabel = "Verwerfen", section }: { state: SaveState; /** Names the card while unsaved, where several cards share a page. */ section?: string; errorLabel?: string; onSave?: () => void; onDiscard?: () => void; canSave?: boolean; saveLabel?: string; detail?: string; asSubmit?: boolean; discardLabel?: string }) {
   const busy = state === "saving", shown = state !== "clean";
   const bar = useRef<HTMLDivElement>(null);
   // The bar covers the page's foot with the first change (pinned on phones, sticky on desktop): the field being edited
@@ -95,7 +95,7 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
         {detail && <span className="ow-muted ow-savestate-detail" role={state === "error" ? "alert" : undefined}>{detail}</span>}
       </span>
       <span className="ow-row">
-        {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy || (!alwaysDiscard && state === "saved")}>{discardLabel}</button>}
+        {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy || state === "saved"}>{discardLabel}</button>}
         <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={asSubmit ? undefined : onSave} disabled={busy || !canSave || state === "saved"} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
       </span>
     </div>

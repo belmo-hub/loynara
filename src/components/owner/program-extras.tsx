@@ -203,7 +203,8 @@ function News({ me, program }: { me: MeResponse; program: PublicProgram }) {
   const q = useQuestion("card-news", text !== saved, { "card-news": problem ? TEXT_PROBLEM(CARD_NEWS_MAX)[problem] : "" });
   const error = q.error("card-news"), shown = problem ? "" : text.trim(); // the card never shows a line the save refuses (18)
   return (
-    <QuestionForm title="Was sollen Kunden auf der Karte lesen?" busy={q.busy} failed={q.failed} onSubmit={() => void q.save(EXTRAS, { programId: me.programId, cardNews: text.trim() })}>
+    <QuestionForm closing={saved ? <button type="button" className="ow-qlink" data-danger onClick={() => void q.save(EXTRAS, { programId: me.programId, cardNews: "" }, "Neuigkeit entfernt")}>Neuigkeit entfernen</button> : null}
+      title="Was sollen Kunden auf der Karte lesen?" busy={q.busy} failed={q.failed} onSubmit={() => void q.save(EXTRAS, { programId: me.programId, cardNews: text.trim() })}>
       <div className="ow-field ow-qpanel">
         <label htmlFor="card-news">Neuigkeit</label>
         {/* The card shows one line: a line break typed or pasted becomes a space. */}
@@ -213,7 +214,6 @@ function News({ me, program }: { me: MeResponse; program: PublicProgram }) {
         <p className="ow-qcount"><span id="card-news-hint">Nur Text, keine Links</span><span>{Array.from(text).length}/{CARD_NEWS_MAX}</span></p>
       </div>
       {shown && <div className="ow-qpanel"><CardLinePreview label="So steht es auf der Karte" shop={program.businessName} brandColor={program.brandColor}>{shown}</CardLinePreview></div>}
-      {saved && <button type="button" className="ow-qlink" data-danger onClick={() => void q.save(EXTRAS, { programId: me.programId, cardNews: "" }, "Neuigkeit entfernt")}>Neuigkeit entfernen</button>}
     </QuestionForm>
   );
 }

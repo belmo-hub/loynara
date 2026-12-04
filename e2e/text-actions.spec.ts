@@ -112,6 +112,10 @@ test.beforeAll(async ({ baseURL }) => {
   const when = new Date(); when.setUTCDate(when.getUTCDate() + 3);
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(when);
   expect((await owner.post("/api/merchant/booking/caller", { data: { card: number, serviceId, staffId, start: `${day}T09:00:00.000Z`, customerName: "Gast", idempotencyKey: randomUUID() } })).status()).toBe(201);
+  // A second reward and a card news line, so the reward and news pages carry their closing rows.
+  expect((await owner.post("/api/merchant/program/rewards", { data: { programSlug, action: "create", title: "Haarwäsche", cost: 15 } })).ok()).toBe(true);
+  const { programId } = await (await owner.get("/api/me")).json() as { programId: string };
+  expect((await owner.post("/api/merchant/program/extras", { data: { programId, cardNews: "Ab Montag neue Öffnungszeiten." } })).status()).toBe(200);
   const [{ id: reward }] = (await pool.query("SELECT r.id FROM rewards r JOIN programs p ON p.id = r.program_id WHERE p.slug = $1 LIMIT 1", [programSlug])).rows;
   shop = { owner: JSON.stringify(await owner.storageState()), slug: programSlug, reward, day };
   await owner.dispose(); await guest.dispose();
@@ -216,10 +220,12 @@ for (const view of views) for (const scheme of schemes) {
     await page.getByRole("button", { name: "Verwerfen" }).click();
     await expect(page.locator(".ow-savebar")).toHaveCount(0);
     // Every closing row (it ends or deletes the page's object) carries the alert icon: Programm beenden, Prämie archivieren.
-    for (const path of ["/merchant/settings", `/merchant/program/rewards/${shop.reward}`]) {
+    for (const path of ["/merchant/settings", `/merchant/program/rewards/${shop.reward}`, "/merchant/program/news"]) {
       await page.goto(path);
       await expect(page.locator("h1").first()).toBeVisible();
       const rows = page.locator(".ow-qlink[data-danger]");
+      await expect(rows, path).toHaveCount(1);
+      await check(page, path, view);
       for (const row of await rows.all()) expect(await row.evaluate(el => ({ icon: getComputedStyle(el, "::before").content !== "none", height: el.getBoundingClientRect().height >= 56, centred: getComputedStyle(el).justifyContent }))).toEqual({ icon: true, height: true, centred: "center" });
     }
     await page.goto(`/merchant/termine?date=${shop.day}`);

@@ -217,7 +217,7 @@ test("at 320 px the pinned save bar covers neither the card's end nor a field br
   try {
     await page.goto("/merchant/program/card");
     await page.getByLabel("Programmname").fill("Ein anderer Name");
-    await expect(page.locator(".ow-savebar:not([data-idle])")).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toBeVisible();
     // Scrolled inside the poll: the page may still be growing when the bar appears.
     await expect.poll(() => page.evaluate(() => {
       window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
@@ -266,7 +266,7 @@ test("on desktop no Tab stop lands under the sticky save bar, one row or wrapped
     await page.goto("/merchant/program/card");
     await page.addStyleTag({ content: "html { scroll-behavior: auto !important; }" });
     await page.getByLabel("Geschäftsname").fill("Ein anderer Name");
-    await expect(page.locator(".ow-savebar:not([data-idle])")).toBeVisible();
+    await expect(page.locator(".ow-savebar")).toBeVisible();
     expect(await barHeight(), "one row").toBe(78);
     expect(await walk()).toEqual([]);
 

@@ -159,15 +159,14 @@ export function RewardPage({ program, reward, slug }: { program: PublicProgram; 
     { value: "other", label: "Andere Zahl", icon: PenLine },
   ];
   return (
-    <QuestionForm title={`${reward.title}: ab wie vielen ${unitDative(type)}?`} busy={q.busy} failed={q.failed} action={pick !== "other" && cost > reward.cost ? "Weiter" : "Speichern"}
+    <QuestionForm closing={!priced && pick !== "other" && live > 1 ? <button type="button" className="ow-qlink" data-danger onClick={() => step.open("archive")}>Prämie archivieren</button> : null}
+      title={`${reward.title}: ab wie vielen ${unitDative(type)}?`} busy={q.busy} failed={q.failed} action={pick !== "other" && cost > reward.cost ? "Weiter" : "Speichern"}
       onSubmit={() => { if (pick === "other") step.open("other"); else if (!priced) q.leave(); else if (cost > reward.cost) step.open("raise"); else void price(); }}>
       <Choices name="reward-cost" label={`Einlösbar ab wie vielen ${unitDative(type)}?`} options={choices} value={pick} saved={String(reward.cost)} onChange={setPick} />
       {options.some(n => n < floor.least) && <p className="ow-hint">{floor.reason}</p>}
       {pick !== "other" && cost < reward.cost && <p className="ow-hint">Gilt ab dem Speichern für alle Karten.</p>}
       {pick !== "other" && cost > reward.cost && raiseHint}
       {!priced && pick !== "other" && <div><button type="button" className="ow-qlink" onClick={() => step.open("name")}>Name ändern</button></div>}
-      {/* The closing row; one reward must stay that is not ending (LAST_ACTIVE_REWARD). */}
-      {!priced && pick !== "other" && live > 1 && <button type="button" className="ow-qlink" data-danger onClick={() => step.open("archive")}>Prämie archivieren</button>}
     </QuestionForm>
   );
 }
