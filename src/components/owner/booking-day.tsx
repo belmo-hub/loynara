@@ -1,6 +1,6 @@
 "use client";
 
-import { Ban, CalendarDays, ChevronLeft, ChevronRight, Settings } from "lucide-react";
+import { Ban, CalendarDays, ChevronLeft, ChevronRight } from "lucide-react";
 import { Row, Rows } from "./owner-rows";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -87,22 +87,22 @@ export function BookingDay({ readOnly = false }: { readOnly?: boolean } = {}) {
   return (
     <div className="ow-page">
       <header className="ow-pagehead ow-prog">
-        {/* Design (24 Nov): „Einrichtung“ is a quiet gear link across from the day, so the two actions keep one line at 390. */}
+        {/* „Einrichtung“ is the page head's text action, at the end of the day's line (DESIGN.md › Actions). */}
         <div className="ow-dayhead"><h1>{dayName(date, today)}</h1>
-          {ready && !readOnly && me?.role === "owner" && <Link className="ow-btn ow-btn--ghost ow-dayhead-link" href="/merchant/termine/einrichten" aria-label="Einrichtung"><Settings size={20} aria-hidden="true" /><span className="ow-dayhead-label">Einrichtung</span></Link>}
+          {ready && !readOnly && me?.role === "owner" && <Link className="ow-btn ow-btn--ghost ow-dayhead-link" href="/merchant/termine/einrichten">Einrichtung</Link>}
           <p>{subLine(date, today)}</p></div>
         {ready && !readOnly && <div className="ow-row ow-dayactions">{setup.data.settings?.enabled && <button type="button" className="ow-btn ow-btn--primary" disabled={!shown} onClick={() => { setFlash(null); setNewOpen(true); }}>Termin eintragen</button>}<button type="button" className="ow-btn ow-btn--secondary" disabled={!shown} onClick={() => { setFlash(null); setBlockOpen("new"); }}>Zeit blocken</button></div>}
       </header>
       {ready && setup.data.settings?.enabled && setup.data.settings.goalText && <p className="ow-muted">Dein Ziel: {setup.data.settings.goalText}</p>}
-      {blockedCount > 0 && <div><button type="button" className="ow-link ow-link--block" style={{ background: "none", border: 0, padding: 0, font: "inherit", fontWeight: "var(--weight-strong)", cursor: "pointer" }} onClick={() => { setFlash(null); setBlockedOpen(true); }}>
+      {blockedCount > 0 && <div><button type="button" className="ow-link ow-link--block" onClick={() => { setFlash(null); setBlockedOpen(true); }}>
         Gesperrt: {blockedCount === 1 ? "1 Kunde" : `${blockedCount} Kunden`}</button></div>}
 
       <nav className="ow-row" aria-label="Tag wählen" style={{ flexWrap: "nowrap", gap: "var(--space-1)" }}>
-        <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-label="Vorheriger Tag" onClick={() => pick(shiftDate(date, -1))}><ChevronLeft size={20} aria-hidden="true" /></button>
+        <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm ow-btn--icon" aria-label="Vorheriger Tag" onClick={() => pick(shiftDate(date, -1))}><ChevronLeft size={20} aria-hidden="true" /></button>
         <div className="ow-seg ow-dayseg" role="group" aria-label="Schnellwahl" style={{ maxWidth: 360, justifyContent: "space-between" }}>
           {[-1, 0, 1].map(offset => { const target = shiftDate(today, offset); return <button key={offset} type="button" aria-pressed={date === target} onClick={() => pick(target)}>{dayName(target, today)}</button>; })}
         </div>
-        <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-label="Nächster Tag" onClick={() => pick(shiftDate(date, 1))}><ChevronRight size={20} aria-hidden="true" /></button>
+        <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm ow-btn--icon" aria-label="Nächster Tag" onClick={() => pick(shiftDate(date, 1))}><ChevronRight size={20} aria-hidden="true" /></button>
       </nav>
 
       {setup.state === "ok" && !setup.data.settings && (
@@ -232,7 +232,7 @@ function AppointmentSheet({ appointment, day, programType, purchase, noShowBlock
 
   const primary = actions.includes("confirm") ? "confirm" : actions.includes("done") ? "done" : null;
   // Without a primary action the close button takes the first focus, not the phone link.
-  const close = <button type="button" className="ow-btn ow-btn--ghost" onClick={mode === "main" ? onClose : () => { setMode("main"); setError(""); }} disabled={busy} data-autofocus={mode === "main" && !primary ? true : undefined}>{mode === "main" ? "Schließen" : "Zurück"}</button>;
+  const close = <button type="button" className="ow-btn ow-btn--secondary" onClick={mode === "main" ? onClose : () => { setMode("main"); setError(""); }} disabled={busy} data-autofocus={mode === "main" && !primary ? true : undefined}>{mode === "main" ? "Schließen" : "Zurück"}</button>;
   const title = `${time} · ${appointment.service.name}`;
 
   // One dialog for every mode (Design, 22 Nov): title, body and actions swap in place, so the scrim never blinks and closing
@@ -281,9 +281,10 @@ function AppointmentSheet({ appointment, day, programType, purchase, noShowBlock
         {primary === "confirm" && actions.includes("done") && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => void finish()} disabled={busy || amountInvalid}>Fertig</button>}
         <button type="button" className="ow-btn ow-btn--secondary" onClick={() => { setError(""); setMode("move"); }} disabled={busy}>Verschieben</button>
         {actions.includes("no_show") && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => { setError(""); setMode("no_show"); }} disabled={busy}>Nicht erschienen</button>}
-        <button type="button" className="ow-btn ow-btn--ghost" onClick={() => { setError(""); setMode("cancel"); }} disabled={busy}>{appointment.status === "requested" ? "Ablehnen" : "Absagen"}</button>
+        <button type="button" className="ow-btn ow-btn--secondary" onClick={() => { setError(""); setMode("cancel"); }} disabled={busy}>{appointment.status === "requested" ? "Ablehnen" : "Absagen"}</button>
       </div>}
-      <div className="ow-row" style={{ justifyContent: "space-between" }}>
+      {/* The customer's record is a group of its own: 24 under the action stack (H0 P4). */}
+      <div className="ow-row ow-record" style={{ justifyContent: "space-between" }}>
         <span className="ow-hint">{appointment.noShowCount === 0 ? "Bisher immer erschienen" : `In 12 Monaten ${appointment.noShowCount}× nicht erschienen`}{blocked && ", online gesperrt"}</span>
         <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => { setError(""); if (blocked) void toggleBlock(); else setMode("block"); }} disabled={busy}>{blocked ? "Kunde entsperren" : "Kunde sperren"}</button>
       </div>
@@ -333,7 +334,7 @@ function BlockDialog({ day, onClose, onDone }: { day: DayResponse; onClose: () =
 
   if (created) return (
     <OwnerDialog view="affected" title={created.affected.length === 1 ? "1 Termin liegt in der Zeit" : `${created.affected.length} Termine liegen in der Zeit`} tone="danger" onClose={() => onDone(`${span} geblockt. Termine bleiben.`)}
-      actions={<><button type="button" className="ow-btn ow-btn--ghost" onClick={() => onDone(`${span} geblockt. Termine bleiben.`)} disabled={busy} data-autofocus>Termine behalten</button><button type="button" className="ow-btn ow-btn--danger" onClick={() => void cancelAll()} disabled={busy} aria-busy={busy}>Alle absagen</button></>}>
+      actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={() => onDone(`${span} geblockt. Termine bleiben.`)} disabled={busy} data-autofocus>Termine behalten</button><button type="button" className="ow-btn ow-btn--danger" onClick={() => void cancelAll()} disabled={busy} aria-busy={busy}>Alle absagen</button></>}>
       <p>Die Zeit ist geblockt. Diese Kunden haben noch einen Termin:</p>
       <ul className="ow-feed">{created.affected.map(a => <li key={a.id}><span><strong className="ow-num">{wallTime(a.start, day.timezone)}</strong> · {a.service.name} · {a.customerName}</span></li>)}</ul>
       {error && <p className="ow-error" role="alert">{error}</p>}
@@ -341,7 +342,7 @@ function BlockDialog({ day, onClose, onDone }: { day: DayResponse; onClose: () =
   );
 
   return (
-    <OwnerDialog view="form" title="Zeit blocken" onClose={onClose} actions={<><button type="button" className="ow-btn ow-btn--ghost" onClick={onClose} disabled={busy}>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void save()} disabled={busy || !valid} aria-busy={busy}>Zeit blocken</button></>}>
+    <OwnerDialog view="form" title="Zeit blocken" onClose={onClose} actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={onClose} disabled={busy}>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void save()} disabled={busy || !valid} aria-busy={busy}>Zeit blocken</button></>}>
       <p>{longDate(day.date)}. In der Zeit kann niemand buchen.</p>
       <div className="ow-field"><label htmlFor="bd-who">Für wen</label><select id="bd-who" className="ow-select" value={staffId} onChange={event => setStaffId(event.target.value)} data-autofocus><option value="">Ganzes Geschäft</option>{day.staff.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}</select></div>
       <div className="ow-grid-2 ow-grid-2--end" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
@@ -371,7 +372,7 @@ function ReleaseDialog({ block, onClose, onDone }: { block: DayBlock; onClose: (
     } catch { setError("Das hat nicht geklappt. Versuch es noch mal."); setBusy(false); }
   }
   return (
-    <OwnerDialog title="Zeit freigeben?" onClose={onClose} actions={<><button type="button" className="ow-btn ow-btn--ghost" onClick={onClose} disabled={busy}>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void release()} disabled={busy} aria-busy={busy} data-autofocus>Freigeben</button></>}>
+    <OwnerDialog title="Zeit freigeben?" onClose={onClose} actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={onClose} disabled={busy}>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void release()} disabled={busy} aria-busy={busy} data-autofocus>Freigeben</button></>}>
       <p>{block.reason || "Geblockte Zeit"}. Danach können Kunden hier wieder buchen.</p>
       {error && <p className="ow-error" role="alert">{error}</p>}
     </OwnerDialog>
@@ -392,7 +393,7 @@ function BlockedDialog({ customers, onClose, onDone }: { customers: Blocked[]; o
     } catch (cause) { setError(actionError(failure(cause))); setBusy(""); }
   }
   return (
-    <OwnerDialog title="Gesperrte Kunden" onClose={onClose} actions={<button type="button" className="ow-btn ow-btn--ghost" onClick={onClose} disabled={Boolean(busy)}>Schließen</button>}>
+    <OwnerDialog title="Gesperrte Kunden" onClose={onClose} actions={<button type="button" className="ow-btn ow-btn--secondary" onClick={onClose} disabled={Boolean(busy)}>Schließen</button>}>
       <p>Diese Kunden können nicht online buchen, nur anrufen.</p>
       {customers.length === 0 ? <p className="ow-muted">Niemand ist gesperrt.</p> : <ul className="ow-feed">{customers.map(customer => (
         <li key={customer.membershipId}>

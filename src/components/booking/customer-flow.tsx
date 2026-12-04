@@ -232,7 +232,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
   const staffForService = service ? view.staff.filter(s => !s.serviceIds.length || s.serviceIds.includes(service.id)) : [];
   // A move keeps the booked staff member even when no longer linked to the service; then "Egal wer" must be on offer.
   const showStaff = staffForService.length > 1 || Boolean(staffId && !staffForService.some(s => s.id === staffId));
-  const moreDays = range && !range.end ? <Button variant="quiet" size="sm" className={styles.edge} loading={moreBusy} onClick={() => void loadMore()}>Weitere Tage</Button> : null;
+  const moreDays = range && !range.end ? <Button variant="quiet" size="sm" loading={moreBusy} onClick={() => void loadMore()}>Weitere Tage</Button> : null;
   const staffName = (id: string) => view.staff.find(s => s.id === id)?.name;
   const total = moving ? 3 : 4;
   const index = { service: 1, day: moving ? 1 : 2, time: moving ? 2 : 3, confirm: moving ? 3 : 4, done: total }[step];
@@ -268,7 +268,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
       <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
-      {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" className={styles.edge} onClick={reset}>Noch einen Termin buchen</Button>}
+      {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" onClick={reset}>Noch einen Termin buchen</Button>}
     </section> : <section key={step} className={`booking-flow ${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <div className={styles.head}>
         <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{step === "service" && atLimit ? "Mehr Termine gehen gerade nicht" : moving && step === "day" ? "Neuen Tag wählen" : { service: "Leistung wählen", day: "Tag wählen", time: "Uhrzeit wählen", confirm: moving ? "Verschieben prüfen" : "Termin prüfen", done: "" }[step]}</h2>
@@ -297,7 +297,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
           </>
           : <>
             <div className={styles.chips}>{shown.map(d => <button key={d.date} type="button" className={styles.chip} aria-pressed={day?.date === d.date} onClick={() => { setDay(d); go("time"); }}>{formatDay(d.date)}</button>)}</div>
-            {!allDays && days.length > 7 ? <Button variant="quiet" size="sm" className={styles.edge} onClick={() => setAllDays(true)}>Weitere Tage</Button>
+            {!allDays && days.length > 7 ? <Button variant="quiet" size="sm" onClick={() => setAllDays(true)}>Weitere Tage</Button>
               : range?.end ? <p className={card.muted}>{range.span > view.shop.maxDaysAhead ? `Online geht es bis ${view.shop.maxDaysAhead} Tage im Voraus.` : `In den ${WINDOW} Tagen danach ist online nichts frei.`}</p> : moreDays}
           </>}
       </> : null}
@@ -316,7 +316,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         {moving ? null : <div className={styles.group}>
           <TextField id="booking-name" required label="Dein Name" hint="Damit das Geschäft weiß, wer kommt." autoComplete="name" maxLength={60} value={contact.name} error={nameError} onChange={event => setContact({ ...contact, name: event.target.value })} />
           {showPhone ? <div className={styles.arrive}><TextField label="Telefon (freiwillig)" type="tel" autoComplete="tel" maxLength={30} value={contact.phone} onChange={event => setContact({ ...contact, phone: event.target.value })} /></div>
-            : <Button variant="quiet" size="sm" className={styles.edge} onClick={() => setShowPhone(true)}>Telefon angeben</Button>}
+            : <Button variant="quiet" size="sm" onClick={() => setShowPhone(true)}>Telefon angeben</Button>}
         </div>}
         <div className={styles.after}>{submitBlocked ? problemBlock : <Button block loading={busy} onClick={() => void submit(slot.start, key)}>{moving ? "Hierhin verschieben" : "Termin buchen"}</Button>}</div>
         <div className={styles.fine}>
@@ -334,7 +334,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
 
       {problem && !(step === "confirm" && submitBlocked) ? problemBlock : null}
 
-      {step !== "service" ? <Button variant="quiet" size="sm" className={styles.edge} icon={<ChevronLeft size={16} />} onClick={back}>{step === "day" && moving ? "Nicht verschieben" : "Zurück"}</Button> : null}
+      {step !== "service" ? <Button variant="quiet" size="sm" icon={<ChevronLeft size={16} />} onClick={back}>{step === "day" && moving ? "Nicht verschieben" : "Zurück"}</Button> : null}
     </section>}
 
     {/* D3 (Design, 22 Nov): while a booking runs, the step comes first and „Meine Termine“ folds to one line under it. */}
@@ -384,7 +384,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
           {a.canReschedule && onMove && view.reschedulesLeft === 0 ? <p className={card.muted}>Diesen Monat hast du schon {view.shop.maxReschedulesPerMonth}-mal verschoben. Sag ab und buch neu.</p> : null}
           <div className={styles.actions}>
             {a.canReschedule && onMove && view.reschedulesLeft > 0 ? <Button variant="secondary" size="sm" onClick={() => onMove(a)}>Verschieben</Button> : null}
-            {a.canCancel ? <Button variant="quiet" size="sm" className={a.canReschedule && onMove && view.reschedulesLeft > 0 ? undefined : styles.edge} onClick={() => { setError(""); setConfirming({ id: a.id, late: Date.now() >= Date.parse(a.cancelDeadline) }); }}>Absagen</Button> : null}
+            {a.canCancel ? <Button variant="secondary" size="sm" onClick={() => { setError(""); setConfirming({ id: a.id, late: Date.now() >= Date.parse(a.cancelDeadline) }); }}>Absagen</Button> : null}
           </div>
         </>}
       </li>;
@@ -400,7 +400,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
   if (!view.upcoming.length && !cancelled) return null;
   // Design r3: folded under the step, „ansehen“ opens the panel in the house Disclosure (Reveal), and closes it again.
   return <>
-    {view.upcoming.length ? <p className={styles.mineLine}><Button variant="quiet" size="sm" className={styles.edge} aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · {expanded ? "ausblenden" : "ansehen"}</Button></p> : null}
+    {view.upcoming.length ? <p className={styles.mineLine}><Button variant="quiet" size="sm" aria-expanded={expanded} aria-controls="booking-mine" onClick={() => setExpanded(open => !open)}>{view.upcoming.length === 1 ? "1 offener Termin" : `${view.upcoming.length} offene Termine`} · {expanded ? "ausblenden" : "ansehen"}</Button></p> : null}
     <Reveal open={expanded || !view.upcoming.length} gap="var(--space-4)"><div id="booking-mine">{panel}</div></Reveal>
   </>;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import type { MeResponse } from "@/components/client-api";
@@ -77,7 +77,7 @@ export function HappyHourQuestion({ me, home = PROGRAM_HOME }: { me: MeResponse;
           );
         })}
         {problem?.problem === "NONE" && <p className="ow-error ow-qerror" role="alert"><OwnerIcon name="alert" size={20} />{HAPPY_HOUR_PROBLEM.NONE}</p>}
-        {draft.windows.length < HAPPY_HOUR_MAX_WINDOWS && <div><button type="button" className="ow-add" onClick={() => setDraft({ ...draft, windows: [...draft.windows, DEFAULT_WINDOW] })}><Plus aria-hidden="true" />Zeitfenster hinzufügen</button></div>}
+        {draft.windows.length < HAPPY_HOUR_MAX_WINDOWS && <div><button type="button" className="ow-add" onClick={() => setDraft({ ...draft, windows: [...draft.windows, DEFAULT_WINDOW] })}>Zeitfenster hinzufügen</button></div>}
         <MoreInfo><p>Nicht für offline gebuchte Einkäufe.</p></MoreInfo>
       </>}
     </QuestionForm>

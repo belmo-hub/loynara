@@ -157,7 +157,7 @@ export function EmailOffer({ token, shop, onSent, onClose, reload }: { token: st
       {sentLines(sent.ticked, true)}
     </div></div>
     <Resend token={token} marketing={sent.ticked} expired={false} announce={announce}>
-      <Button variant="quiet" size="sm" className={styles.quiet} onClick={() => setSent(null)}>Andere Adresse eingeben</Button>
+      <Button variant="quiet" size="sm" onClick={() => setSent(null)}>Andere Adresse eingeben</Button>
     </Resend>
     {/* The visible text above already says it; the status region only announces. */}
     <CardStatusLine text={status} live={live} className={styles.srOnly} />
@@ -166,7 +166,7 @@ export function EmailOffer({ token, shop, onSent, onClose, reload }: { token: st
     <p className={styles.muted}>{shop.shop} sagt dir Bescheid, wenn deine Prämie bereitliegt oder du länger nicht da warst. Freiwillig: Deine Karte funktioniert ohne E-Mail genauso.</p>
     <AddressForm token={token} shop={shop} consent onSent={(address, ticked) => { setSent({ address, ticked }); onSent(); announce(SENT); void reload().catch(() => {}); }} />
     {error && <p role="alert" className={styles.error}>{error}</p>}
-    <Button variant="quiet" size="sm" className={styles.quiet} disabled={busy} onClick={() => void decline()}>Nein, danke</Button>
+    <Button variant="quiet" size="sm" disabled={busy} onClick={() => void decline()}>Nein, danke</Button>
   </section>}</div>;
 }
 
@@ -214,13 +214,13 @@ export function EmailSheet({ token, shop, status, reload, open, onClose }: { tok
     <p className={styles.text} tabIndex={-1} data-focus><strong>Adresse entfernen?</strong> Deine Karte bleibt nutzbar.</p>
     {status.marketingEmail && <p className={styles.muted}>Nachrichten von {shop.shop} bekommst du dann auch nicht mehr.</p>}
     <p className={styles.muted}>Ohne Adresse kannst du die Karte nicht mehr per E-Mail wiederfinden.</p>
-    <Button variant="secondary" size="sm" loading={busy} onClick={() => void run(async () => { await apiJson(url, { method: "DELETE" }); setStep("view"); }, "Adresse entfernt.")}>Adresse entfernen</Button>
-    <Button variant="quiet" size="sm" disabled={busy} onClick={() => setStep("view")}>Abbrechen</Button>
+    <Button variant="danger" loading={busy} onClick={() => void run(async () => { await apiJson(url, { method: "DELETE" }); setStep("view"); }, "Adresse entfernt.")}>Adresse entfernen</Button>
+    <Button variant="secondary" disabled={busy} onClick={() => setStep("view")}>Abbrechen</Button>
   </div>;
   else if (step === "change" || !status.contactPresent) body = <>
     {!status.contactPresent && <p className={styles.muted}>{marketing ? `${shop.shop} sagt dir Bescheid, wenn deine Prämie bereitliegt oder du länger nicht da warst. Freiwillig: Deine Karte funktioniert ohne E-Mail genauso.` : "Mit einer bestätigten E-Mail-Adresse findest du deine Karte wieder, falls du diesen Link verlierst."}</p>}
     {open && <AddressForm token={token} shop={shop} consent={marketing} onSent={onSent} />}
-    {step === "change" && <Button variant="quiet" size="sm" className={styles.quiet} onClick={() => setStep("view")}>Abbrechen</Button>}
+    {step === "change" && <Button variant="secondary" onClick={() => setStep("view")}>Abbrechen</Button>}
   </>;
   else if (!status.emailVerified) {
     // An unconfirmed address: the typed address right after sending in this sheet, masked on every later view.
@@ -232,7 +232,7 @@ export function EmailSheet({ token, shop, status, reload, open, onClose }: { tok
         ? <p className={styles.text}>Der Link ist abgelaufen. Fordere einen neuen an, er gilt 30 Minuten.</p>
         : <p className={styles.text}>Noch nicht bestätigt. Erst wenn du den Link in der E-Mail anklickst, {ticked ? "bekommst du Nachrichten" : "ist deine Adresse bestätigt"}.</p>}
       <Resend token={token} marketing={ticked} expired={expired} announce={announce} onDone={() => void reload().catch(() => {})}>
-        <Button variant="quiet" size="sm" className={styles.quiet} onClick={() => { setSent(null); setStep("change"); }}>Andere Adresse eingeben</Button>
+        <Button variant="quiet" size="sm" onClick={() => { setSent(null); setStep("change"); }}>Andere Adresse eingeben</Button>
       </Resend>
       <Button variant="quiet" size="sm" disabled={busy} onClick={() => setStep("remove")}>Adresse entfernen</Button>
     </div>;
@@ -261,7 +261,7 @@ export function EmailSheet({ token, shop, status, reload, open, onClose }: { tok
           {open && <SetUp shop={shop} busy={busy} onSend={setUp} />}
         </>}
       </div> : <p className={styles.muted}>Mit dieser Adresse findest du deine Karte unter {status.recoverUrl} wieder.</p>}
-      <Button variant="quiet" size="sm" className={styles.quiet} disabled={busy} onClick={() => setStep("remove")}>Adresse entfernen</Button>
+      <Button variant="quiet" size="sm" disabled={busy} onClick={() => setStep("remove")}>Adresse entfernen</Button>
     </>;
   }
 

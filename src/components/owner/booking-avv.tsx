@@ -51,7 +51,7 @@ export function BookingAvvRows({ acceptedAt, fassung }: { acceptedAt: string | n
         : <Row icon={Scale} title={PLAN} sub="Optional: Vertragsbedingungen und Auftragsverarbeitung für Online-Termine. Annehmen kostet nichts." onClick={() => setAsking(true)} />}
     </Rows></div>
     {asking && <OwnerDialog title={`Verträge für ${PLAN} annehmen?`} onClose={() => setAsking(false)}
-      actions={<><button type="button" className="ow-btn ow-btn--ghost" onClick={() => setAsking(false)} disabled={busy} data-autofocus>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void accept()} disabled={busy} aria-busy={busy}>Annehmen</button></>}>
+      actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={() => setAsking(false)} disabled={busy} data-autofocus>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void accept()} disabled={busy} aria-busy={busy}>Annehmen</button></>}>
       <p>Annehmen kostet nichts.</p>
       <p><strong>{BOOKING_PRICE_LINE}</strong></p>
       <p>Loynara schaltet {PLAN} nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die <Link className="ow-link" href="/vertragsbedingungen" target="_blank" rel="noopener">Vertragsbedingungen, Fassung vom {OWNER_TERMS.stand}</Link>, und der <Link className="ow-link" href="/avv" target="_blank" rel="noopener">Vertrag zur Auftragsverarbeitung, Fassung vom {OWNER_AVV.stand}</Link>. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.</p>

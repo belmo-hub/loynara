@@ -79,7 +79,7 @@ export default function RegisterPage() {
         {/* Once the sent line names the spam folder, the note keeps only the way to support (Design, 22 Nov). */}
         <p className={styles.note}>{resend === "sent" ? "Nichts angekommen? Schreibe uns an " : "Nichts angekommen? Prüfe deinen Spam‑Ordner oder schreibe uns an "}<a className={styles.link} href={SUPPORT}>support@getloynara.com</a>.</p>
       </div>
-      <p className={styles.note}><Link className={`${styles.link} ${styles.lone}`} href={withInviteReturn("/login", next)}>Zur Anmeldung</Link></p>
+      <p className={styles.note}><Link className={styles.lone} href={withInviteReturn("/login", next)}>Zur Anmeldung</Link></p>
     </div>
   </AuthShell>;
 

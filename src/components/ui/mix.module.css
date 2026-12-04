@@ -87,8 +87,13 @@
 .quiet { border: 1px solid var(--color-line-strong); background: var(--color-surface); color: var(--color-ink); }
 .lg { height: var(--mix-row); padding: 0 var(--space-6); }
 .block { display: flex; width: 100%; }
-/* The underlined ink link beside a title or in a row; 44 tall without pushing the row apart. */
-.link { display: inline-flex; flex: 0 1 auto; max-width: 100%; overflow-wrap: break-word; align-items: center; min-height: var(--target); margin: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2) 0; font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-align: start; } /* the target reaches 12 into the gap at 100 %, less once the text fills it (large text) */
+/* The text action (DESIGN.md › Actions, the one definition): ink 14/720, underlined, no fill, border or side padding, on
+   its container's text edge; the 44 target reaches 12 into the gaps at 100 % (less once large text fills it), so it adds no
+   height. A <button> takes it too. */
+.link { display: inline-flex; flex: 0 1 auto; justify-self: start; align-self: flex-start; max-width: 100%; overflow-wrap: break-word; align-items: center; gap: var(--space-1); min-height: var(--target); margin: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2) 0; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; text-align: start; cursor: pointer; transition: color var(--dur-press) var(--ease-out); }
+.link svg { flex: none; width: 1.15em; height: 1.15em; }
+.link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (hover: hover) and (pointer: fine) { .link:hover { color: var(--color-action); } }
 
 /* Feedback (DESIGN.md › Motion, press): buttons press to .97, rows and the closing row to .985; hover fills only with a
    fine pointer. The panel's overflow would clip the house ring, so a row's ring is drawn inside it. */

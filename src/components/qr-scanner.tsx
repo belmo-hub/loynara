@@ -177,9 +177,9 @@ export function QrScanner({ onDetected, onClose, locale = "de", paused = false, 
     </div>
     <p className={styles.state} data-state={state} role={state === "error" ? "alert" : "status"}>{status}</p>
     <div className={styles.actions}>
-      {state === "error" && <Button variant="secondary" size="sm" onClick={restartScanner}>{french ? "Réessayer la caméra" : "Kamera erneut versuchen"}</Button>}
-      {state === "ready" && <Button variant="quiet" size="sm" onClick={restartScanner}>{french ? "Redémarrer la caméra" : "Kamera neu starten"}</Button>}
-      <Button variant="quiet" size="sm" onClick={closeScanner}>{french ? "Éteindre la caméra" : "Kamera ausschalten"}</Button>
+      {state === "error" && <Button variant="secondary" size="lg" onClick={restartScanner}>{french ? "Réessayer la caméra" : "Kamera erneut versuchen"}</Button>}
+      {state === "ready" && <Button variant="secondary" size="lg" onClick={restartScanner}>{french ? "Redémarrer la caméra" : "Kamera neu starten"}</Button>}
+      <Button variant="secondary" size="lg" onClick={closeScanner}>{french ? "Éteindre la caméra" : "Kamera ausschalten"}</Button>
     </div>
   </section>;
 }
@@ -189,6 +189,6 @@ export function SleepingCamera({ locale, hidden, onWake, onClose }: { locale: Ui
   const french = locale === "fr";
   return <section className={cx("counter-camera counter-camera--sleeping", styles.camera, styles.sleeping)} hidden={hidden}>
     <Button variant="primary" size="lg" block onClick={onWake}>{french ? "Rallumer la caméra" : "Kamera fortsetzen"}</Button>
-    <div className={styles.actions}><Button variant="quiet" size="sm" onClick={onClose}>{french ? "Éteindre la caméra" : "Kamera ausschalten"}</Button></div>
+    <div className={styles.actions}><Button variant="secondary" size="lg" onClick={onClose}>{french ? "Éteindre la caméra" : "Kamera ausschalten"}</Button></div>
   </section>;
 }

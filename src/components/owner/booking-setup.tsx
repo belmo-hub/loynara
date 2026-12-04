@@ -333,7 +333,7 @@ function Wizard({ initial }: { initial: Setup }) {
 
         {error && <Notice tone="danger" role="alert">{error} Deine Eingaben sind noch da.</Notice>}
         <div className="ow-row" style={{ justifyContent: "space-between" }}>
-          {step > 0 ? <button type="button" className="ow-btn ow-btn--ghost" onClick={() => go(step - 1)} disabled={saving}>Zurück</button> : <span />}
+          {step > 0 ? <button type="button" className="ow-btn ow-btn--secondary" onClick={() => go(step - 1)} disabled={saving}>Zurück</button> : <span />}
           {!last && <button type="submit" className="ow-btn ow-btn--primary">Weiter</button>}
         </div>
       </form>
@@ -365,11 +365,11 @@ function HoursEditor({ id, days, onChange, error }: { id: string; days: Day[]; o
                 <input type="time" step={300} className="ow-input" style={{ width: "auto" }} aria-label={`${WEEKDAYS[index]} Pause ab`} value={day.breakStart} onChange={event => setDay(index, { breakStart: event.target.value })} />
                 <span aria-hidden="true">–</span>
                 <input type="time" step={300} className="ow-input" style={{ width: "auto" }} aria-label={`${WEEKDAYS[index]} Pause bis`} value={day.breakEnd} onChange={event => setDay(index, { breakEnd: event.target.value })} />
-                <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" aria-label={`${WEEKDAYS[index]} ohne Pause`} onClick={() => setDay(index, { breakStart: "", breakEnd: "" })}><OwnerIcon name="close" size={20} /></button>
+                <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm ow-btn--icon" aria-label={`${WEEKDAYS[index]} ohne Pause`} onClick={() => setDay(index, { breakStart: "", breakEnd: "" })}><OwnerIcon name="close" size={20} /></button>
               </div> : null}
               {problem && <span className="ow-error">{problem}</span>}
-              <div className="ow-row" style={{ gap: "var(--space-2)" }}>
-                {!day.breakStart && !day.breakEnd && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => setDay(index, { breakStart: "13:00", breakEnd: "13:30" })}><OwnerIcon name="plus" size={20} />Pause hinzufügen</button>}
+              <div style={{ display: "grid", rowGap: "var(--space-6)" }}>{/* stacked text actions: 24 between the lines, their targets touch */}
+                {!day.breakStart && !day.breakEnd && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => setDay(index, { breakStart: "13:00", breakEnd: "13:30" })}>Pause hinzufügen</button>}
                 {index === first && <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => onChange(days.map(other => other.open ? { ...day } : other))}>Für alle Tage übernehmen</button>}
               </div>
             </>}
@@ -402,7 +402,7 @@ function OutsideHoursDialog({ appointments, onClose }: { appointments: OutsideAp
     finally { setBusy(false); }
   }
   return <OwnerDialog title={appointments.length === 1 ? "1 Termin liegt außerhalb der Öffnungszeiten" : `${appointments.length} Termine liegen außerhalb der Öffnungszeiten`} tone="danger" onClose={onClose}
-    actions={<><button type="button" className="ow-btn ow-btn--ghost" onClick={onClose} disabled={busy} data-autofocus>Termine behalten</button><button type="button" className="ow-btn ow-btn--danger" onClick={() => void cancelAll()} disabled={busy} aria-busy={busy}>Alle absagen</button></>}>
+    actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={onClose} disabled={busy} data-autofocus>Termine behalten</button><button type="button" className="ow-btn ow-btn--danger" onClick={() => void cancelAll()} disabled={busy} aria-busy={busy}>Alle absagen</button></>}>
     <p>Gespeichert. Diese Termine bleiben, bis du sie absagst; die Kunden bekommen dann eine Mitteilung.</p>
     <ul className="ow-feed">{appointments.map(a => <li key={a.id}><span><strong className="ow-num">{formatWhen(a.start, a.timezone)}</strong>, {a.serviceName}, {a.customerName}</span></li>)}</ul>
     {error && <p className="ow-error" role="alert">{error}</p>}

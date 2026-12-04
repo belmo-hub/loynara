@@ -133,7 +133,7 @@ export function DemoMode({ running: initial, prospects, prospectImport }: { runn
         <p ref={statusLine} tabIndex={-1} className="ow-label">{runningText(running)}</p>
         <a className={buttonClassName({ variant: "primary", block: true })} href="/cashier">Kasse öffnen</a>
         <a className={buttonClassName({ variant: "secondary", block: true })} href="/merchant">App des Geschäfts öffnen</a>
-        {!formOpen && !prospects ? <Button variant="quiet" block onClick={openForm}>Neue Demo</Button> : null}
+        {!formOpen && !prospects ? <Button variant="quiet" onClick={openForm}>Neue Demo</Button> : null}
       </div> : null}
       {prospects ? <>
         <Prospects initial={prospects} initialImport={prospectImport ?? null} started={started} />
@@ -262,7 +262,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
       </Select>
       <TextField label="Besuch am (optional)" name="visitOn" type="date" />
       <Button type="submit" variant="secondary" block loading={busy === "add"}>Hinzufügen</Button>
-      <Button variant="quiet" block onClick={() => setAdding(null)}>Abbrechen</Button>
+      <Button variant="secondary" block onClick={() => setAdding(null)}>Abbrechen</Button>
     </form> : null}
     <div className="ow-stack ow-stack--tight">
       <p className="ow-muted" role="status">{importLine(rows.length, imported)}</p>
@@ -270,7 +270,7 @@ function Prospects({ initial, initialImport, started }: { initial: DemoProspect[
         <Button variant="quiet" size="sm" loading={busy === "import" || isLoading} onClick={load}>Kassel laden</Button>
         {adding === null ? <Button variant="quiet" size="sm" onClick={() => setAdding("")}>Geschäft hinzufügen</Button> : null}
       </div>
-      {rows.length ? <p className="ow-hint">Daten: <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a></p> : null}
+      {rows.length ? <p className="ow-hint">Daten: <a className="ow-link" href="https://www.openstreetmap.org/copyright">© OpenStreetMap-Mitwirkende</a></p> : null}
     </div>
   </section>;
 }

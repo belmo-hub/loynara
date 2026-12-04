@@ -49,10 +49,7 @@
 .ow-utility:hover { background: var(--color-fill); border-color: var(--color-ink); }
 .ow-side-who { display: flex; flex-direction: column; gap: var(--space-2); }
 .ow-who { font-size: var(--text-14); color: var(--color-ink-muted); overflow-wrap: anywhere; }
-/* Abmelden is rare (Einstellungen › Konto has it too): a quiet text button on the who-line's edge, not a second pill. */
-/* The text sits on x 16; the 8 px padding pulled back by a negative margin gives the focus ring room. */
-.ow-side-who .ow-btn--ghost { border: 0; padding-inline: var(--space-2); margin-inline-start: calc(-1 * var(--space-2)); justify-content: flex-start; }
-.ow-side-who .ow-btn--ghost:hover:not(:disabled) { background: none; color: var(--color-ink); text-decoration: underline; text-underline-offset: 3px; }
+/* Abmelden is rare (Einstellungen › Konto has it too): a text action on the who-line's edge, not a second pill. */
 
 /* No box and no fill: the current nav item is the only filled thing in the sidebar. */
 .ow-loc { display: flex; flex-direction: column; gap: var(--space-1); margin-bottom: var(--space-2); }
@@ -266,8 +263,14 @@ html:has(.ow-subnav) { scroll-padding-top: 49px; }
 /* The primary that ends a form is as high as its fields; in a save bar its partner matches it. */
 form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min-height: 52px; }
 .ow-btn--sm { min-height: 44px; min-width: 44px; padding: 0 var(--space-3); font-size: var(--text-14); border-radius: var(--radius-pill); }
-.ow-link { color: var(--color-ink); font-weight: var(--weight-strong); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
-.ow-link--block { display: inline-flex; align-items: center; min-height: 44px; }
+.ow-link { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.ow-link--block { display: inline-flex; align-items: center; min-height: var(--target); }
+/* The text action (DESIGN.md › Actions; ui/mix.module.css .link): ink 14/720, underlined, no fill, border or side padding,
+   on its container's text edge; the 44 target reaches into the gaps and adds no height. Icon-only ghosts and the stepper keep theirs. */
+.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink:not([data-danger]), .ow-link--block, .ow-board-textbtn, .ow-add, .owner-app .ow-more > summary { display: inline-flex; justify-self: start; align-self: flex-start; align-items: center; justify-content: flex-start; gap: var(--space-1); min-width: 0; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--color-ink); font: inherit; font-size: var(--text-14); line-height: 1.25rem; font-weight: var(--weight-strong); text-align: start; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; cursor: pointer; transition: color var(--dur-press) var(--ease-out), transform var(--dur-press) var(--ease-out); }
+.ow-row > .ow-btn--ghost:not(.ow-btn--icon) { align-self: center; } /* at a row's end, on the row's middle */
+:is(.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink, .ow-add) svg { flex: none; width: 1.15em; height: 1.15em; }
+@media (hover: hover) and (pointer: fine) { :is(.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink:not([data-danger]), .ow-link--block, .ow-board-textbtn, .ow-add, .ow-more > summary):hover:not(:disabled) { background: none; color: var(--color-action); } }
 .ow-chip { display: flex; width: fit-content; align-items: center; gap: var(--space-1); min-height: 28px; padding: 0 var(--space-3); border-radius: var(--radius-sm); font-size: var(--text-14); font-weight: var(--weight-strong); background: var(--color-fill); color: var(--color-ink-muted); }
 .ow-chip--ok { background: color-mix(in oklab, var(--color-success), transparent 90%); color: var(--color-success); }
 .ow-chip--warn { background: color-mix(in oklab, var(--color-warning), transparent 90%); color: var(--color-warning); }
@@ -465,23 +468,21 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
   .ow-caller-short { display: inline; }
   .ow-dialog p.ow-caller-summary { display: block; flex-basis: 100%; margin: 0; color: var(--color-ink); font-weight: var(--weight-strong); }
 }
-/* The day view's title row (Design r2): the day and „Einrichtung“ share a wrapping row, the date has its own line, and under
-   ~20em the link is the gear alone (its name stays „Einrichtung“, its target 44 px). */
-.ow-dayhead { container-type: inline-size; flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
+/* The day view's title row (Design r2): the day and „Einrichtung“ share a wrapping row, the date has its own line. */
+.ow-dayhead { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-3); }
 .ow-dayhead > p { flex-basis: 100%; }
-.ow-dayhead-link { margin-left: auto; min-width: var(--target); }
+.ow-dayhead > .ow-dayhead-link { align-self: baseline; margin-left: auto; }
 /* Design r3: stacked at 320, the two day actions each take the full width. */
 @media (max-width: 359px) { .ow-dayactions > .ow-btn { flex-basis: 100%; } }
 /* The booked message takes focus after the jump: it stops above the phone's tab bar, not under it (Design r3). */
 .ow-flash { scroll-margin-bottom: calc(var(--ow-tabbar, 0px) + var(--space-4)); }
 /* The caller dialog's times: picked is the house pressed style (as .ow-days), which forced colours outline below. */
 .ow-btn.ow-slot[aria-pressed="true"] { border-color: var(--color-ink); background: var(--color-ink); color: var(--color-bg); }
-@container (max-width: 20em) { .ow-dayhead-label { display: none; } } /* an error keeps its colour inside a dialog (Design, 24 Nov) */
 .ow-dialog-actions { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap-reverse; margin-top: var(--space-3); }
 .ow-dialog-actions .ow-btn { min-height: 48px; }
-/* Buttons share the row, or each takes the full width once they wrap, never a ragged stack of two widths. */
-.ow-dialog-actions > * { flex: 1 1 auto; }
-@media (max-width: 479px) { .ow-dialog-actions > * { flex: 1 1 100%; } }
+/* Stacked at the dialog's full width (DESIGN.md › Actions): the leading action on top, the outlined dismiss last. */
+.ow-dialog-actions > * { flex: 1 1 100%; }
+.ow-record { margin-top: calc(var(--space-6) - var(--space-2)); } /* the dialog body's 8 and 16: the record is its own group, 24 under what comes before */
 
 @media (prefers-reduced-motion: reduce) {
   .owner-app *, .owner-app *::before, .owner-app *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; scroll-behavior: auto !important; }
@@ -653,7 +654,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-goal:hover { border-color: var(--color-ink); }
 .ow-goal strong { font-size: var(--text-16); }
 .ow-goal span:not(.ow-link) { color: var(--color-ink-muted); font-size: var(--text-14); }
-.ow-goal .ow-link { margin-top: auto; } /* the four links share one line, whatever each text's length */
+.ow-goal .ow-link { margin-top: auto; font-size: var(--text-14); font-weight: var(--weight-strong); } /* the four links share one line, whatever each text's length */
 .ow-mail { border: 1px solid var(--color-line); border-radius: var(--radius-md); padding: var(--space-4); background: var(--color-fill); }
 .ow-mail small { color: var(--color-ink-muted); font-weight: var(--weight-label); }
 .ow-mail h3 { font-size: var(--text-16); margin: 4px 0 8px; }
@@ -665,6 +666,10 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-seg.ow-seg--chips button { flex: 0 0 auto; white-space: nowrap; min-height: 44px; box-shadow: 0 0 0 1px var(--color-line-strong); }
 .ow-seg.ow-seg--chips button[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--color-ink); }
 .ow-studio-preview > * { max-width: 100%; }
+/* The sticky preview ends with „Mehr dazu“: focused, it scrolls the page to the studio's end, where the column comes loose
+   from under the save bar (its 44 target no longer adds height, so the column stays stuck behind the bar otherwise). 100vh:
+   the browser clamps it to the page's end, and any fixed number fails once the preview grows. */
+.ow-studio-preview .ow-more > summary { scroll-margin-bottom: 100vh; }
 
 /* Icon+label segmented buttons */
 .ow-seg button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
@@ -906,7 +911,6 @@ a.ow-band:active, button.ow-band:active { transform: scale(.985); }
 .ow-gate .ow-gate-count { margin-top: var(--space-1); font-size: var(--text-14); color: var(--color-ink-muted); font-variant-numeric: tabular-nums; }
 .ow-gate > button { margin-top: var(--space-2); }
 .ow-board-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-.ow-board-textbtn { min-height: var(--target); padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-strong); text-decoration: underline; cursor: pointer; }
 
 .ow-strip { margin-top: var(--space-4); display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-2); height: 124px; align-items: end; }
 .ow-strip-day { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--space-1); height: 100%; min-width: 0; }
@@ -1345,8 +1349,6 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 .ow-window .ow-sent-warn { color: var(--color-danger); }
 .ow-iconbtn { position: absolute; top: var(--space-1); right: var(--space-2); display: inline-grid; place-items: center; width: var(--target); height: var(--target); margin: 0; border: 0; border-radius: var(--radius-md); background: transparent; color: var(--color-ink-muted); cursor: pointer; }
 .ow-iconbtn svg { width: 20px; height: 20px; }
-.ow-add { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target); padding: 0; border: 0; background: none; color: var(--color-ink); font: inherit; font-weight: var(--weight-strong); cursor: pointer; }
-.ow-add svg { width: 20px; height: 20px; }
 /* Sent messages (rule 5): the message first, one quiet line under it. Replaces the table. */
 .ow-sent { list-style: none; margin: 0; padding: 0; }
 .ow-sent li { display: grid; gap: var(--space-1); padding: var(--space-3) 0; border-top: 1px solid var(--color-line); }

@@ -16,6 +16,7 @@ const ALLOWED: Record<string, string> = {
   ".ow-radio-card input:checked": "radio ring while picked, as the native one",
   ".ow-prog-icon": "icon tiles, the approved Übersicht grammar (Head of Design ruling, 30 Oct)",
   ".ow-cardline-shop i": "fallback swatch for the shop's own colour in the card preview (exempt by ruling)",
+  ":is(.ow-btn--ghost:not(.ow-btn--icon, .ow-stepper *), .ow-qlink:not([data-danger]), .ow-link--block, .ow-board-textbtn, .ow-add, .ow-more > summary):hover:not(:disabled)": "the text action's hover with a fine pointer (DESIGN.md › Actions, H0, 4 Dec)",
   ".ow-strip-bar[data-today]": "today's bar and the week still running: an outline for a count that is not final (Head of Design ruling, 10 Nov, ENG-203)",
 };
 

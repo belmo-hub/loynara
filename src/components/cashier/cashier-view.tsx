@@ -8,7 +8,7 @@ import { useKasseLocation } from "./kasse-sheet";
 import { flushSync } from "react-dom";
 import { quantityPickerMax, type StaffRole } from "@/lib/award-limits";
 import { parsePurchaseAmountMinor, PointsError, purchasePoints } from "@/lib/points";
-import { ArrowRight, Check, Clock, Gift, Menu, Minus, Plus, ScanLine, ShieldAlert, Undo2, WifiOff, X } from "lucide-react";
+import { ArrowRight, Check, Clock, Gift, Menu, Minus, Plus, ScanLine, ShieldAlert, Undo2, WifiOff } from "lucide-react";
 import type { ProgramType, UiLocale } from "@/components/loyalty-ui";
 import { Button, buttonClassName } from "@/components/ui/button";
 import { CashierShell, type CashierState } from "@/components/ui/cashier-shell";
@@ -340,7 +340,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     {/* The open dock already showed who corrects a mistake; here it stays for screen readers only. */}
     {booked.undo === "staff-only" && <p className={styles.srOnly} aria-hidden="true">{t.undoStaff}</p>}
     {(booked.undo === "available" && onUndo && !typedNext || !camera && !booked.card) && <div className={styles.bookedActions}>
-      {booked.undo === "available" && onUndo && !typedNext && <Button variant="quiet" size={compact ? "sm" : "lg"} icon={<Undo2 size={20} />} onClick={onUndo} disabled={busy}>{t.undo}</Button>}
+      {booked.undo === "available" && onUndo && !typedNext && <Button variant="secondary" size="lg" icon={<Undo2 size={20} />} onClick={onUndo} disabled={busy}>{t.undo}</Button>}
       {!camera && !booked.card && <Button variant="secondary" size="lg" onClick={onClear}>{t.other}</Button>}
     </div>}
     {/* On the typed path a hint (a reward now ready) takes this line's place: the focused field already says the counter
@@ -351,8 +351,8 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     {typedNext && <form className={cx(styles.dockCode, codeRejected && styles.rejected)} onSubmit={lookup} noValidate>
       {/* Beside „Rückgängig“ the full words do not fit: the placeholder says „Kartennummer“, the name keeps them all. */}
       <input id="cashier-code" aria-label={t.manual} placeholder={booked.undo === "available" && onUndo && locale === "de" ? "Kartennummer" : t.manual} ref={focusInPlace} value={code} onChange={event => { setCode(event.target.value); if (codeRejected) onCodeEdit?.(); }} autoComplete="off" autoCapitalize="characters" spellCheck={false} />
-      {/* On the typed path „Rückgängig“ stands beside the field, so the stack keeps the open dock's height. */}
-      {booked.undo === "available" && onUndo && <Button variant="quiet" size="sm" icon={<Undo2 size={20} />} onClick={onUndo} disabled={busy}>{t.undo}</Button>}
+      {/* On the typed path „Rückgängig“ stands beside the field as the Kasse's text action, so the stack keeps the open dock's height. */}
+      {booked.undo === "available" && onUndo && <Button variant="quiet" size="lg" onClick={onUndo} disabled={busy}>{t.undo}</Button>}
     </form>}
   </section> : card ? <>
     {purchaseMode
@@ -403,7 +403,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       <MixCard size="kasse" businessName={businessName || locationName} locationName={locationName} programType={shown.programType} balance={shown.balance}
         reward={{ id: goal.id, title: goal.name, cost: goal.cost }} rewards={shown.rewards.map(reward => ({ id: reward.id, title: reward.name, cost: reward.cost }))}
         title={shown.cardLocator} sub={verifiedLine} note={card ? doneNote : null} label={t.balance} locale={locale} landedFrom={booked?.card && booked.card.id === opened?.id ? opened.balance : undefined}
-        foot={<>{shown ? <button type="button" className={styles.pill} onClick={() => { setConfirm(null); onClear(); }}><X size={20} aria-hidden="true" />{t.other}</button> : <span className={styles.pillSpace} aria-hidden="true" />}
+        foot={<>{shown ? <button type="button" className={styles.pill} onClick={() => { setConfirm(null); onClear(); }}>{t.other}</button> : <span className={styles.pillSpace} aria-hidden="true" />}
           {/* While „Gebucht“ holds the dock the foot keeps its state, so the pill is not left alone (Design, 18 Nov). */}
           {/* Safety first: a card opened by its typed number says so in the foot, in view before anything is booked. */}
           {shown.matchedBy === "locator" ? <p className={cx("cashier-locator-note", styles.footNote)} role="note">{t.locatorNote}</p>
@@ -412,7 +412,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     {shown && !goal && <section className={styles.card} aria-labelledby="cashier-card-title">
       <div className={cx("card-result-head", styles.cardHead)}>
         <div><span className={styles.eyebrow}>{verifiedLine}</span><h2 id="cashier-card-title" className={styles.locator}>{shown.cardLocator}</h2></div>
-        {card || !camera ? <Button variant="quiet" size="sm" icon={<X size={16} />} onClick={() => { setConfirm(null); onClear(); }}>{t.other}</Button> : null}
+        {card || !camera ? <Button variant="secondary" size="lg" onClick={() => { setConfirm(null); onClear(); }}>{t.other}</Button> : null}
       </div>
       {doneNote}
       <div className={cx(card && "balance-display", styles.balance)}>
@@ -464,7 +464,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       <p className={styles.help}>{locale === "fr" ? "Est-ce la carte devant vous ?" : "Liegt diese Karte vor dir?"}</p>
       <div className={cx("cashier-preview-actions", styles.stack)}>
         <Button variant="primary" size="lg" block onClick={onConfirmPreview} disabled={busy} data-autofocus>{locale === "fr" ? "Ouvrir la carte" : "Karte öffnen"}</Button>
-        <Button variant="quiet" size="sm" onClick={onCancelPreview} disabled={busy}>{locale === "fr" ? "Autre numéro" : "Andere Nummer"}</Button>
+        <Button variant="quiet" size="lg" onClick={onCancelPreview} disabled={busy}>{locale === "fr" ? "Autre numéro" : "Andere Nummer"}</Button>
       </div>
     </section> : !card && !typedNext ? <section className={cx(styles.ready, booked?.card && styles.srOnly)} aria-label={t.ready}>
       {onStartCamera && !camera && <Button variant="primary" size="lg" block icon={<ScanLine size={20} />} onClick={onStartCamera} disabled={busy}>{t.camera}</Button>}

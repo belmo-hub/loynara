@@ -16,8 +16,8 @@ export function ProgrammeEndedPage({ info }: { info: EndedInfo }) {
             <p>Du kannst deine Daten noch bis zum {germanDate(info.exportUntil)} herunterladen.</p>
             <div className="ow-row">
               <a className="ow-btn ow-btn--secondary" href="/api/merchant/export" download>Vollständigen Export herunterladen</a>
-              <a className="ow-btn ow-btn--ghost" href="/api/merchant/export?format=karten" download>Karten (CSV)</a>
-              <a className="ow-btn ow-btn--ghost" href="/api/merchant/export?format=buchungen" download>Buchungen (CSV)</a>
+              <a className="ow-btn ow-btn--secondary" href="/api/merchant/export?format=karten" download>Karten (CSV)</a>
+              <a className="ow-btn ow-btn--secondary" href="/api/merchant/export?format=buchungen" download>Buchungen (CSV)</a>
             </div>
           </>
           : <p>Der Datenexport war bis zum {germanDate(info.exportUntil)} möglich. Bitte wende dich an den Support.</p>}

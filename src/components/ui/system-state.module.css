@@ -6,9 +6,10 @@
 .body { margin: 0; color: var(--color-ink-muted); text-wrap: pretty; }
 .state .title + .body { margin-top: calc(var(--space-1) - var(--space-4)); } /* a title's lead sits 4 under it, as on every state screen */
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-3); width: 100%; margin-top: var(--space-2); }
+.more { display: grid; margin-top: calc(var(--space-3) - var(--space-4)); } /* the text action's line 12 under the buttons */
 .reference { margin: var(--space-2) 0 0; color: var(--color-ink-muted); font-size: var(--text-14); }
 .reference code { font-family: var(--font-mono); font-size: var(--text-14); color: var(--color-ink); overflow-wrap: anywhere; }
-.reference a { color: var(--color-action); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
+.reference a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 559px) { .actions > * { flex: 1 1 100%; } }
 @media (min-width: 1024px) { .state .title { font-size: var(--display-36); line-height: 1.1; } }
 

@@ -1,0 +1,211 @@
+import { randomUUID } from "node:crypto";
+import { expect, request as apiRequest, test, type Browser, type Page } from "@playwright/test";
+import { Pool } from "pg";
+import { formatCardLocator } from "../src/lib/card-locator";
+import { resetPeerLimitsWith } from "./nfc-support";
+import { signUp } from "./support/sign-up";
+import { smallTargets } from "./support/targets";
+
+// H0 (Design, 4 Dec; DESIGN.md › Actions): a text action has one look everywhere: ink 14/720 (the Kasse's 16), its label
+// underlined, no fill or border; it starts on its container's text edge (or ends a row or a title line), and its 44 target
+// adds no height. A link inside a sentence is ink, underlined, 650, at the sentence's size. Measured on the rendered pages.
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+const database = new URL(process.env.DATABASE_URL ?? "http://invalid");
+if (process.env.NODE_ENV === "production" || !["localhost", "127.0.0.1"].includes(database.hostname)) throw new Error("Local disposable database required");
+if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
+const resetPeerLimits = () => resetPeerLimitsWith((text, params) => pool.query(text, params));
+test.describe.configure({ mode: "serial" });
+test.afterAll(async () => { await resetPeerLimits(); await pool.end(); });
+
+type Fault = { label: string; why: string };
+/** Every visible text action and inline link on the page, and what breaks the rule. */
+const textActionFaults = (page: Page) => page.evaluate(() => {
+  const faults: { label: string; why: string }[] = [];
+  const clear = (c: string) => c === "transparent" || /rgba\(.*,\s*0\)$/.test(c);
+  const probe = (host: Element, prop: "color" | "fontSize", value: string) => {
+    const el = document.createElement("span"); el.style[prop] = value; host.append(el);
+    const out = getComputedStyle(el)[prop]; el.remove(); return out;
+  };
+  const underlined = (el: Element) => [el, ...el.querySelectorAll("span")].some(e => getComputedStyle(e).textDecorationLine.includes("underline"));
+  const block = (el: Element) => { let p = el.parentElement!; while (/^(inline|contents)$/.test(getComputedStyle(p).display)) p = p.parentElement!; return p; };
+  const textBox = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); const rects = [...r.getClientRects()].filter(b => b.width && b.height); return rects.length ? { left: Math.min(...rects.map(b => b.left)), right: Math.max(...rects.map(b => b.right)) } : el.getBoundingClientRect(); };
+  const kasse = location.pathname.startsWith("/cashier");
+  // Still on the ground until PR 2 of H0 moves them (into the ticket, the top back link, the done panel).
+  const FLOATING = ["Zurück zur Karte", "Karte aktualisieren", "Gesperrt: 1 Kunde"];
+  const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview], [class*=Preview], .ow-cardline";
+  for (const el of document.querySelectorAll<HTMLElement>("a[href], button, summary")) {
+    const box = el.getBoundingClientRect(), style = getComputedStyle(el);
+    const label = (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 40);
+    if (!label || !box.width || style.visibility === "hidden" || el.closest(SKIP) || el.closest("dialog:not([open]), [hidden], [inert]")) continue;
+    if (!clear(style.backgroundColor) || (parseFloat(style.borderTopWidth) > 0 && !clear(style.borderTopColor))) continue;
+    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton)/.test(String(el.className)) || el.matches("[data-danger]")) continue;
+    const ink = probe(el.parentElement!, "color", "var(--color-ink)");
+    if (style.display === "inline") {
+      const parentSize = getComputedStyle(el.parentElement!).fontSize;
+      if (style.color !== ink) faults.push({ label, why: `inline link colour ${style.color}` });
+      if (style.fontWeight !== "650") faults.push({ label, why: `inline link weight ${style.fontWeight}` });
+      if (style.fontSize !== parentSize) faults.push({ label, why: `inline link ${style.fontSize} in a ${parentSize} sentence` });
+      if (!underlined(el)) faults.push({ label, why: "inline link not underlined" });
+      continue;
+    }
+    const size = probe(el.parentElement!, "fontSize", kasse ? "var(--text-16)" : "var(--text-14)");
+    if (style.color !== ink) faults.push({ label, why: `colour ${style.color}` });
+    if (style.fontSize !== size) faults.push({ label, why: `size ${style.fontSize}` });
+    if (style.fontWeight !== "720") faults.push({ label, why: `weight ${style.fontWeight}` });
+    if (!underlined(el)) faults.push({ label, why: "not underlined" });
+    // Its target adds no height: the margin box is the 20 px line (more only when the label wraps).
+    const outer = box.height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+    const range = document.createRange(); range.selectNodeContents(el);
+    const rows = new Set([...range.getClientRects()].filter(b => b.height).map(b => Math.round(b.top))).size || 1;
+    if (outer > parseFloat(style.lineHeight) * rows + 1) faults.push({ label, why: `adds height: ${Math.round(outer)} for ${rows} line(s)` });
+    // Its text starts on the container's text edge, or it ends a row or a title line.
+    const holder = block(el), hs = getComputedStyle(holder), hb = holder.getBoundingClientRect();
+    const left = hb.left + parseFloat(hs.borderLeftWidth) + parseFloat(hs.paddingLeft), right = hb.right - parseFloat(hs.borderRightWidth) - parseFloat(hs.paddingRight);
+    const text = textBox(el);
+    const icon = el.querySelector("svg"); const start = icon && icon.getBoundingClientRect().left < text.left ? icon.getBoundingClientRect().left : text.left;
+    if (Math.abs(start - left) > 1 && Math.abs(box.right - right) > 1) faults.push({ label, why: `text at ${Math.round(start)}, container edge ${Math.round(left)}` });
+    // Its 44 target never runs into another control's box (rounding allowed), in the same layer (page or overlay).
+    const layer = el.closest("dialog, [role=dialog], [role=alertdialog]");
+    for (const other of document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary")) {
+      // H0 PR 2: delete with the panel's Zurück (the in-panel „Zurück“ under „Weitere Tage“ / „Regeln des Geschäfts“).
+      if ([el, other].some(x => x.closest(".booking-flow") && x.innerText.trim() === "Zurück")) continue;
+      if (other === el || other.contains(el) || el.contains(other) || other.closest("dialog, [role=dialog], [role=alertdialog]") !== layer || other.closest(SKIP) || !other.getClientRects().length) continue;
+      const ob = other.getBoundingClientRect();
+      if (Math.min(box.right, ob.right) - Math.max(box.left, ob.left) > 1 && Math.min(box.bottom, ob.bottom) - Math.max(box.top, ob.top) > 1) faults.push({ label, why: `its target runs into „${(other.innerText || other.getAttribute("aria-label") || other.tagName).trim().slice(0, 30)}“` });
+    }
+    // P3: never beside a filled or outlined button on its line.
+    const line = { top: box.top + parseFloat(style.marginTop) * -1, bottom: box.bottom + parseFloat(style.marginBottom) };
+    for (const other of holder.querySelectorAll<HTMLElement>("a, button")) {
+      if (other === el) continue;
+      const os = getComputedStyle(other), ob = other.getBoundingClientRect();
+      const filled = !clear(os.backgroundColor) || (parseFloat(os.borderTopWidth) > 0 && !clear(os.borderTopColor));
+      if (filled && ob.height && ob.top < line.bottom - 1 && ob.bottom > line.top + 1) faults.push({ label, why: `beside the button „${other.innerText.trim().slice(0, 30)}“` });
+    }
+    // It lives in a container (a panel, sheet, dialog or save bar: a filled or outlined box) or a page head, never on the ground.
+    let boxed = false;
+    for (let up = el.parentElement; up && up !== document.body && !boxed; up = up.parentElement) {
+      const us = getComputedStyle(up);
+      boxed = up.matches("header, .ow-pagehead, [role=dialog], dialog") || !clear(us.backgroundColor) || (parseFloat(us.borderTopWidth) > 0 && !clear(us.borderTopColor) && parseFloat(us.borderLeftWidth) > 0);
+    }
+    if (!boxed && !FLOATING.includes(label)) faults.push({ label, why: "on the page ground, outside a container" });
+  }
+  return faults;
+}) as Promise<Fault[]>;
+
+const views = [{ width: 390, height: 844 }, { width: 1280, height: 800 }] as const;
+const schemes = ["light", "dark"] as const;
+let shop: { owner: string; slug: string; reward: string; day: string };
+
+test.beforeAll(async ({ baseURL }) => {
+  await resetPeerLimits();
+  const origin = { Origin: new URL(baseURL!).origin };
+  const owner = await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin }), guest = await apiRequest.newContext({ baseURL, extraHTTPHeaders: origin });
+  const email = `h0-owner-${randomUUID()}@example.test`;
+  expect((await signUp(owner, { data: { name: "Synthetic salon owner", email, password: `Local!${randomUUID()}Aa` } })).status()).toBe(200);
+  await pool.query('UPDATE "user" SET "emailVerified" = true WHERE email = $1', [email]);
+  const { programSlug } = await (await owner.post("/api/merchant/onboard", { data: { businessName: "Synthetic Salon", locationName: "Kassel Mitte", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", rulesText: "Synthetic rules.", rewardTitle: "Kaffee", programName: "Synthetic", programType: "stamp", rewardCost: 10 } })).json() as { programSlug: string };
+  await pool.query("INSERT INTO booking_settings (tenant_id, location_id, enabled) SELECT tenant_id, location_id, true FROM programs WHERE slug = $1", [programSlug]);
+  const hours = [1, 2, 3, 4, 5, 6, 7].map(weekday => ({ weekday, start: "06:00", end: "22:00", breaks: [] }));
+  expect((await owner.put("/api/merchant/booking/setup", { data: {
+    settings: { shopType: "barber", leadTimeMin: 0, maxDaysAhead: 42, cancelDeadlineHours: 24, maxReschedulesPerMonth: 2, autoConfirm: true, noShowBlockAfter: 3, maxOpenPerCard: 2 },
+    services: [{ name: "Haarschnitt", durationMin: 30, priceMinor: 2500 }], staff: [{ name: "Lena", workingHours: hours }] } })).status()).toBe(200);
+  const { cardToken } = await (await guest.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false } })).json() as { cardToken: string };
+  const number = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [cardToken])).rows[0].card_locator);
+  const [{ serviceId, staffId }] = (await pool.query("SELECT sv.id AS \"serviceId\", st.id AS \"staffId\" FROM booking_services sv JOIN booking_staff st ON st.tenant_id = sv.tenant_id JOIN programs p ON p.tenant_id = sv.tenant_id WHERE p.slug = $1", [programSlug])).rows;
+  const when = new Date(); when.setUTCDate(when.getUTCDate() + 3);
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(when);
+  expect((await owner.post("/api/merchant/booking/caller", { data: { card: number, serviceId, staffId, start: `${day}T09:00:00.000Z`, customerName: "Gast", idempotencyKey: randomUUID() } })).status()).toBe(201);
+  const [{ id: reward }] = (await pool.query("SELECT r.id FROM rewards r JOIN programs p ON p.id = r.program_id WHERE p.slug = $1 LIMIT 1", [programSlug])).rows;
+  shop = { owner: JSON.stringify(await owner.storageState()), slug: programSlug, reward, day };
+  await owner.dispose(); await guest.dispose();
+});
+
+const open = async (browser: Browser, baseURL: string | undefined, view: typeof views[number], colorScheme: typeof schemes[number], signedIn: boolean) => {
+  const context = await browser.newContext({ baseURL, viewport: view, colorScheme, reducedMotion: "reduce", hasTouch: view.width < 768, storageState: signedIn ? JSON.parse(shop.owner) : undefined });
+  return { context, page: await context.newPage() };
+};
+const check = async (page: Page, where: string, view: typeof views[number]) => {
+  await page.waitForLoadState("networkidle").catch(() => {});
+  await page.evaluate(() => Promise.all(document.getAnimations().filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished))).catch(() => {});
+  await expect.poll(() => textActionFaults(page), { message: where }).toEqual([]);
+  if (view.width < 768) expect(await smallTargets(page, { exempt: "[class*=preview], [class*=Preview], .ow-cardline" }), where).toEqual([]);
+};
+
+for (const view of views) for (const scheme of schemes) {
+  test(`${view.width} ${scheme}: the guest card, the booking steps and the sign-in pages`, async ({ browser, baseURL }) => {
+    await resetPeerLimits();
+    const { context, page } = await open(browser, baseURL, view, scheme, false);
+    const { cardToken: card } = await (await page.request.post("/api/enroll", { data: { slug: shop.slug, acceptedTerms: true, marketingOptIn: false }, headers: { Origin: new URL(baseURL!).origin } })).json() as { cardToken: string };
+    await page.goto(`/card/${card}`);
+    await expect(page.locator(".customer-qr img")).toBeVisible();
+    await check(page, "card", view);
+    await page.goto(`/card/${card}/termin`);
+    await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();
+    await check(page, "booking step 1", view);
+    await page.getByRole("button", { name: /Haarschnitt/ }).click();
+    await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
+    await check(page, "booking step 2", view);
+    await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
+    await check(page, "booking step 3", view);
+    await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
+    await expect(page.getByLabel("Dein Name")).toBeVisible();
+    await check(page, "booking step 4", view);
+    await page.getByLabel("Dein Name").fill("Mia");
+    await page.getByRole("button", { name: "Termin buchen" }).click();
+    await expect(page.getByRole("button", { name: "Noch einen Termin buchen" })).toBeVisible();
+    await check(page, "booking success", view);
+    await page.getByRole("button", { name: "Noch einen Termin buchen" }).click();
+    await expect(page.getByRole("heading", { name: "Meine Termine" })).toBeVisible();
+    await check(page, "booking step 1 with Meine Termine", view);
+    for (const path of ["/login", "/register", "/forgot-password", "/gibt-es-nicht"]) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      await check(page, path, view);
+    }
+    await context.close();
+  });
+
+  test(`${view.width} ${scheme}: the owner pages, the appointment dialog and the Kasse`, async ({ browser, baseURL }) => {
+    await resetPeerLimits();
+    const { context, page } = await open(browser, baseURL, view, scheme, true);
+    for (const path of ["/merchant", "/merchant/customers", "/merchant/termine/einrichten", "/merchant/settings", `/merchant/program/rewards/${shop.reward}`]) {
+      await page.goto(path);
+      await expect(page.locator("h1").first()).toBeVisible();
+      await check(page, path, view);
+    }
+    // Screens the sweep reaches only by a tap: Einrichten › Öffnungszeiten and the campaign builder's audience with its card link.
+    await page.goto("/merchant/termine/einrichten");
+    await page.getByRole("button", { name: /Öffnungszeiten/ }).click();
+    await expect(page.getByRole("heading", { name: "Öffnungszeiten" })).toBeVisible();
+    await check(page, "Einrichten › Öffnungszeiten", view);
+    await page.goto("/merchant/campaigns");
+    await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
+    const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
+    for (let step = 0; step < 2 && !await inspect.isVisible(); step++) await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
+    await check(page, "campaign builder audience", view);
+    await page.goto(`/merchant/termine?date=${shop.day}`);
+    await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
+    await check(page, "Termine", view);
+    await page.getByRole("button", { name: /Haarschnitt/ }).first().click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await check(page, "the appointment dialog", view);
+    // The dismiss is an outlined button, the last of the stacked actions, at the dialog's full width.
+    expect(await dialog.evaluate(el => { const all = [...el.querySelectorAll(".ow-dialog-actions > *")]; const last = all.at(-1)!; return { outlined: last.classList.contains("ow-btn--secondary"), last: all.every(b => b.getBoundingClientRect().top <= last.getBoundingClientRect().top), full: all.every(b => Math.abs(b.getBoundingClientRect().width - el.querySelector(".ow-dialog-actions")!.getBoundingClientRect().width) < 1) }; })).toEqual({ outlined: true, last: true, full: true });
+    await page.keyboard.press("Escape");
+    await page.goto("/cashier");
+    await expect(page.getByRole("button", { name: /Prüfen|Kamera öffnen/ }).first()).toBeVisible();
+    await check(page, "Kasse", view);
+    await context.close();
+  });
+}
+
+test("/operator: its text actions too", async ({ page, baseURL }) => {
+  const email = process.env.OPERATOR_E2E_EMAIL, password = process.env.OPERATOR_E2E_PASSWORD;
+  test.skip(!email || !password, "needs an operator account on a server that lists it");
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { Origin: new URL(baseURL!).origin } })).ok()).toBe(true);
+  await page.setViewportSize(views[0]);
+  await page.goto("/operator");
+  await check(page, "/operator", views[0]);
+});

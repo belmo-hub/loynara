@@ -10,7 +10,7 @@ import { CopyLabel, useCopy } from "@/components/copy-text";
 
 /** Marketing, 2 Dec: in place of the sign and the link while a new shop has no Abo yet (founder: no new cards before it). */
 export const ABO_WAIT = { title: "Tresenschild nach dem Abo-Abschluss", text: "Kunden können sich erst anmelden, wenn dein Abo abgeschlossen ist. Danach findest du hier dein Tresenschild und den Anmeldelink.", action: { label: "Abo abschließen", href: "/merchant/billing" } } as const;
-const AboWait = ({ className }: { className: string }) => <p className={className}><strong>{ABO_WAIT.title}</strong><br />{ABO_WAIT.text} <Link href={ABO_WAIT.action.href}>{ABO_WAIT.action.label}</Link></p>;
+const AboWait = ({ className }: { className: string }) => <p className={className}><strong>{ABO_WAIT.title}</strong><br />{ABO_WAIT.text} <Link className="ow-link" href={ABO_WAIT.action.href}>{ABO_WAIT.action.label}</Link></p>;
 
 /** The public programme address customers join at, not a private card link; "" while it is not configured. */
 export const joinUrlOf = (me: MeResponse) => me.publicBaseUrl && !me.awaitsAbo ? new URL(`/join/${encodeURIComponent(me.programSlug)}`, me.publicBaseUrl).toString() : "";

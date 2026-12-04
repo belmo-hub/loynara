@@ -81,7 +81,7 @@ export function UndoCancellation({ onConfirm, busy, className = "ow-btn ow-btn--
       <p ref={sentence} tabIndex={-1}>{`Dein Programm läuft dann ohne Enddatum weiter. Kündigst du später erneut, beginnt die Frist von ${MIN_NOTICE_DAYS} Tagen neu.`}</p>
       <div className="ow-row">
         <button type="button" className="ow-btn ow-btn--secondary" disabled={busy} aria-busy={busy} onClick={onConfirm}>Ja, zurücknehmen</button>
-        <button type="button" className="ow-btn ow-btn--ghost" onClick={cancel}>Abbrechen</button>
+        <button type="button" className="ow-btn ow-btn--secondary" onClick={cancel}>Abbrechen</button>
       </div>
     </div>
   );

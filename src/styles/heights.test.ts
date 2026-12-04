@@ -75,12 +75,12 @@ describe("sheets, dialogs and toasts", () => {
   it("a pinned footer's line stands 12 under the content", () => {
     expect(sheet).toMatch(/\n\.content \{[^}]*padding: 0 var\(--space-5\) var\(--space-3\); \}/);
   });
-  it("both dialogs are 20 inside, with the actions 24 under the text and 48 high", () => {
+  it("both dialogs are 20 inside, with the actions 24 under the text and 48 high, owner actions stacked", () => {
     expect(dialog).toContain(".body { display: grid; gap: var(--space-3); padding: var(--space-5); }");
     expect(dialog).toMatch(/\n\.actions \{[^}]*margin-top: var\(--space-3\); \}/);
     expect(owner).toMatch(/\n\.ow-dialog \{[^}]*border-radius: var\(--radius-xl\); padding: var\(--space-5\);/);
     expect(owner).toMatch(/\n\.ow-dialog-actions \{[^}]*margin-top: var\(--space-3\); \}\n\.ow-dialog-actions \.ow-btn \{ min-height: 48px; \}/);
-    expect(owner).toContain("@media (max-width: 479px) { .ow-dialog-actions > * { flex: 1 1 100%; } }");
+    expect(owner).toContain("\n.ow-dialog-actions > * { flex: 1 1 100%; }");
   });
   it("both toasts are 48 high with the overlay radius: a pill on one line, clear ends when the text wraps", () => {
     expect(owner).toMatch(/\n\.ow-toast \{[^}]*min-height: 48px; padding: var\(--space-2\) var\(--space-4\); border-radius: var\(--radius-xl\);/);

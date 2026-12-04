@@ -13,13 +13,13 @@
 
 .primary { background: var(--color-action); color: var(--color-on-action); }
 .secondary { background: transparent; border-color: var(--color-line-strong); color: var(--color-ink); }
-.quiet { background: transparent; color: var(--color-action); padding-inline: var(--space-3); }
+.quiet { background: transparent; color: var(--color-ink); }
 .danger { background: var(--color-danger); color: var(--color-on-danger); }
 .go { background: var(--color-success); color: var(--color-raised); border-radius: var(--radius-lg); }
 @media (hover: hover) and (pointer: fine) {
   .primary:hover:not(:disabled) { background: var(--color-action-hover); }
   .secondary:hover:not(:disabled) { border-color: var(--color-ink); }
-  .quiet:hover:not(:disabled) { background: var(--color-action-soft); }
+  .quiet:hover:not(:disabled) { color: var(--color-action); }
 }
 /* Disabled is the neutral fill with faint text, never a pale green (Design, 30 Oct). */
 .primary:disabled, .danger:disabled, .go:disabled { background: var(--color-fill); border-color: transparent; color: var(--color-ink-faint); }
@@ -34,6 +34,12 @@
 .block { display: flex; width: 100%; white-space: normal; text-wrap: balance; padding-block: var(--space-2); }
 /* With an icon, a wrapped label starts beside it; a one-line label is as wide as its text, so nothing changes there. */
 .block .icon + .label { text-align: start; }
+/* The text action (DESIGN.md › Actions): ink 14/720 with the label underlined, no fill, border or side padding, on its
+   container's text edge; the 44 target reaches into the gaps and adds no height, at every size. The Kasse's (lg) is 16
+   with a 56 target, and only Kasse code uses quiet lg. Two classes, so it outranks every size and .block. */
+.button.quiet { display: inline-flex; gap: var(--space-1); justify-content: flex-start; justify-self: start; align-self: flex-start; width: auto; min-height: var(--target); margin-block: max(-1 * var(--space-3), (1.25rem - var(--target)) / 2); padding: 0; border: 0; border-radius: var(--radius-sm); font-size: var(--text-14); line-height: 1.25rem; text-align: start; text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.button.quiet.lg { min-height: var(--target-cashier); margin-block: calc((1.25rem - var(--target-cashier)) / 2); font-size: var(--text-16); }
+.quiet .icon svg { width: 1.15em; height: 1.15em; }
 
 .primary[aria-busy="true"] { background: var(--color-action); color: var(--color-on-action); }
 .go[aria-busy="true"] { background: var(--color-success); color: var(--color-raised); }

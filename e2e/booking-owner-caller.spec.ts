@@ -112,13 +112,13 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
   // Design (26 Nov, r3): and it is scrolled at least 16 clear of the phone's tab bar (320×640 is the tight case), measured once the
   // settle loop (at most ~0.7 s) and WebKit's late layout are over: focus is set before either (Design r5).
   await page.evaluate(() => new Promise(resolve => setTimeout(resolve, 900)));
-  expect(await flash.evaluate(element => { const bar = document.querySelector(".ow-tabs"); const top = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight; return element.getBoundingClientRect().bottom <= top - 16; })).toBe(true);
+  expect(await flash.evaluate(element => { const bar = document.querySelector(".ow-tabs"); const top = bar && getComputedStyle(bar).display !== "none" ? bar.getBoundingClientRect().top : innerHeight; return element.getBoundingClientRect().bottom <= top - 16 + .5; })).toBe(true); // .5: the day head's title line is 32.19 high, and scrolling rounds to whole px
   await expect(page).toHaveURL(new RegExp(`date=${date}$`));
   await expect(page.getByRole("button", { name: new RegExp(`${time}.*Haarschnitt`) })).toContainText("Jonas bei Lena");
   expect((await pool.query("SELECT status, customer_name, customer_phone FROM booking_appointments a JOIN memberships m ON m.id = a.membership_id WHERE m.card_token = $1", [cardToken])).rows)
     .toEqual([{ status: "confirmed", customer_name: "Jonas", customer_phone: null }]);
-  // Design r2: the title row never runs past the edge. At 320 on a Thursday, and at 390 with 200 % text, „Einrichtung“ is the gear
-  // alone (name kept, 44 px), the date has its own line, and nothing scrolls sideways.
+  // Design r2: the title row never runs past the edge. At 320 on a Thursday, and at 390 with 200 % text, „Einrichtung“ is the
+  // page head's text action (H0: no gear, its words and 44 px target kept), the date has its own line, nothing scrolls sideways.
   const thursday = (() => { let d = date; for (let i = 0; i < 7 && new Date(`${d}T12:00:00Z`).getUTCDay() !== 4; i++) d = new Date(Date.parse(`${d}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10); return d; })();
   for (const [width, size] of [[320, ""], [390, "200%"]] as const) {
     await page.setViewportSize({ width, height: 740 });
@@ -126,7 +126,7 @@ for (const viewport of [{ width: 320, height: 640 }, { width: 390, height: 844 }
     await page.evaluate(fontSize => { document.documentElement.style.fontSize = fontSize; }, size);
     const gear = page.getByRole("link", { name: "Einrichtung" });
     await expect(gear).toBeVisible();
-    expect(await gear.evaluate(element => { const box = element.getBoundingClientRect(); return box.width >= 44 && box.height >= 44 && box.right <= innerWidth && (element.querySelector(".ow-dayhead-label") as HTMLElement).offsetParent === null; })).toBe(true);
+    expect(await gear.evaluate(element => { const box = element.getBoundingClientRect(); return box.width >= 44 && box.height >= 44 && box.right <= innerWidth && !element.querySelector("svg"); })).toBe(true);
     expect(await page.evaluate(() => document.scrollingElement!.scrollWidth === innerWidth)).toBe(true);
   }
   await context.close(); await owner.dispose(); await guest.dispose();
