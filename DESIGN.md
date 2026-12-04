@@ -162,7 +162,8 @@ the card's), the setup steps' tick in its dot, checkbox ticks, the brand mark, a
 
 ### Actions: four kinds
 
-Every tappable thing is one of four kinds, each with one look. Green, grey and red text are never actions.
+Every tappable thing is one of four kinds, each with one look. Green, grey and red text are never text actions or back
+links; the closing row is the one red row, and the panel closer keeps its look.
 
 1. **Button.** Filled primary, outlined secondary, danger; pills, heights per area. At most one primary per panel. Two
    actions a person weighs against each other are the same kind: two outlined buttons 8 apart („Verschieben“ beside

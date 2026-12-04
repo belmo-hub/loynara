@@ -210,7 +210,7 @@ export function EmailSheet({ token, shop, status, reload, open, onClose }: { tok
   const onSent = (address: string, ticked: boolean) => { setSent({ address, ticked }); setStep("view"); announce(SENT); void reload().catch(() => {}); };
 
   let body: ReactNode;
-  if (step === "remove") body = <div className={styles.row}>
+  if (step === "remove") body = <div className={`${styles.row} ${styles.confirm}`}>
     <p className={styles.text} tabIndex={-1} data-focus><strong>Adresse entfernen?</strong> Deine Karte bleibt nutzbar.</p>
     {status.marketingEmail && <p className={styles.muted}>Nachrichten von {shop.shop} bekommst du dann auch nicht mehr.</p>}
     <p className={styles.muted}>Ohne Adresse kannst du die Karte nicht mehr per E-Mail wiederfinden.</p>
