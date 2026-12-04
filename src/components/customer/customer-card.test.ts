@@ -372,9 +372,11 @@ describe("ENG-130 placement kept by the rebuild (Reviewer N-2)", () => {
 });
 
 describe("the booking entry under the code (audit H1, booking design §5)", () => {
-  it("puts the Termin block after the code, Wallet and refresh, before „Letzte Aktivität“ and the notices", () => {
+  it("puts the Termin block after the code (with refresh, H0) and Wallet, before „Letzte Aktivität“ and the notices", () => {
     const out = renderToStaticMarkup(h(CustomerCard, { ...base, qrSrc: "/qr.png", onAppleWallet: () => {}, onRefresh: () => {}, booking: h("section", { id: "termin" }), notices: h("section", { id: "consent-panel" }) }));
-    const order = ["customer-qr-panel", "wallet-add--apple", "Karte aktualisieren", 'id="termin"', "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
+    const order = ["customer-qr-panel", "Karte aktualisieren", "wallet-add--apple", 'id="termin"', "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
+    // „Karte aktualisieren“ is the ticket's last line: inside it, before it closes.
+    expect(out.indexOf("Karte aktualisieren")).toBeLessThan(out.indexOf("</section>", out.indexOf("customer-qr-panel")));
     expect(order.every(index => index > -1)).toBe(true);
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });

@@ -51,7 +51,7 @@ describe("the customer's card", () => {
   it("the confirmation that closes the card is 48; its inline actions stay small", () => {
     const card = read("src/components/customer/customer-card.tsx");
     expect(read("src/components/customer/customer-card.module.css")).toContain(".closeConfirm button { min-height: 48px; }");
-    expect(card).toContain('<Button variant="quiet" size="sm" className={styles.refreshButton}');
+    expect(card).toContain('<Button variant="quiet" size="sm" icon={<RotateCw');
   });
 });
 

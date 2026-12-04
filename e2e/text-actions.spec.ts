@@ -30,15 +30,15 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   const block = (el: Element) => { let p = el.parentElement!; while (/^(inline|contents)$/.test(getComputedStyle(p).display)) p = p.parentElement!; return p; };
   const textBox = (el: Element) => { const r = document.createRange(); r.selectNodeContents(el); const rects = [...r.getClientRects()].filter(b => b.width && b.height); return rects.length ? { left: Math.min(...rects.map(b => b.left)), right: Math.max(...rects.map(b => b.right)) } : el.getBoundingClientRect(); };
   const kasse = location.pathname.startsWith("/cashier");
-  // Still on the ground until PR 2 of H0 moves them (into the ticket, the top back link, the done panel).
-  const FLOATING = ["Zurück zur Karte", "Karte aktualisieren", "Gesperrt: 1 Kunde"];
+  // Design's after keeps the day view's blocked-customers link under the page head.
+  const FLOATING = ["Gesperrt: 1 Kunde"];
   const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview], [class*=Preview], .ow-cardline";
   for (const el of document.querySelectorAll<HTMLElement>("a[href], button, summary")) {
     const box = el.getBoundingClientRect(), style = getComputedStyle(el);
     const label = (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 40);
     if (!label || !box.width || style.visibility === "hidden" || el.closest(SKIP) || el.closest("dialog:not([open]), [hidden], [inert]")) continue;
     if (!clear(style.backgroundColor) || (parseFloat(style.borderTopWidth) > 0 && !clear(style.borderTopColor))) continue;
-    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton)/.test(String(el.className)) || el.matches("[data-danger]")) continue;
+    if (/(^|\s|_)(row|more|rewardRow|chip|ow-back|ow-prog-row|ow-tile-q|ow-board-q|ow-goal|ow-utility|ow-iconbtn|help)\b|__(row|more|rewardRow|chip|help|rowButton|back)/.test(String(el.className)) || el.matches("[data-danger], [data-back]")) continue;
     const ink = probe(el.parentElement!, "color", "var(--color-ink)");
     if (style.display === "inline") {
       const parentSize = getComputedStyle(el.parentElement!).fontSize;
@@ -67,8 +67,6 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
     // Its 44 target never runs into another control's box (rounding allowed), in the same layer (page or overlay).
     const layer = el.closest("dialog, [role=dialog], [role=alertdialog]");
     for (const other of document.querySelectorAll<HTMLElement>("a[href], button, input:not([type=hidden]), select, textarea, summary")) {
-      // H0 PR 2: delete with the panel's Zurück (the in-panel „Zurück“ under „Weitere Tage“ / „Regeln des Geschäfts“).
-      if ([el, other].some(x => x.closest(".booking-flow") && x.innerText.trim() === "Zurück")) continue;
       if (other === el || other.contains(el) || el.contains(other) || other.closest("dialog, [role=dialog], [role=alertdialog]") !== layer || other.closest(SKIP) || !other.getClientRects().length) continue;
       const ob = other.getBoundingClientRect();
       if (Math.min(box.right, ob.right) - Math.max(box.left, ob.left) > 1 && Math.min(box.bottom, ob.bottom) - Math.max(box.top, ob.top) > 1) faults.push({ label, why: `its target runs into „${(other.innerText || other.getAttribute("aria-label") || other.tagName).trim().slice(0, 30)}“` });
@@ -91,6 +89,12 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   }
   return faults;
 }) as Promise<Fault[]>;
+
+/** The screen's back links: at most one, top left on the gutter, above everything but the shell's head. */
+const backLinks = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>("[data-back], .ow-back")].filter(el => el.getClientRects().length).map(el => {
+  const box = el.getBoundingClientRect(), main = document.querySelector("main")!.getBoundingClientRect(), heading = document.querySelector("main h1, main h2, header h1");
+  return { label: el.innerText.trim(), first: !heading || box.bottom <= heading.getBoundingClientRect().top + 1, gutter: Math.abs(el.querySelector("svg path")!.getBoundingClientRect().left - main.left - parseFloat(getComputedStyle(document.querySelector("main")!).paddingLeft)) <= 1 }; // the path's box, its 1 px stroke half outside
+}));
 
 const views = [{ width: 390, height: 844 }, { width: 1280, height: 800 }] as const;
 const schemes = ["light", "dark"] as const;
@@ -139,24 +143,68 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto(`/card/${card}`);
     await expect(page.locator(".customer-qr img")).toBeVisible();
     await check(page, "card", view);
+    // The e-mail sheet with an unconfirmed address (the feature is off in the test env, so its read is answered here).
+    await page.route("**/api/card/*/contact", route => route.request().method() === "GET" ? route.fulfill({ json: { available: true, marketingAvailable: false, contactPresent: true, emailVerified: false, marketingEmail: false, maskedEmail: "m***@example.test", pending: "recovery", linkExpired: false, marketingSince: null, recoverUrl: "/recover", offer: false } }) : route.continue());
+    await page.reload();
+    await page.getByRole("button", { name: /Karte sichern/ }).click();
+    await expect(page.getByRole("button", { name: "Andere Adresse eingeben" })).toBeVisible();
+    await check(page, "the e-mail sheet, unconfirmed", view);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/card/${card}/termin`);
     await expect(page.getByRole("heading", { name: "Leistung wählen" })).toBeVisible();
     await check(page, "booking step 1", view);
+    expect(await backLinks(page)).toEqual([{ label: "Treuekarte", first: true, gutter: true }]);
     await page.getByRole("button", { name: /Haarschnitt/ }).click();
     await expect(page.getByRole("button", { name: /\d\d\.\d\d\./ }).first()).toBeVisible();
     await check(page, "booking step 2", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /\d\d\.\d\d\./ }).first().click();
     await check(page, "booking step 3", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
     await page.getByRole("button", { name: /^\d\d:\d\d$/ }).first().click();
     await expect(page.getByLabel("Dein Name")).toBeVisible();
     await check(page, "booking step 4", view);
+    // The top link and the browser's Back walk the same steps (the link calls the flow's history-backed back()).
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Zurück"]);
+    await page.getByRole("button", { name: "Zurück", exact: true }).click();
+    await expect(page.getByText("3 von 4")).toBeVisible();
+    await page.goBack();
+    await expect(page.getByText("2 von 4")).toBeVisible();
+    await page.goForward(); await page.goForward();
+    await expect(page.getByLabel("Dein Name")).toBeVisible();
     await page.getByLabel("Dein Name").fill("Mia");
     await page.getByRole("button", { name: "Termin buchen" }).click();
     await expect(page.getByRole("button", { name: "Noch einen Termin buchen" })).toBeVisible();
     await check(page, "booking success", view);
+    // Opened, „Meine Termine“ is its own panel after the done panel, never inside it (Design r2 on #425).
+    await page.getByRole("button", { name: /offener Termin/ }).click();
+    await expect(page.locator("#booking-mine section")).toBeVisible();
+    expect(await page.evaluate(() => ({ inside: Boolean(document.querySelector("#booking-mine")!.closest("section")), gap: Math.round(document.querySelector("#booking-mine section")!.getBoundingClientRect().top - document.querySelector("#booking-step-title")!.closest("section")!.getBoundingClientRect().bottom) }))).toEqual({ inside: false, gap: 16 });
+    await page.getByRole("button", { name: /offener Termin/ }).click();
+    expect(await backLinks(page), "none on the success panel: „Zur Karte“ is its primary").toEqual([]);
     await page.getByRole("button", { name: "Noch einen Termin buchen" }).click();
     await expect(page.getByRole("heading", { name: "Meine Termine" })).toBeVisible();
     await check(page, "booking step 1 with Meine Termine", view);
+    expect((await backLinks(page)).map(link => link.label)).toEqual(["Treuekarte"]);
+    await expect(page.getByRole("link", { name: "Zurück zur Karte" })).toHaveCount(0);
+    for (const [path, label] of [["/forgot-password", "Anmeldung"], ["/reset-password", "Anmeldung"], ["/login", null]] as const) {
+      await page.goto(path);
+      await expect(page.locator("main h1")).toBeVisible();
+      expect(await backLinks(page), path).toEqual(label ? [{ label, first: true, gutter: true }] : []);
+      await expect(page.getByRole("link", { name: "Zurück zur Anmeldung" })).toHaveCount(0);
+    }
+    // Register after sending (Marketing, 4 Dec): no back link; „Zur Anmeldung“ is the way on, a text action.
+    await page.goto("/register");
+    await page.getByLabel("Dein Name").fill("Synthetic Inhaberin");
+    await page.getByLabel("E-Mail-Adresse").fill(`h0-register-${randomUUID()}@example.test`);
+    const password = `Local!${randomUUID()}Aa`;
+    await page.getByLabel("Passwort", { exact: true }).fill(password);
+    await page.getByLabel("Passwort wiederholen").fill(password);
+    await page.getByRole("button", { name: "Konto erstellen" }).click();
+    await expect(page.getByRole("heading", { name: "Schau in dein Postfach." })).toBeVisible();
+    expect(await backLinks(page)).toEqual([]);
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toHaveAttribute("href", "/login");
+    await check(page, "register sent", view);
     for (const path of ["/login", "/register", "/forgot-password", "/gibt-es-nicht"]) {
       await page.goto(path);
       await expect(page.locator("main h1")).toBeVisible();
@@ -181,9 +229,17 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto("/merchant/campaigns");
     await page.getByRole("button", { name: /Kunden zurückholen/ }).click();
     const inspect = page.getByRole("button", { name: "Zielgruppe prüfen" });
-    for (let step = 0; step < 2 && !await inspect.isVisible(); step++) await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(inspect).toBeVisible();
     await expect(page.getByRole("link", { name: /Diese Karten ansehen/ })).toBeVisible();
     await check(page, "campaign builder audience", view);
+    // An audience error stands 12 under the card link, as a result would.
+    await page.route("**/api/merchant/campaigns/preview**", route => route.fulfill({ status: 500, json: { error: "Interner Fehler" } }));
+    await inspect.click();
+    const failed = page.locator(".ow-live-under .ow-error");
+    await expect(failed).toBeVisible();
+    // Line box to line box: the link's 20 px line (its box less the −12 margin) to the live region's top.
+    expect(await failed.evaluate(el => { const link = [...document.querySelectorAll("a")].find(a => /Diese Karten ansehen/.test(a.textContent ?? ""))!; return Math.round(el.closest(".ow-live-under")!.getBoundingClientRect().top - (link.getBoundingClientRect().bottom + parseFloat(getComputedStyle(link).marginBottom))); })).toBe(12);
+    await page.unrouteAll({ behavior: "ignoreErrors" });
     await page.goto(`/merchant/termine?date=${shop.day}`);
     await expect(page.getByRole("link", { name: "Einrichtung" })).toBeVisible();
     await check(page, "Termine", view);
@@ -193,6 +249,16 @@ for (const view of views) for (const scheme of schemes) {
     await check(page, "the appointment dialog", view);
     // The dismiss is an outlined button, the last of the stacked actions, at the dialog's full width.
     expect(await dialog.evaluate(el => { const all = [...el.querySelectorAll(".ow-dialog-actions > *")]; const last = all.at(-1)!; return { outlined: last.classList.contains("ow-btn--secondary"), last: all.every(b => b.getBoundingClientRect().top <= last.getBoundingClientRect().top), full: all.every(b => Math.abs(b.getBoundingClientRect().width - el.querySelector(".ow-dialog-actions")!.getBoundingClientRect().width) < 1) }; })).toEqual({ outlined: true, last: true, full: true });
+    await page.keyboard.press("Escape");
+    // „Zeit blocken“: its pair stacked at the dialog's width, the outlined dismiss last (pinned in pixels).
+    await page.getByRole("button", { name: "Zeit blocken" }).click();
+    const block = page.getByRole("dialog", { name: "Zeit blocken" });
+    await expect(block).toBeVisible();
+    await expect.poll(() => block.evaluate(el => el.getBoundingClientRect().width / (el as HTMLElement).offsetWidth)).toBe(1); // landed: no scale left
+    await check(page, "Zeit blocken", view);
+    expect(await block.evaluate(el => { const row = el.querySelector(".ow-dialog-actions")!, all = [...row.children].map(b => b.getBoundingClientRect()), box = row.getBoundingClientRect();
+      const dismiss = [...row.children].find(b => b.classList.contains("ow-btn--secondary"))!.getBoundingClientRect();
+      return { two: all.length, stacked: all[0].bottom <= all[1].top || all[1].bottom <= all[0].top, full: all.every(b => Math.abs(b.width - box.width) < 1), outlinedDismissLast: dismiss.top === Math.max(...all.map(b => b.top)) }; })).toEqual({ two: 2, stacked: true, full: true, outlinedDismissLast: true });
     await page.keyboard.press("Escape");
     await page.goto("/cashier");
     await expect(page.getByRole("button", { name: /Prüfen|Kamera öffnen/ }).first()).toBeVisible();

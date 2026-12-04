@@ -94,6 +94,16 @@
 .link svg { flex: none; width: 1.15em; height: 1.15em; }
 .link:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (hover: hover) and (pointer: fine) { .link:hover { color: var(--color-action); } }
+/* The back link (DESIGN.md › Actions, kind 3): the owner's .ow-back for guest and sign-in pages, which do not load the owner's
+   global owner.css; keep the two alike. Ink 16/720 with a 1.25em chevron whose stroke starts on
+   the gutter, 44 tall, top left before the page head. */
+.back { display: inline-flex; justify-self: start; align-self: flex-start; align-items: center; gap: var(--space-1); min-height: var(--target); margin-inline-start: calc(-1.25em / 3); padding: 0 var(--space-2) 0 0; border: 0; border-radius: var(--radius-sm); background: none; font: inherit; font-size: var(--text-16); line-height: 1.25rem; font-weight: var(--weight-strong); color: var(--color-ink); text-decoration: none; cursor: pointer; }
+.back svg { flex: none; width: 1.25em; height: 1.25em; }
+.back:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.back { transition: transform var(--dur-press) var(--ease-out); }
+.back:active { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) { .back { transition: none; } .back:active { transform: none; } }
+@media (hover: hover) and (pointer: fine) { .back:hover { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* Feedback (DESIGN.md › Motion, press): buttons press to .97, rows and the closing row to .985; hover fills only with a
    fine pointer. The panel's overflow would clip the house ring, so a row's ring is drawn inside it. */

@@ -25,7 +25,7 @@
 
 /* The ticket: the code left, the number right, in a mix panel, white in both themes so scanners read dark on light.
    120 keeps the ticket's line to two lines beside it (Design, 18 Nov); 128 below 360, where it stands alone. */
-section.ticket { grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-5); background: #FFFFFF; color: #17291F; }
+section.ticket { --color-ink: #17291F; --color-ink-muted: #58645C; --color-action: #245D47; --color-danger: #A3321E; --color-focus: #17291F; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-5); background: #FFFFFF; color: #17291F; } /* the light theme's ink, focus, hover and alert in both themes: the ticket stays white */
 .qr { width: 120px; aspect-ratio: 1; }
 .qr img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .missingQr { margin: 0; font-size: var(--text-14); }
@@ -56,7 +56,8 @@ section.ticket { container: ticket / inline-size; }
 .walletBusy:empty { position: absolute; }
 
 .alert { composes: message from "./motion.module.css"; margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-danger); }
-.refresh { display: grid; justify-items: center; gap: var(--space-1); }
+/* Its 20 px line 12 under the code and the number (the ticket's 20 gap less 8), the panel's 20 below it. */
+.refresh { grid-column: 1 / -1; display: grid; justify-items: start; gap: var(--space-1); margin-top: calc(var(--space-3) - var(--space-5)); }
 /* „Karte aktualisieren“ answers the press with one turn of its icon (Press), whatever the read takes; never a loop. */
 .turn { animation: turn var(--dur-ui) var(--ease-out); }
 @keyframes turn { to { transform: rotate(360deg); } }
@@ -70,7 +71,6 @@ section.ticket { container: ticket / inline-size; }
 /* A titled section stands 32 under the block before it (16 of the shell's gap and 16 here); the first after the
    44 px refresh target 20 under it, as the mock joins its two pictures. */
 .section { margin-top: calc(var(--space-8) - var(--space-4)); }
-.lead:has(> .refresh:last-child) + .rest > .section:first-child { margin-top: var(--space-1); }
 .list { margin: 0; padding: 0; list-style: none; }
 .rowButton { width: 100%; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; transition: background-color var(--dur-press) var(--ease-out); }
 .rowButton:focus-visible { outline: 3px solid var(--color-focus); outline-offset: -3px; }
@@ -129,7 +129,7 @@ section.ticket { container: ticket / inline-size; }
 
 /* „Karte schließen“: a panel one row high; the binding step stays behind it. */
 .close { display: grid; justify-items: stretch; gap: var(--space-3); }
-.closeToggle { display: flex; align-items: center; justify-content: center; min-height: var(--mix-row); padding: 0 var(--space-5); color: var(--color-danger); font: var(--weight-strong) var(--text-16)/1 var(--font-sans); cursor: pointer; }
+.closeToggle { display: flex; align-items: center; justify-content: center; gap: var(--space-2); min-height: var(--mix-row); padding: 0 var(--space-5); color: var(--color-danger); font: var(--weight-strong) var(--text-16)/1 var(--font-sans); cursor: pointer; }
 .closeToggle:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 /* It presses and hovers like the rows. */
 .closeToggle { transition: transform var(--dur-press) var(--ease-out), background-color var(--dur-press) var(--ease-out); }
