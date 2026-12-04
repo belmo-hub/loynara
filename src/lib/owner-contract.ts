@@ -1,18 +1,18 @@
 // ENG-277: the documents an owner accepts at open sign-up (Legal, 20 Nov 2026). A new text gets a new version and „Stand“;
-// the repo history keeps the old one. 2026-12-09 (no free month) is a placeholder: it takes the ship date. The sentence on /register has its own version, like JOIN_CONSENT_TEXT_VERSION.
+// the repo history keeps the old one. All Fassungen below carry the ship date, 5 Dec 2026. The sentence on /register has its own version, like JOIN_CONSENT_TEXT_VERSION.
 /** The first Fassung without the free month (Legal, 2 Dec 2026): shops whose 'register' acceptance is this or later pay by
- *  checkout before go-live; older Fassungen and paper contracts keep the free month. Placeholder: takes the ship date. */
-export const NO_FREE_MONTH_TERMS = "2026-12-09";
-// Placeholder until the release date (Legal, 2 Dec): one Fassung carries both the no-free-month text and „Termin + Treue“
+ *  checkout before go-live; older Fassungen and paper contracts keep the free month. */
+export const NO_FREE_MONTH_TERMS = "2026-12-05";
+// The ship date (Legal, 2 Dec): one Fassung carries both the no-free-month text and „Termin + Treue“
 // (§ 1 (6), § 3 (1) and (5)). Shipped together, all four constants take the same day: no Fassung without booking clauses carries it.
-export const OWNER_TERMS = { version: "2026-12-10", stand: "10. Dezember 2026", href: "/vertragsbedingungen" } as const;
-// Placeholder until the ship date, the same day as the terms (Legal, 22 Nov and 3 Dec): the Fassung with Terminbuchung in Anlage 1 and 3.
-export const OWNER_AVV = { version: "2026-12-10", stand: "10. Dezember 2026", href: "/avv" } as const;
+export const OWNER_TERMS = { version: "2026-12-05", stand: "5. Dezember 2026", href: "/vertragsbedingungen" } as const;
+// The ship date, the same day as the terms (Legal, 22 Nov and 3 Dec): the Fassung with Terminbuchung in Anlage 1 and 3.
+export const OWNER_AVV = { version: "2026-12-05", stand: "5. Dezember 2026", href: "/avv" } as const;
 /** The first AVV Fassung that covers Terminbuchung: the operator's booking switch needs a shop acceptance of it or a later one (B-1). */
-export const BOOKING_AVV_VERSION = "2026-12-10";
+export const BOOKING_AVV_VERSION = "2026-12-05";
 /** The first terms Fassung with „Termin + Treue“; the booking acceptance and the operator's switch need it too (Legal § 5). */
-export const BOOKING_TERMS_VERSION = "2026-12-10";
-export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-12-10";
+export const BOOKING_TERMS_VERSION = "2026-12-05";
+export const SIGNUP_ACCEPTANCE_TEXT_VERSION = "2026-12-05";
 /** Sent by /register with the sentence's version; staff coming from an invitation see no sentence and send none. */
 export const SIGNUP_ACCEPTANCE_HEADER = "x-loynara-acceptance";
 
