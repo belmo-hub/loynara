@@ -560,6 +560,6 @@ p.fine,.res-note{max-width:38em}
 #inhaber .clip-box{background:var(--deep)}
 [data-clip]:not([hidden]) + .scene-visual{display:none}
 /* 200 % zoom on a phone leaves about 195 CSS px: long German words shrink, and Anmelden stays in the footer only. */
-@media (max-width:299px){body{overflow-wrap:anywhere;hyphens:auto}.login{display:none}}
+@media (max-width:299px){body{overflow-wrap:anywhere;hyphens:auto}.btn{hyphens:manual}.login{display:none}}
 /* Forced colours drop backgrounds and shadows, so the drawings and the price card keep an edge (WCAG 1.4.11). */
 @media (forced-colors:active){.phone,.lcard,.price-card,.owner-card,.avatar{border:2px solid CanvasText}.top{border-bottom:1px solid CanvasText}}

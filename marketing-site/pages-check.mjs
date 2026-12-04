@@ -43,13 +43,13 @@ for (const path of paths.slice(0, 3)) {
   const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: reflow at 200 % text ${z}`); checks++;
   await ctx.close();
 }
-// 200 % browser zoom on a 390 px phone leaves 195 CSS px, also with the reduced-motion stills; the legal h1 at 320 px.
+// 200 % browser zoom on a 390 px phone leaves 195 CSS px, also with the reduced-motion stills and without JavaScript (the <noscript> stills); the legal h1 at 320 px.
 // No page may scroll sideways (Design, 4 Dec).
 for (const path of [...paths, '/impressum/', '/datenschutz/', '/404.html']) {
-  for (const [w, reduced] of [[195, false], [195, true], [320, false]]) {
-    const ctx = await browser.newContext({ viewport: { width: w, height: 422 }, isMobile: true, hasTouch: true, reducedMotion: reduced ? 'reduce' : 'no-preference' }); const page = await ctx.newPage();
+  for (const [w, reduced, js] of [[195, false, true], [195, true, true], [195, false, false], [195, true, false], [320, false, true]]) {
+    const ctx = await browser.newContext({ viewport: { width: w, height: 422 }, isMobile: true, hasTouch: true, javaScriptEnabled: js, reducedMotion: reduced ? 'reduce' : 'no-preference' }); const page = await ctx.newPage();
     await page.goto(base + path, { waitUntil: 'networkidle' });
-    const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at ${w} px${reduced ? ' reduced motion' : ''} ${z}`); checks++;
+    const z = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]); assert.ok(z[0] <= z[1], `${path}: overflow at ${w} px${reduced ? ' reduced motion' : ''}${js ? '' : ' without JavaScript'} ${z}`); checks++;
     await ctx.close();
   }
 }
