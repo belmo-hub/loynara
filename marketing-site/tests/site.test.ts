@@ -33,7 +33,8 @@ test('hero: the sign is a real button that says what it does and that nothing is
 });
 test('scene: four steps with real headings in the order of one visit, each with a still for reduced motion', () => {
   const scene = home.slice(home.indexOf('id="ablauf"'), home.indexOf('id="geschaefte"'));
-  assert.deepEqual([...scene.matchAll(/<article class="step[^"]*"><div><h2>([^<]+)<\/h2>/g)].map(m => m[1]), ['Antippen. Ohne App.', 'Dein Team bestätigt.', 'Der Stempel landet.', 'Und manchmal eine Nachricht.']);
+  assert.deepEqual([...scene.matchAll(/<article class="step[^"]*"><div><h3>([^<]+)<\/h3>/g)].map(m => m[1]), ['Antippen. Ohne App.', 'Dein Team bestätigt.', 'Der Stempel landet.', 'Und manchmal eine Nachricht.'], 'the steps sit under the h2 „So läuft ein Besuch“');
+  assert.equal((scene.match(/<h2[ >]/g) ?? []).length, 1);
   assert.equal((scene.match(/<div class="still" aria-hidden="true">/g) ?? []).length, 4);
   assert.match(scene, /<div class="track" aria-hidden="true">/); assert.match(scene, /<div class="objs" aria-hidden="true">/);
   assert.match(visible(scene), /Höchstens zwei Nachrichten in sieben Tagen, und nur, wenn er zugestimmt hat\./);
@@ -120,6 +121,7 @@ test('calculator copy: disclaimer next to the result, the live example figures, 
   const calcHtml = home.slice(home.indexOf('id="rechner"'), home.indexOf('id="preis"'));
   assert.equal((calcHtml.match(/<input id="[kwz]" type="range" [^>]*aria-valuetext="/g) ?? []).length, 3);
   assert.match(calcHtml, /<p class="sr" aria-live="polite" id="calcSay"><\/p>/);
+  assert.match(readFileSync(resolve(import.meta.dirname, '../design/home.css'), 'utf8'), /\.sl label output\{white-space:nowrap;/, 'a value never breaks between number and unit');
   assert.match(browserSrc, /wholeEuros\(compute\(\{ visits: k, basket: w, days: 26, gain: z \}, SITE\.price\.amount\)\)/, 'the live maths, not a second formula');
 });
 test('the contact section states the honest mail-draft behaviour and promises no response time', () => {

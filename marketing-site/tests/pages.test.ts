@@ -75,6 +75,7 @@ test('accessible structure: example pictures are labelled, FAQ uses native discl
     assert.match(html, /<figure class="hero-scene hero-scene-sub" aria-label="Beispieldarstellung">/, p.path);
     assert.doesNotMatch(html, /<script/, `${p.path} is static`);
     assert.equal((html.match(/<details><summary>/g) ?? []).length, p.faq.length, p.path);
+    assert.match(html, /<div class="faq"><h2>Gut zu wissen<\/h2>/, `${p.path}: the FAQ is its own section, not a child of the price`);
     for (const [, alt] of html.matchAll(/role="img" aria-label="([^"]*)"/g)) assert.ok(alt.length > 10, `${p.path}: ${alt}`);
   }
 });
