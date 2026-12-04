@@ -283,7 +283,8 @@ function AppointmentSheet({ appointment, day, programType, purchase, noShowBlock
         {actions.includes("no_show") && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => { setError(""); setMode("no_show"); }} disabled={busy}>Nicht erschienen</button>}
         <button type="button" className="ow-btn ow-btn--secondary" onClick={() => { setError(""); setMode("cancel"); }} disabled={busy}>{appointment.status === "requested" ? "Ablehnen" : "Absagen"}</button>
       </div>}
-      <div className="ow-row" style={{ justifyContent: "space-between" }}>
+      {/* The customer's record is a group of its own: 24 under the action stack (H0 P4). */}
+      <div className="ow-row ow-record" style={{ justifyContent: "space-between" }}>
         <span className="ow-hint">{appointment.noShowCount === 0 ? "Bisher immer erschienen" : `In 12 Monaten ${appointment.noShowCount}× nicht erschienen`}{blocked && ", online gesperrt"}</span>
         <button type="button" className="ow-btn ow-btn--ghost ow-btn--sm" onClick={() => { setError(""); if (blocked) void toggleBlock(); else setMode("block"); }} disabled={busy}>{blocked ? "Kunde entsperren" : "Kunde sperren"}</button>
       </div>

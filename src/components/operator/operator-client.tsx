@@ -362,7 +362,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {r.status === "active" ? <div><Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button></div> : null}
           {/* Rows are per programme, the point per location: only its first row carries it. */}
           {rows.findIndex(other => other.locationId === r.locationId) === index ? <div>
-            {r.latitude !== null ? <a className="ow-link" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
+            {r.latitude !== null ? <a className="ow-link ow-link--block" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.latitude}, {r.longitude}</a> : <span className="ow-muted">Keine Koordinaten</span>}
             <Button variant="quiet" onClick={() => openPoint(r)}>{r.latitude !== null ? "Koordinaten ändern" : "Koordinaten setzen"}</Button>
           </div> : null}
         </li>)}
