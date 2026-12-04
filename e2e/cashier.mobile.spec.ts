@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { smallTargets } from "./support/targets";
 import { pool } from "../src/db";
 import { signUp } from "./support/sign-up";
+import { dockSettled } from "./support/dock";
 
 // The counter on phones: dark whatever the system setting, nothing sideways, text at least 14 px, every control at
 // least 44 px, the booking button 64 px in the dock, and "Gebucht" there at once, without movement, its badge popping in.
@@ -37,6 +38,8 @@ async function audit(page: Page) {
 /** Down the middle of the dock's 1 px top edge: the screen pixel 4 CSS px above it, the edge's brightest pixel, and the
  * pixel 5 CSS px under it (the edge is snapped to device pixels, so it is found, not computed). */
 async function topEdge(page: Page) {
+  // The clip is placed from the dock's top, and the screenshot ends running animations: read it once the dock stands still.
+  await dockSettled(page);
   const { x, y } = await page.evaluate(() => { const r = document.querySelector("[data-dock]")!.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.floor(r.top) }; });
   const png = await page.screenshot({ clip: { x, y: y - 4, width: 1, height: 10 }, animations: "disabled" });
   return page.evaluate(async b64 => {
@@ -247,6 +250,7 @@ test.describe("cashier on phones", () => {
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     await page.getByRole("button", { name: "Karte öffnen", exact: true }).click();
     await expect(page.locator(".cashier-award-now")).toBeVisible();
+    await dockSettled(page);
     const dockBefore = await page.evaluate(() => Math.round(document.querySelector("[data-dock]")!.getBoundingClientRect().top));
     await page.locator(".cashier-award-now").click();
     const field = page.locator(".cashier-booked #cashier-code");
@@ -254,6 +258,7 @@ test.describe("cashier on phones", () => {
     await expect(field).toBeInViewport({ ratio: 1 });
     await expect(field).toHaveAttribute("placeholder", "Kartennummer oder Kartencode");
     expect(Math.round((await field.boundingBox())!.height)).toBe(44);
+    await dockSettled(page);
     // The dock's edge does not move on the typed path either.
     // Up to 2 px from rounding at the profile's 2.625 device-pixel ratio.
     expect(Math.abs(await page.evaluate(() => Math.round(document.querySelector("[data-dock]")!.getBoundingClientRect().top)) - dockBefore)).toBeLessThanOrEqual(2);
@@ -274,6 +279,7 @@ test.describe("cashier on phones", () => {
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     const dockTop = () => page.evaluate(() => Math.round(document.querySelector("[data-dock]")!.getBoundingClientRect().top));
     await expect(page.locator(".cashier-award-now")).toBeVisible();
+    await dockSettled(page);
     const before = await dockTop();
     await page.locator(".cashier-award-now").click();
     await expect(page.locator(".cashier-booked")).toBeVisible();
@@ -281,6 +287,7 @@ test.describe("cashier on phones", () => {
     // On this emulated profile (device-pixel ratio 2.625) the open dock sits up to 3.5 px below the content's end while
     // the booked one sits on it; at a ratio of 2 both are at 525. What this pins is the 82 px jump of a row dropped
     // mid-booking.
+    await dockSettled(page);
     expect(Math.abs(await dockTop() - before)).toBeLessThanOrEqual(4);
   });
 
@@ -316,9 +323,11 @@ test.describe("cashier on phones", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     expect(await inset()).toBeGreaterThanOrEqual(24);
     // Book at 4: the booked dock keeps the open dock's height, its edge stays, and the list still scrolls clear of it.
+    await dockSettled(page);
     const before = await dockTop();
     await page.locator(".cashier-award-now").click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
+    await dockSettled(page);
     expect(Math.abs(await dockTop() - before)).toBeLessThanOrEqual(4);
     await page.evaluate(() => new Promise(done => { window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }); requestAnimationFrame(() => requestAnimationFrame(done)); }));
     const clear = await page.evaluate(() => {
@@ -338,12 +347,14 @@ test.describe("cashier on phones", () => {
     await page.getByRole("button", { name: "Karte öffnen", exact: true }).click();
     await expect(page.locator(".cashier-award-now")).toBeVisible();
     const dock = () => page.evaluate(() => document.querySelector("[data-dock]")!.getBoundingClientRect().toJSON() as DOMRect);
+    await dockSettled(page);
     const open = await dock();
     expect(await page.evaluate(() => Math.round(document.querySelector(".quantity-row button")!.getBoundingClientRect().top - document.querySelector("[data-dock]")!.getBoundingClientRect().top))).toBeGreaterThanOrEqual(24);
     // A one-row goal (3) keeps its own height: the typed note stays in view above the dock.
     expect(await page.evaluate(() => document.querySelector(".cashier-locator-note")!.getBoundingClientRect().bottom)).toBeLessThanOrEqual(open.top);
     await page.locator(".cashier-award-now").click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
+    await dockSettled(page);
     expect(Math.abs((await dock()).top - open.top)).toBeLessThanOrEqual(4); // 2.625 DPR rounding
     // The owner's „Rückgängig“ stands beside the field, both inside the dock's 16 px side inset; the field's placeholder
     // shortens beside it and its name keeps the full words.
@@ -382,11 +393,13 @@ test.describe("cashier on phones", () => {
         dock: document.querySelector("[data-dock]")!.getBoundingClientRect().top,
         note: document.querySelector(".cashier-locator-note")?.getBoundingClientRect().bottom ?? 0,
       }));
+      await dockSettled(page);
       const open = await at();
       expect(open.note, `balance ${balance}`).toBeGreaterThan(0);
       expect(open.note, `balance ${balance}`).toBeLessThanOrEqual(open.dock);
       await page.locator(".cashier-award-now").click();
       await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
+      await dockSettled(page);
       expect(Math.abs((await at()).dock - open.dock), `balance ${balance}`).toBeLessThanOrEqual(4); // 2.625 DPR rounding
       expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight), `balance ${balance}: no page scroll`).toBeLessThanOrEqual(0);
     }
@@ -408,6 +421,7 @@ test.describe("cashier on phones", () => {
       const dock = document.querySelector("[data-dock]")!.getBoundingClientRect(), keys = document.querySelector(".quantity-row button")?.getBoundingClientRect();
       return { above: main.top - head.bottom, below: innerHeight - dock.bottom, follows: dock.top - main.bottom, inset: keys ? keys.top - dock.top : 0, dockTop: dock.top };
     });
+    await dockSettled(page);
     const open = await layout();
     expect(Math.abs(open.above - open.below), JSON.stringify(open)).toBeLessThanOrEqual(8);
     expect(open.above).toBeGreaterThan(0);
@@ -437,6 +451,7 @@ test.describe("cashier on phones", () => {
     await expect.poll(sides).toMatchObject({ left: 0, right: 0 });
     await page.locator(".cashier-award-now").click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
+    await dockSettled(page);
     expect(Math.abs((await layout()).dockTop - open.dockTop)).toBeLessThanOrEqual(4); // up to 3.5 px of rounding at 2.625 (0 at a ratio of 2)
   });
 
@@ -531,12 +546,14 @@ test.describe("cashier on phones", () => {
       await expect(page.locator(".cashier-status--pending")).toContainText("Auf dieser Karte wurde vor");
       await expect(page.locator(".cashier-award-now")).toBeVisible();
       const at = () => page.evaluate(() => ({ dock: Math.round(document.querySelector("[data-dock]")!.getBoundingClientRect().top), card: Math.round(document.querySelector(".card-result-head")!.getBoundingClientRect().top), notice: Math.round(document.querySelector(".cashier-notice-kept, .cashier-status--pending")!.getBoundingClientRect().height) }));
+      await dockSettled(page);
       const open = await at();
       // A tap, not Playwright's click: that first scrolls the sticky dock's button to its place in the page flow, which
       // a finger never does, and would move the card itself.
       await page.locator(".cashier-award-now").dispatchEvent("click");
       await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
       await expect(page.locator(".cashier-notice-kept")).toContainText("Auf dieser Karte wurde vor");
+      await dockSettled(page);
       const booked = await at();
       expect(Math.abs(booked.dock - open.dock), `${size.width}: ${JSON.stringify({ open, booked })}`).toBeLessThanOrEqual(4); // 2.625 DPR rounding
       expect(booked.card, `${size.width}: ${JSON.stringify({ open, booked })}`).toBe(open.card);

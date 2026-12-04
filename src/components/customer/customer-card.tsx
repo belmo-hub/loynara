@@ -65,6 +65,8 @@ export type CustomerCardProps = {
   locale?: "de" | "fr";
   /** The programme's last day (already formatted): stated first on the card, with what still works until then (ENG-075). */
   endsOn?: string;
+  /** „Nächster Termin“ and „Termin buchen“, under the code, Wallet and refresh, so nothing tappable above it moves when it opens (audit H1, Design 4 Dec); nothing while booking is off. */
+  booking?: ReactNode;
   /** Binding prompts and errors from the card page, shown right under the code (the code comes first at the counter). */
   notices?: ReactNode;
   /** ENG-100: changes waiting for their date, one line each under the card (W31, W45, W46, W58); a long new rule is
@@ -193,6 +195,17 @@ export function CustomerCard(props: CustomerCardProps) {
         <Button variant="quiet" size="sm" className={styles.refreshButton} icon={<RotateCw key={turn} size={20} className={turn ? styles.turn : undefined} />} onClick={() => { setTurn(turn + 1); props.onRefresh?.(); }} loading={props.refreshing}>{props.refreshing ? t.refreshing : t.refresh}</Button>
         {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
       </div> : null}
+      {props.booking}
+
+      {/* What the visit brought comes before any ask (sales review 12, Design 3 Dec): card, „Letzte Aktivität“, then the notices. */}
+      <Section name="activity" title={t.activity} className="customer-activity">
+        {activity.length ? <div className={`${mix.panel} ${styles.activity}`}>
+          <ul className={`customer-activity-list ${styles.list} ${styles.activityRows}`}>{activity.slice(0, ACTIVITY_ROWS).map(activityRow)}</ul>
+          {/* The later rows open in place under the first three (Disclosure). */}
+          {allActivity ? <div className={styles.activityMore}><ul className={`${styles.list} ${styles.activityRows}`}>{activity.slice(ACTIVITY_ROWS).map(activityRow)}</ul></div> : null}
+          {activity.length > ACTIVITY_ROWS && !allActivity ? <button type="button" className={`${mix.more} ${styles.showAll}`} onClick={() => setAllActivity(true)}>{t.showAll}</button> : null}
+        </div> : <p className={`${mix.panel} ${mix.pad} ${styles.muted}`}>{t.activityEmpty}</p>}
+      </Section>
 
       {notices}
       {props.referral}
@@ -225,15 +238,6 @@ export function CustomerCard(props: CustomerCardProps) {
       </Section> : null}
 
       {reviewUrl ? <p className={styles.links}><a href={reviewUrl} target="_blank" rel="noopener noreferrer">{t.review}</a></p> : null}
-
-      <Section name="activity" title={t.activity} className="customer-activity">
-        {activity.length ? <div className={`${mix.panel} ${styles.activity}`}>
-          <ul className={`customer-activity-list ${styles.list} ${styles.activityRows}`}>{activity.slice(0, ACTIVITY_ROWS).map(activityRow)}</ul>
-          {/* The later rows open in place under the first three (Disclosure). */}
-          {allActivity ? <div className={styles.activityMore}><ul className={`${styles.list} ${styles.activityRows}`}>{activity.slice(ACTIVITY_ROWS).map(activityRow)}</ul></div> : null}
-          {activity.length > ACTIVITY_ROWS && !allActivity ? <button type="button" className={`${mix.more} ${styles.showAll}`} onClick={() => setAllActivity(true)}>{t.showAll}</button> : null}
-        </div> : <p className={`${mix.panel} ${mix.pad} ${styles.muted}`}>{t.activityEmpty}</p>}
-      </Section>
 
       {contactPanel}
 

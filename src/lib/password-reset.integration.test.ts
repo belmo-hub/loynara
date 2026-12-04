@@ -64,6 +64,11 @@ it("mails a confirmed owner a one-hour link in fixed words; the link sets the pa
   expect(mail.body).not.toMatch(/[?&]token=/);
   const token = /http:\/\/localhost:3000\/reset-password#token=([\w-]+)\n/.exec(mail.body)?.[1];
   expect(token).toBeDefined();
+  const link = `http://localhost:3000/reset-password#token=${token}`;
+  expect(mail.html).toContain(`href="${link}"`);
+  expect(mail.html).toContain(`>${link}</a>`);
+  expect(mail.html).toMatch(/>\s*Neues Passwort festlegen\s*</);
+  expect(mail.html).not.toMatch(/evil|Synthetic owner|[?&]amp;token=/);
   const [row] = (await pool.query(`SELECT "expiresAt" FROM verification WHERE identifier = $1`, [`reset-password:${token}`])).rows;
   expect(row.expiresAt.getTime() - Date.now()).toBeLessThanOrEqual(3600_000);
   expect((await post("/sign-in/email", { email, password })).status).toBe(200);

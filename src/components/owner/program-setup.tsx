@@ -5,7 +5,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BadgePlus, ChevronLeft, Coins, Gift, ReceiptText, ScrollText, Stamp, Store, Users } from "lucide-react";
 import { ClientApiError, imageToDataUrl, postJson } from "@/components/client-api";
-import { purchaseRuleSentence } from "@/lib/points";
+import { parsePurchaseAmountMinor, purchaseRuleSentence } from "@/lib/points";
+import { AVERAGE_VISIT_SPEND_MAX_MINOR, SPEND_COPY } from "@/lib/spend-copy";
 import { keepUnits, withUnit } from "@/lib/units";
 import { almostGap, winbackBonusMax } from "@/lib/wallet-message-rules";
 import { setupExtras, setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
@@ -55,6 +56,12 @@ export function ProgramSetup() {
   const [amount, setAmount] = useState("");
   // The proposal (D1/D2): Startbonus 1 Stempel or 10 Punkte, the reminder and win-back on. `bonus` null: the proposal.
   const [extra, setExtra] = useState({ bonus: null as number | null, almost: true, winback: true });
+  // Setup step 3, stamp cards only (sales review 8; Design's exception to one question per step, 3 Dec): the average bon
+  // for the revenue estimate. Optional: empty is skipped, only an unreadable amount stops „Weiter“.
+  const [bon, setBon] = useState("");
+  let bonMinor: number | null | undefined = null; // undefined: not an amount the estimate can use
+  if (bon.trim()) { try { bonMinor = parsePurchaseAmountMinor(bon); } catch { bonMinor = undefined; } if (bonMinor && bonMinor > AVERAGE_VISIT_SPEND_MAX_MINOR) bonMinor = undefined; }
+  const askBon = f.type === "stamp";
   const set = (patch: Partial<typeof f>) => setF(current => ({ ...current, ...patch }));
   // Checked when picked (ENG-135): a file the server would refuse says so here, not after the last step.
   // A later pick wins over a slower earlier read.
@@ -78,7 +85,7 @@ export function ProgramSetup() {
   const problems: Array<Record<string, string>> = [
     { businessName: f.businessName.trim().length < 2 ? "Bitte den Geschäftsnamen eingeben." : "", city: f.city.trim().length < 2 ? "Bitte die Stadt eingeben." : "" },
     { rate: rateValid ? "" : `Gib eine ganze Zahl von 1 bis ${MAX_POINTS_PER_CURRENCY_UNIT} ein.`, rules: !extras && rulesText.trim().length < 10 ? SHORT_RULE : "" },
-    { rewardName: !f.rewardName.trim() ? REWARD_NAME_MISSING : f.rewardName.trim().length < 2 ? SHORT_NAME : "", cost: cost === null ? WHOLE_NUMBER : "" },
+    { rewardName: !f.rewardName.trim() ? REWARD_NAME_MISSING : f.rewardName.trim().length < 2 ? SHORT_NAME : "", cost: cost === null ? WHOLE_NUMBER : "", bon: askBon && bonMinor === undefined ? SPEND_COPY.averageError : "" },
     {},
     { brandColor: HEX.test(f.brandColor) ? "" : "Bitte einen Farbwert wie #1F4A3A eingeben.", logo: f.logoError, ...reviewValidation.problems },
   ];
@@ -139,6 +146,7 @@ export function ProgramSetup() {
         ...location,
         brandColor: f.brandColor, effectiveDate: f.date, logoData: f.logoData,
         extras: extrasPayload,
+        ...(askBon && bonMinor ? { averageVisitSpendMinor: bonMinor } : {}),
       });
       if (!await owner.refresh()) throw new Error("Die Einrichtung konnte noch nicht geladen werden. Sie kann bereits gespeichert sein. Bitte prüfe den gespeicherten Stand, bevor du erneut startest.");
       router.replace("/merchant");
@@ -217,6 +225,16 @@ export function ProgramSetup() {
             {err("cost") ? <FieldError id="su-cost-error">{err("cost")}</FieldError> : sample && <p id="su-cost-hint" className="ow-hint">Beispielwert aus der Branchenauswahl. Bitte prüfe ihn für dein Geschäft.</p>}
             {(minSpend !== null || noMinSpendNote(f.type)) && <p className="ow-hint" role="status" aria-live="polite">{minSpend !== null ? <>Mindestumsatz: <strong>{euro(minSpend, currency)}</strong>. {MIN_SPEND_LABEL}</> : `${noMinSpendNote(f.type)}.`}</p>}
           </div>
+          {askBon && <div className="ow-field ow-qpanel ow-qafter">
+            <label htmlFor="su-bon">Durchschnittsbon pro Buchung (optional)</label>
+            <span className="ow-qmoney">
+              <input id="su-bon" className="ow-input" inputMode="decimal" autoComplete="off" value={bon} placeholder="12,50" onChange={event => setBon(event.target.value.replace(/[^0-9,.]/g, ""))}
+                aria-invalid={Boolean(err("bon")) || undefined} aria-describedby={err("bon") ? "su-bon-error su-bon-hint" : "su-bon-hint"} />
+              <span aria-hidden="true">€</span>
+            </span>
+            <FieldError id="su-bon-error">{err("bon")}</FieldError>
+            <p id="su-bon-hint" className="ow-hint">Was ein Kunde bei dir im Schnitt pro Einkauf ausgibt. Nur für die Umsatzschätzung. Du kannst es später ändern.</p>
+          </div>}
         </>}
         {step === 3 && <>
           {bonusOptions.length > 1 && <div className="ow-qpanel ow-stack">

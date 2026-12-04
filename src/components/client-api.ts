@@ -125,6 +125,8 @@ export type MeResponse = {
   /** False on the production deployment (pilot policy); absent is treated as false. */
   tapAutomaticAllowed?: boolean;
   /** Merchant surfaces withheld on the real production deployment (see lib/pilot-surfaces). Absent means none. */
+  /** Promotional e-mail can go out on this deployment (a campaign draft is offered only then). */
+  promotionalEmail?: boolean;
   hiddenSurfaces?: Array<"billing" | "campaigns" | "automations" | "audiences" | "walletPreviews" | "cardLogo" | "nfc" | "cancellation" | "revenue" | "shopSearch">;
   tapCooldownSeconds?: number | null;
   /** Extra stamps or points with a card's first staff-confirmed award; 0 = off. */
@@ -154,6 +156,8 @@ export type MeResponse = {
   levelGoldPerk?: string;
   /** Last day of the programme (YYYY-MM-DD) once the owner has asked to end it, else null. */
   cancellationEndDate?: string | null;
+  /** Owner only, before a cancellation: the end a request made now would record. */
+  cancellationPlannedEnd?: { endDate: string; nextMonth: boolean } | null;
   /** True once the operator has confirmed the end date; before that it is provisional. */
   cancellationConfirmed?: boolean;
   rewardTitle: string;
@@ -167,6 +171,8 @@ export type MeResponse = {
 export type EndedAccountResponse = { userId: string; tenantId: string; publicBaseUrl: string; programEnded: { role: "owner" | "manager" | "cashier"; businessName: string; endedOn: string; exportUntil: string; exportOpen: boolean } };
 
 export type PublicProgram = {
+  /** A confirmed programme end (YYYY-MM-DD). */
+  endsOn?: string;
   businessName: string;
   locationName: string;
   programName: string;

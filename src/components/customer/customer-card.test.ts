@@ -358,14 +358,44 @@ describe("ladder names by need, the goal first (Design rounds 2 and 3)", () => {
 });
 
 describe("ENG-130 placement kept by the rebuild (Reviewer N-2)", () => {
-  it("puts the saved line above the card and the notices (the moved-up consent panel) right under it", () => {
+  it("puts the saved line above the card, „Letzte Aktivität“ under it, then the notices (the consent panel)", () => {
     const out = renderToStaticMarkup(h(CustomerCard, { ...base, walletSaved: true, notices: h("section", { id: "consent-panel" }) }));
     const saved = out.indexOf("In Apple Wallet gespeichert"), cardAt = out.indexOf('class="customer-card '), panel = out.indexOf('id="consent-panel"');
     expect(saved).toBeGreaterThan(-1);
     expect(saved).toBeLessThan(cardAt);
     expect(cardAt).toBeLessThan(panel);
-    // Nothing but the card's own band and refresh row sits between the card and the panel.
-    expect(out.slice(cardAt, panel)).not.toMatch(/customer-(notes|rewards|activity|more)-title/);
+    // Between the card and the panel only „Letzte Aktivität“: what the visit brought comes before the ask (sales review 12, Design 3 Dec).
+    expect(out.slice(cardAt, panel)).not.toMatch(/customer-(notes|rewards|more)-title/);
+    expect(out.indexOf("customer-activity-title")).toBeGreaterThan(cardAt);
+    expect(out.indexOf("customer-activity-title")).toBeLessThan(panel);
+  });
+});
+
+describe("the booking entry under the code (audit H1, booking design §5)", () => {
+  it("puts the Termin block after the code, Wallet and refresh, before „Letzte Aktivität“ and the notices", () => {
+    const out = renderToStaticMarkup(h(CustomerCard, { ...base, qrSrc: "/qr.png", onAppleWallet: () => {}, onRefresh: () => {}, booking: h("section", { id: "termin" }), notices: h("section", { id: "consent-panel" }) }));
+    const order = ["customer-qr-panel", "wallet-add--apple", "Karte aktualisieren", 'id="termin"', "customer-activity-title", 'id="consent-panel"'].map(text => out.indexOf(text));
+    expect(order.every(index => index > -1)).toBe(true);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+  it("leaves a card without booking exactly as it was", () => {
+    expect(renderToStaticMarkup(h(CustomerCard, { ...base, booking: null }))).toBe(renderToStaticMarkup(h(CustomerCard, base)));
+  });
+  it("is fed from the card page's booking slot, not from the notices", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/card-client.tsx", "utf8");
+    const notices = source.slice(source.indexOf("const notices = <>"), source.indexOf("</>;", source.indexOf("const notices = <>")));
+    expect(notices).not.toContain("<CardBooking");
+    expect(source).toContain("booking={<CardBooking token={token} />}");
+  });
+});
+
+describe("the guest's asks after a booking (sales review 12)", () => {
+  it("lists the e-mail panels first and the private-link notice after them, its button still an explicit click", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/card-client.tsx", "utf8");
+    const at = (needle: string) => { const index = source.indexOf(needle); expect(index).toBeGreaterThan(-1); return index; };
+    expect(at("<EmailOffer ")).toBeLessThan(at("<Reveal open={authenticationRequired}"));
+    expect(at("<CardWalletMessages token={token} expiry={expiry} timeZone={shop.timeZone} onShown")).toBeLessThan(at("<Reveal open={authenticationRequired}"));
+    expect(source).toContain("onClick={() => void bindBrowser({ authenticate: true })}>Karte auf diesem Gerät speichern</Button>");
   });
 });
 

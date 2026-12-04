@@ -14,7 +14,7 @@ import { SwitchRow } from "@/components/owner/question-form";
 import { useLoad } from "@/components/owner/use-load";
 import { readReturn, writeReturn } from "@/components/owner/program-list";
 import { FooterPreview, SENDER_ANCHOR, SENDER_LIST, senderOf, senderOffered, senderStatus } from "@/components/owner/sender";
-import { senderHref, type SenderQuestion } from "@/components/owner/sender-routes";
+import { senderChip, senderHref, type SenderQuestion } from "@/components/owner/sender-routes";
 import type { MeResponse } from "@/components/client-api";
 import type { SenderPart } from "@/lib/sender-details";
 
@@ -73,7 +73,7 @@ function WeeklyReport() {
 }
 
 /**
- * Absender deiner E-Mails (ENG-164, A01/A02/A15): a row per part with its value or „Fehlt“, then #67's note, or the footer
+ * Absender deiner E-Mails (ENG-164, A01/A02/A15): a row per part with its value or „Offen“, then #67's note, or the footer
  * preview once every location and the business are complete (on a phone here; beside the rows from 1024 px). A location's
  * part missing elsewhere names that location and opens its screen, never switching the active location.
  */
@@ -91,8 +91,9 @@ function SenderRows({ me, locations, active }: { me: MeResponse; locations: Owne
   /** The row's target and its chip: the active location first, else the first other location lacking the part. */
   const open = (question: SenderQuestion, ...parts: SenderPart[]) => {
     const lacking = parts.flatMap(part => status.lacking(part)).filter((location, index, all) => all.findIndex(other => other.id === location.id) === index);
-    if (!lacking.length || lacking.some(location => location.id === active.id)) return { href: senderHref(question), chip: lacking.length ? { label: "Fehlt", warn: true } : undefined };
-    return { href: `${senderHref(question)}?standort=${encodeURIComponent(lacking[0].id)}`, chip: { label: lacking.length === 1 ? `Fehlt für ${lacking[0].name}` : `Fehlt an ${lacking.length} Standorten`, warn: true } };
+    const chip = senderChip(lacking, active.id);
+    if (!lacking.length || lacking.some(location => location.id === active.id)) return { href: senderHref(question), chip };
+    return { href: `${senderHref(question)}?standort=${encodeURIComponent(lacking[0].id)}`, chip };
   };
   const address = open("anschrift", "address"), contact = open("kontakt", "contact"), representative = open("vertretung", "representative"), registerRow = open("register", "registerCourt", "registerNumber");
   const register = [values.legalForm, values.registerNumber, values.vatId].filter(Boolean).join(" · ");

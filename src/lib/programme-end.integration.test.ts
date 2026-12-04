@@ -7,15 +7,15 @@ import { award, redeem, reverseEntry } from "./loyalty";
 import { DerivedTapKeyProvider, deriveTagKeys, parseMaster } from "./nfc-keys";
 import { sdmFor } from "./nfc-test-support";
 import { processSecureTap } from "./secure-tap";
-import { enroll, getCard, getMerchantContext } from "./product";
+import { enroll, getCard, getMerchantContext, getPublicProgram } from "./product";
 import { addStaff, nfcFixture } from "./nfc-test-db";
 import { endDueProgrammes, endedCardShop, endProgramme, operatorProgramme, PROGRAMME_END_ACTOR, programmeEnded, requestCancellation, withdrawCancellation } from "./programme-end";
 import { GET as exportGet } from "@/app/api/card/[token]/export/route";
 import { assertExportOpen, endedAccount, exportWindow } from "./programme-end";
 import { getMerchantCsv, getMerchantExport } from "./export";
 import { updateProgramExtras } from "./product";
-import { germanDate, lastDayOfBerlinMonth } from "./programme-end-date";
 import { POST as cancelPost } from "@/app/api/merchant/program/cancel/route";
+import { plannedCancellationEnd } from "./contract-end";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Dedicated synthetic database required");
 
@@ -50,26 +50,30 @@ async function shop() {
 }
 const programme = async (id: string) => (await db.select().from(programs).where(eq(programs.id, id)))[0];
 
-describe("end date", () => {
-  it("is the last Berlin day of the month, across the year end and the time-zone offset", () => {
-    expect(lastDayOfBerlinMonth(at("2026-10-10T10:00:00Z"))).toBe("2026-10-31");
-    expect(lastDayOfBerlinMonth(at("2026-02-10T10:00:00Z"))).toBe("2026-02-28");
-    expect(lastDayOfBerlinMonth(at("2026-12-31T23:30:00Z"))).toBe("2027-01-31"); // already 1 January in Berlin
-    expect(lastDayOfBerlinMonth(at("2026-10-31T22:30:00Z"))).toBe("2026-10-31"); // 23:30 on the 31st in Berlin
-    expect(lastDayOfBerlinMonth(at("2026-10-31T23:30:00Z"))).toBe("2026-11-30"); // 00:30 on 1 November in Berlin
-    expect(germanDate("2026-10-31")).toBe("31.10.2026");
-  });
-});
-
 describe("owner request and withdrawal", () => {
+  it("the confirm page's date is the date the request records, on the shop's own billing day (Design FC1, sales review 14)", async () => {
+    const f = await shop();
+    // Go-live on the 22nd: billing months end on the 21st, not on the calendar month's last day.
+    await pool.query("UPDATE tenants SET created_at = '2026-01-22T09:00:00Z' WHERE id = $1", [f.tenant.id]);
+    const now = at("2026-12-01T10:00:00Z");
+    expect(await plannedCancellationEnd(f.tenant.id, now)).toEqual({ endDate: "2026-12-21", nextMonth: false });
+    expect(await plannedCancellationEnd(f.tenant.id, at("2026-12-10T10:00:00Z"))).toEqual({ endDate: "2027-01-21", nextMonth: true });
+    // The request day is the Berlin day: 23:30 UTC on 7 Dec is already the 8th, one day short of the 14 days' notice.
+    expect(await plannedCancellationEnd(f.tenant.id, at("2026-12-07T23:30:00Z"))).toEqual({ endDate: "2027-01-21", nextMonth: true });
+    expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-12-21", confirmed: true });
+  });
+
   it("records the end date, keeps it when repeated, and lets the owner withdraw", async () => {
     const f = await shop();
     const now = at("2026-10-10T10:00:00Z");
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: "2026-10-31", confirmed: true });
+    // The join page names the confirmed date (sales review 14), and drops it once withdrawn.
+    expect((await getPublicProgram(f.program.slug)).endsOn).toBe("2026-10-31");
     expect(await requestCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now: at("2026-10-22T10:00:00Z") })).toEqual({ endDate: "2026-10-31", confirmed: true });
     expect((await programme(f.program.id)).cancellationEndDate).toBe("2026-10-31");
     expect(await withdrawCancellation({ actorUserId: f.userId, programSlug: f.program.slug, now })).toEqual({ endDate: null });
     expect((await programme(f.program.id)).cancellationEndDate).toBeNull();
+    expect((await getPublicProgram(f.program.slug)).endsOn).toBeUndefined();
   });
 
   it("moves the end to the next month under the minimum notice, keeps it when repeated, and the owner can still withdraw", async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate } from "./booking-format";
+import { attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
 
 describe("booking display helpers", () => {
   it("formats in the shop's zone, across the DST change", () => {
@@ -22,5 +22,11 @@ describe("booking display helpers", () => {
 
   it("makes a key the booking route accepts", () => {
     expect(attemptKey()).toMatch(/^[0-9a-f-]{32,36}$/);
+  });
+
+  it("states the late-booking rule forward, with no date", () => {
+    expect(lateBooking(2)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz im Geschäft an.");
+    expect(lateBooking(0)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.");
+    for (const line of [lateBooking(2), lateBooking(0)]) expect(line).not.toMatch(/\d/);
   });
 });

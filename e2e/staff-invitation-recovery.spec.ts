@@ -23,9 +23,12 @@ async function fixture(browser: Browser, baseURL: string | undefined, width: num
   const page = await context.newPage(); await page.goto("/merchant/staff/invite");
   const section = page.locator("#ow-main form");
   const email = section.getByLabel("E-Mail-Adresse", { exact: true }), role = section.getByRole("radio", { name: /^Leitung/ });
+  // The radio is visually hidden inside its row (Choices): pick the row as a person does, scrolled to the middle so the
+  // pinned „Einladungslink erstellen“ on a phone cannot cover it. check() on the input itself never lands.
+  const pickRole = async () => { const row = section.locator("label.ow-qchoice").filter({ has: section.page().locator("input[value=manager]") }); await row.evaluate(el => el.scrollIntoView({ block: "center" })); await row.click(); await expect(role).toBeChecked(); };
   const submit = section.getByRole("button", { name: "Einladungslink erstellen", exact: true });
   await expect(submit).toBeEnabled();
-  return { context, page, section, email, role, submit };
+  return { context, page, section, email, role, submit, pickRole };
 }
 async function rows(email: string) {
   return (await pool.query("SELECT id,tenant_id,location_id,invited_email,role,invited_by_user_id,accepted_at,revoked_at,expires_at FROM staff_invites WHERE tenant_id=$1 AND invited_email=$2", [merchant.tenantId, email])).rows;
@@ -37,7 +40,7 @@ async function audits(email: string) {
 test("mobile definitive audit-write failure rolls back invitation, retains valid form and allows one explicit recovery", async ({ browser, baseURL }) => {
   const f = await fixture(browser, baseURL, 375), address = `${randomUUID()}@example.test`, trigger = "synthetic_invite_084_failure";
   try {
-    await f.email.fill(address); await f.role.check();
+    await f.email.fill(address); await f.pickRole();
     const actor = ownerId.replaceAll("'", "''");
     await pool.query(`CREATE FUNCTION ${trigger}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'Synthetic invitation audit failure'; END $$;
       CREATE TRIGGER ${trigger} BEFORE INSERT ON staff_audit_events FOR EACH ROW WHEN (NEW.actor_user_id = '${actor}' AND NEW.action = 'invite_created') EXECUTE FUNCTION ${trigger}();`);
@@ -47,7 +50,9 @@ test("mobile definitive audit-write failure rolls back invitation, retains valid
     await expect(f.email).toHaveValue(address); await expect(f.role).toBeChecked();
     await expect(f.section.getByRole("status")).toHaveCount(0); expect(await rows(address)).toEqual([]); expect(await audits(address)).toEqual([]);
     await pool.query(`DROP TRIGGER ${trigger} ON staff_audit_events; DROP FUNCTION ${trigger}();`);
-    await f.submit.click(); await expect(f.section.getByRole("status")).toContainText(`Einladung für ${address}`);
+    await f.submit.click(); await expect(f.page.getByText(`Für ${address}.`, { exact: false })).toBeVisible();
+    // The link replaces the form (sales review 11); the next person starts from an empty field.
+    await f.page.getByRole("button", { name: "Weitere Person einladen", exact: true }).click();
     await expect(f.email).toHaveValue("");
     expect(await rows(address)).toHaveLength(1); expect(await audits(address)).toEqual([{ action: "invite_created", actor_user_id: ownerId, role: "manager", location_id: merchant.locationId }]);
     expect((await rows(address))[0]).toMatchObject({ tenant_id: merchant.tenantId, location_id: merchant.locationId, invited_by_user_id: ownerId, role: "manager", accepted_at: null, revoked_at: null });
@@ -66,11 +71,13 @@ test("desktop older invitation acknowledgment cannot clear a newer email and rol
       await route.fulfill({ response });
     });
     await f.email.fill(first); await f.submit.click(); await started;
-    await f.email.fill(next); await f.role.check(); await expect(f.submit).toBeDisabled(); release();
-    await expect(f.section.getByRole("status")).toContainText(`Einladung für ${first}`);
+    await f.email.fill(next); await f.pickRole(); await expect(f.submit).toBeDisabled(); release();
+    await expect(f.page.getByText(`Für ${first}.`, { exact: false })).toBeVisible();
+    // The newer draft waits behind „Weitere Person einladen“, untouched.
+    await f.page.getByRole("button", { name: "Weitere Person einladen", exact: true }).click();
     await expect(f.email).toHaveValue(next); await expect(f.role).toBeChecked();
     await expect(f.submit).toBeEnabled(); expect(payloads).toHaveLength(1);
-    await f.submit.click(); await expect(f.section.getByRole("status")).toContainText(`Einladung für ${next}`);
+    await f.submit.click(); await expect(f.page.getByText(`Für ${next}.`, { exact: false })).toBeVisible();
     expect(payloads).toHaveLength(2); expect(payloads[0]).toMatchObject({ email: first, role: "cashier", locationId: merchant.locationId }); expect(payloads[1]).toMatchObject({ email: next, role: "manager", locationId: merchant.locationId });
     expect(await rows(first)).toHaveLength(1); expect(await rows(next)).toHaveLength(1); expect(await audits(first)).toHaveLength(1); expect(await audits(next)).toHaveLength(1);
   } finally { release(); await f.context.close(); }
@@ -82,7 +89,7 @@ test("lost committed invitation response is unconfirmed, preserves inputs and re
   try {
     const baseline = Number((await pool.query("SELECT count(*) AS count FROM staff_audit_events WHERE tenant_id=$1", [merchant.tenantId])).rows[0].count);
     await f.page.route("**/api/staff/invite", async route => { requests++; const response = await route.fetch(); expect(response.status()).toBe(201); expect(await rows(address)).toHaveLength(1); expect(await audits(address)).toHaveLength(1); await route.abort("aborted"); });
-    await f.email.fill(address); await f.role.check(); await f.submit.click();
+    await f.email.fill(address); await f.pickRole(); await f.submit.click();
     await expect(f.page.locator('.ow-notice[role="alert"]')).toContainText("nicht bestätigt");
     await expect(f.email).toHaveValue(address); await expect(f.role).toBeChecked();
     await expect(f.section.getByRole("status")).toHaveCount(0); await expect(f.submit).toBeEnabled();

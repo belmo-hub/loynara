@@ -70,6 +70,48 @@ describe("owner-only merchant analytics", () => {
     expect(JSON.stringify(report)).not.toContain(first.scanCode);
   });
 
+  it("opens Ergebnisse 14 Berlin days after the first booking with 20 confirmed bookings, counted over all time (sales review 13)", async () => {
+    const ownerId = await user();
+    const shop = await merchant(ownerId, "Synthetic Gate");
+    const other = await merchant(await user(), "Synthetic Gate Other");
+    const card = await enroll({ slug: shop.programSlug, acceptedTerms: true });
+    const foreign = await enroll({ slug: other.programSlug, acceptedTerms: true });
+    const gate = async (asOf: Date) => (await getMerchantAnalytics(ownerId, { windowDays: 30, asOf })).gate;
+    // Without a booking the days have not started.
+    expect(await gate(new Date(Date.now() + 1000))).toMatchObject({ open: false, bookings: 0, needed: 20, days: 14, opensOn: null });
+    const book = (membershipId: string, userId = ownerId, locationId = shop.locationId) => award({ userId, locationId, membershipId, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() });
+    for (let i = 0; i < 19; i++) await book(card.id);
+    const undone = await book(card.id);
+    await reverseEntry({ userId: ownerId, locationId: shop.locationId, entryId: undone.entryId, reason: "Synthetic correction", idempotencyKey: randomUUID(), requestId: randomUUID() });
+    const [{ ownerB }] = (await pool.query(`SELECT user_id AS "ownerB" FROM staff_roles WHERE tenant_id = $1 AND role = 'owner'`, [other.tenantId])).rows;
+    for (let i = 0; i < 5; i++) await book(foreign.id, ownerB, other.locationId);
+    // A referral bonus is a ledger award but not a booking (Reviewer N-1): it must not make the 20th.
+    await db.insert(ledgerEntries).values({ tenantId: shop.tenantId, locationId: shop.locationId, membershipId: card.id, delta: 1, kind: "award", source: "referral_bonus", actorUserId: ownerId, requestId: randomUUID(), idempotencyKey: randomUUID() });
+    const later = new Date(Date.now() + 15 * 86_400_000);
+    // 19 counted (the corrected one and the referral bonus are not), the other shop's bookings are not ours: still closed after 15 days.
+    expect(await gate(later)).toMatchObject({ open: false, bookings: 19 });
+    await book(card.id);
+    const now = await gate(new Date(Date.now() + 1000));
+    expect(now).toMatchObject({ open: false, bookings: 20 });
+    expect(now.opensOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(await gate(later)).toMatchObject({ open: true, bookings: 20 });
+    // Bookings older than the 90-day window still count.
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 90, asOf: new Date(Date.now() + 120 * 86_400_000) })).gate).toMatchObject({ open: true, bookings: 20 });
+  });
+
+  it("keeps Ergebnisse open once it has opened, even when a correction takes a booking back (Design, 3 Dec)", async () => {
+    const ownerId = await user();
+    const shop = await merchant(ownerId, "Synthetic Gate Once");
+    const card = await enroll({ slug: shop.programSlug, acceptedTerms: true });
+    // Twenty bookings 20 days ago: the ledger only grows, so the past is written as new rows with their own time.
+    const past = new Date(Date.now() - 20 * 86_400_000);
+    const rows = await db.insert(ledgerEntries).values(Array.from({ length: 20 }, () => ({ tenantId: shop.tenantId, locationId: shop.locationId, membershipId: card.id, delta: 1, kind: "award", actorUserId: ownerId, requestId: randomUUID(), idempotencyKey: randomUUID(), createdAt: past }))).returning({ id: ledgerEntries.id });
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 30, asOf: new Date(Date.now() + 1000) })).gate).toMatchObject({ open: true, bookings: 20 });
+    // The correction row as reverseEntry writes it (these rows bypassed the card balance, so reverseEntry itself refuses).
+    await db.insert(ledgerEntries).values({ tenantId: shop.tenantId, locationId: shop.locationId, membershipId: card.id, delta: -1, kind: "reversal", source: "staff_correction", actorUserId: ownerId, requestId: randomUUID(), idempotencyKey: randomUUID(), reason: "Synthetic correction", reversalOfId: rows[0].id });
+    expect((await getMerchantAnalytics(ownerId, { windowDays: 30, asOf: new Date(Date.now() + 1000) })).gate).toMatchObject({ open: true, bookings: 19 });
+  });
+
   it("applies the selected rolling window and tenant scope and denies non-owners or revoked owners", async () => {
     const ownerA = await user();
     const ownerB = await user();

@@ -160,3 +160,11 @@ const lastFreeOf = (facts: ContractFacts) => facts.lastFreeDay ?? facts.lastDay;
 /** „Text für deine Kunden“ (live since #84): the owner hangs it at the till; we never write to customers. */
 export const customerText = (unit: "Stempel" | "Punkte", endDate: string) =>
   `Unsere ${unit}karte läuft noch bis einschließlich ${day(endDate)}. Bis dahin kannst du weiter sammeln und Prämien einlösen. Danach geht das nicht mehr.`;
+
+/** The end a cancellation made now would record (the same rule as programme-end's request), for the owner's confirm page (Design FC1). */
+export async function plannedCancellationEnd(tenantId: string, now = new Date()) {
+  const basis = await contractBasis(tenantId);
+  if (!basis) return null;
+  const { endDate, late } = noticeEnd({ requestDay: berlinDay(now), anchorDay: basis.anchorDay, lastFreeDay: basis.lastFreeDay });
+  return { endDate, nextMonth: late !== null };
+}

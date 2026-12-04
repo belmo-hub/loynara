@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, request as apiRequest, test, type BrowserContext, type Page } from "@playwright/test";
 import QRCode from "qrcode";
 import { signUp } from "./support/sign-up";
+import { dockSettled } from "./support/dock";
 
 /**
  * The fast counter: the camera stays on between customers and one tap books a stamp. The camera is a synthetic canvas
@@ -143,6 +144,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await page.waitForTimeout(2_500);
     await show(page, first.scanCode);
     await expect(page.getByRole("heading", { name: first.cardLocator })).toBeVisible();
+    await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
 
@@ -160,6 +162,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
     await page.getByRole("button", { name: "Ja, vergeben" }).press("Enter");
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
+    await expect(page.locator(".cashier-notice-kept strong")).toHaveText("Schon gebucht");
     // Confirmed from the keyboard, focus stays in the page (the opener is busy or gone), never on <body>.
     expect(await page.evaluate(() => document.activeElement?.tagName)).not.toBe("BODY");
     expect(await balanceOf(url, first.cardToken)).toBe(3);
@@ -194,6 +197,8 @@ test("scan path: the booking that reaches the goal keeps the dock's edge and the
     await show(page, card.scanCode);
     await expect(page.locator(".cashier-award-now")).toBeVisible();
     const dockTop = () => page.evaluate(() => document.querySelector("[data-dock]")!.getBoundingClientRect().top);
+    // Right after the card opens the dock is still settling: read it once it stands still (as in cashier.mobile).
+    await dockSettled(page);
     const before = await dockTop();
     await show(page, null);
     await page.locator(".cashier-award-now").click();
@@ -202,6 +207,7 @@ test("scan path: the booking that reaches the goal keeps the dock's edge and the
     // No code field on the scan path; the hint takes the ready line's place.
     await expect(booked.locator("#cashier-code")).toHaveCount(0);
     await expect(booked).not.toContainText("Bereit für die nächste Karte");
+    await dockSettled(page);
     expect(Math.abs(await dockTop() - before)).toBeLessThanOrEqual(1);
     const badge = await page.evaluate(() => Math.round(document.querySelector(".cashier-booked [aria-hidden='true'] svg")!.closest("span")!.getBoundingClientRect().top - document.querySelector("[data-dock]")!.getBoundingClientRect().top));
     expect(badge).toBeGreaterThanOrEqual(16);
@@ -227,10 +233,13 @@ test("scan path, two rewards and none ready: the open dock holds the booked stac
     await expect(page.locator(".reward-action-list button")).toHaveCount(2);
     const dockTop = () => page.evaluate(() => document.querySelector("[data-dock]")!.getBoundingClientRect().top);
     expect(await page.evaluate(() => Math.round(document.querySelector(".quantity-row button")!.getBoundingClientRect().top - document.querySelector("[data-dock]")!.getBoundingClientRect().top))).toBeGreaterThanOrEqual(24);
+    // Right after the card opens the dock is still settling: read it once it stands still (as in cashier.mobile).
+    await dockSettled(page);
     const before = await dockTop();
     await show(page, null);
     await page.locator(".cashier-award-now").click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
+    await dockSettled(page);
     expect(Math.abs(await dockTop() - before)).toBeLessThanOrEqual(1);
     const badge = await page.evaluate(() => Math.round(document.querySelector(".cashier-booked [aria-hidden='true'] svg")!.closest("span")!.getBoundingClientRect().top - document.querySelector("[data-dock]")!.getBoundingClientRect().top));
     expect(badge).toBeGreaterThanOrEqual(16);

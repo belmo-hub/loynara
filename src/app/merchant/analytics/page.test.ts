@@ -15,6 +15,7 @@ const data = vi.hoisted(() => {
     locationActivity: [{ locationId: "l1", ...row("Kassel", 1, 1) }, { locationId: "l2", ...row("Mitte", 2, 2) }],
     staffActivity: [{ userId: "u1", ...row("Aylin", 1, 1) }, { userId: "u2", ...row("Ben", 2, 2) }],
     series: [week(0, 9), week(1, 11), week(2, 13), week(3, 15), week(4, 30, 2)], countingRule: "Gezählt werden bestätigte Buchungen.", limits: { availableWindowsDays: [30, 90], bucketDays: 7, topRewardTitles: 5 },
+    gate: { open: true, bookings: 40, needed: 20, days: 14, opensOn: "2026-10-01" as string | null },
   };
   const retention = { inactiveDays: 30, locationId: null, openCards: 12, recent: 5, drifting: 5, driftingWeekAgo: 4, never: 0, neverAfterWeek: 0, rewardReady: 1, nearReward: 3, nearRewardMaxRemaining: 1, nearRewardId: null, programCount: 1 };
   return { report, retention, week };
@@ -22,7 +23,7 @@ const data = vi.hoisted(() => {
 vi.mock("@/components/owner/owner-context", () => ({ useOwner: () => ({ me: { role: "owner", programType: "points" }, locations: [] }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {}, replace: () => {} }) }));
 vi.mock("@/components/owner/use-load", () => ({
-  useLoad: (url: string | null) => [url?.startsWith("/api/merchant/analytics") ? { state: "ok", data: data.report, at: 0 }
+  useLoad: (url: string | null) => [url?.startsWith("/api/merchant/analytics") ? data.report ? { state: "ok", data: data.report, at: 0 } : { state: "loading" }
     : url?.startsWith("/api/merchant/retention") ? { state: "ok", data: data.retention, at: 0 } : { state: "loading" }, () => {}],
 }));
 
@@ -93,5 +94,51 @@ describe("Ergebnisse as Wegweiser rows (ENG-122b)", () => {
       expect(html).toContain("Im Zeitraum wurde keine Prämie eingelöst.");
       expect(html).toContain("Keine Buchungen in diesem Zeitraum. Wähle oben einen längeren Zeitraum.");
     } finally { data.report.staffActivity = staff; }
+  });
+});
+
+describe("Ergebnisse waits for real data (sales review 13)", () => {
+  const closed = (gate: Partial<typeof data.report.gate>) => {
+    const open = data.report.gate;
+    data.report.gate = { ...open, open: false, ...gate };
+    try { return render(); } finally { data.report.gate = open; }
+  };
+
+  it("shows the head and one plain card with the progress and the Tresenschild, nothing else, while the gate is closed (Design, 3 Dec)", () => {
+    const html = closed({ bookings: 7 });
+    expect(html).toContain("<h1>Ergebnisse</h1>");
+    expect(html).toContain("Ergebnisse erscheinen, sobald dein Laden 14\u00a0Tage dabei ist und 20\u00a0bestätigte Buchungen hat.");
+    expect(html).toContain("7 von 20 Buchungen");
+    expect(html).toMatch(/<button type="button"[^>]*data-link=""[^>]*>Tresenschild laden<\/button>/);
+    expect(html).toContain('class="ow-card ow-gate"');
+    expect(html).not.toContain("ow-board");
+    expect(html).not.toContain('aria-label="Zeitraum"');
+    expect(html).not.toContain("Wiederkehrende Karten");
+    expect(html).not.toContain("ow-strip-day");
+  });
+
+  it("names the day once the bookings are there and only the 14 days are still running", () => {
+    const html = closed({ bookings: 23, opensOn: "2026-12-04" });
+    expect(html).toContain("Ergebnisse erscheinen am 4.\u00a0Dezember.");
+    expect(html).not.toContain("23 von 20");
+  });
+
+  it("draws neither the rows nor the card before the read answers", () => {
+    const ok = data.report;
+    data.report = undefined as unknown as typeof ok;
+    try {
+      const html = render();
+      expect(html).not.toContain("ow-gate");
+      expect(html).not.toContain("Wiederkehrende Karten");
+    } finally { data.report = ok; }
+  });
+
+  it("counts returning cards out of the cards with a booking, never as a percentage (psych audit F11)", () => {
+    const html = render();
+    expect(rowOf(html, "Wiederkehrende Karten")).toContain("von 2 Karten mit Buchung");
+    expect(html).not.toMatch(/\d+ % der Karten/);
+    const one = data.report.participatingCards;
+    data.report.participatingCards = 1;
+    try { expect(rowOf(render(), "Wiederkehrende Karten")).toContain("von 1 Karte mit Buchung"); } finally { data.report.participatingCards = one; }
   });
 });

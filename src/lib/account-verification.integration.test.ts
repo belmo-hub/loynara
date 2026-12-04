@@ -55,6 +55,16 @@ it("sends one link in fixed words on sign-up, and the link confirms the address"
   expect(`${mail.subject}${mail.body}${mail.fromName ?? ""}`).not.toMatch(/GEWINN|0900/);
   const link = /http:\/\/localhost:3000\/api\/auth\/verify-email\?\S+/.exec(mail.body)?.[0];
   expect(link).toBeDefined();
+  // The HTML part (sales review 4): one button and the same link written out under it, in the same fixed words.
+  const escaped = link!.replaceAll("&", "&amp;");
+  expect(mail.html).toContain(`href="${escaped}"`);
+  expect(mail.html).toContain(`>${escaped}</a>`);
+  expect(mail.html).toMatch(/>\s*E-Mail-Adresse bestätigen\s*</);
+  expect(mail.html).toContain("support@getloynara.com");
+  expect(mail.html).not.toMatch(/GEWINN|0900/);
+  // Nothing loads from anywhere: a remote image or font would report the opening (Design, 3 Dec).
+  expect(mail.html).not.toMatch(/<img|\ssrc=|url\(|@import|<link/i);
+  expect(mail.body).toContain("Viele Grüße\nLoynara");
   expect(await verified(email)).toBe(false);
   const response = await GET(new Request(link!, { headers: { "cf-connecting-ip": "198.51.100.200" } }));
   expect(response.status).toBe(302);

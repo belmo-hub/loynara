@@ -1,5 +1,9 @@
 import { unitWord } from "@/lib/units";
 
+/** A programme's last day (YYYY-MM-DD) as the card and the join page write it: „21. Dezember 2026“. */
+export const programmeEndDate = (day: string, locale: "de" | "fr" = "de") =>
+  new Intl.DateTimeFormat(locale === "fr" ? "fr-FR" : "de-DE", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${day}T00:00:00Z`));
+
 // Guest card copy in German (Du-form) and French. Texts that e2e specs read are kept word for word.
 const de = {
   yourCard: "Deine Treuekarte", cardLabel: "Deine Treuekarte", footer: "Mit Loynara",
