@@ -48,6 +48,19 @@ jobs:
             echo "$drift"
             exit 1
           fi
+      # The website (marketing-site/): unit and copy-claim tests, static checks on the committed site/, and a fresh
+      # build that must reproduce site/ exactly (a source change without its rebuilt output fails here).
+      - run: npm run marketing:test
+      - run: npm run marketing:verify
+      - name: Check the committed website build is current
+        run: |
+          npm run marketing:build
+          stale="$(git status --porcelain -- marketing-site/site)"
+          if [ -n "$stale" ]; then
+            echo "::error::marketing-site/site differs from a fresh build. Run npm run marketing:build and commit the result."
+            echo "$stale"
+            exit 1
+          fi
 
   build:
     name: Production build
