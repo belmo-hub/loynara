@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import type { Viewport } from "next";
 import type { ReactNode } from "react";
 import type { OwnerRole } from "@/components/owner/nav";
@@ -26,9 +27,10 @@ export const viewport: Viewport = {
 
 // Display only, for the first paint before /api/me answers (ENG-184): every API route still checks the role itself.
 // The unconfirmed address is display only too: owner mail checks the account itself when it is sent (ENG-278).
-async function viewer(): Promise<{ role?: OwnerRole; unconfirmed?: string; demoOperator?: boolean }> {
+// Null when signed out.
+async function viewer(): Promise<{ role?: OwnerRole; unconfirmed?: string; demoOperator?: boolean } | null> {
   const session = await auth.api.getSession({ headers: await headers() });
-  if (!session) return {};
+  if (!session) return null;
   const [staff] = await db.select({ role: staffRoles.role }).from(staffRoles).where(eq(staffRoles.userId, session.user.id)).limit(1);
   return { role: staff?.role as OwnerRole | undefined, unconfirmed: session.user.emailVerified ? undefined : session.user.email,
     // In the demo the operator pitches one shop after another: a way back to the shop list (display only, /operator checks again).
@@ -36,7 +38,10 @@ async function viewer(): Promise<{ role?: OwnerRole; unconfirmed?: string; demoO
 }
 
 export default async function MerchantLayout({ children }: { children: ReactNode }) {
-  const { role, unconfirmed, demoOperator } = await viewer().catch(() => ({ role: undefined, unconfirmed: undefined, demoOperator: false }));
+  const seen = await viewer().catch(() => ({ role: undefined, unconfirmed: undefined, demoOperator: false }));
+  // Signed out: to the sign-in before the shell paints (a failed lookup still renders it and lets /api/me decide).
+  if (!seen) redirect("/login");
+  const { role, unconfirmed, demoOperator } = seen;
   const notice = demoOperator ? <DemoSwitchNotice /> : unconfirmed && <VerifyEmailNotice email={unconfirmed} />;
   return <div className="owner-app ly-theme-auto"><OwnerProvider hiddenSurfaces={hiddenSurfaces()} role={role}><OwnerShell notice={notice}>{children}</OwnerShell></OwnerProvider></div>;
 }
