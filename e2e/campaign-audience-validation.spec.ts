@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { withOwnerSession } from "./support/owner-session";
+
+withOwnerSession();
 
 test("invalid audience stays in the builder without preview/save requests, then valid inputs can save a draft", async ({ page }) => {
   let previewCalls = 0;

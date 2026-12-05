@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { withOwnerSession } from "./support/owner-session";
+
+withOwnerSession();
 
 // ENG-323, Design's re-check: on the iPhone engine focus must land on the picked place even when place-location is slow.
 const weiter = (page: Page) => page.getByRole("button", { name: "Weiter", exact: true }).click();

@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { withOwnerSession } from "./support/owner-session";
+
+withOwnerSession();
 
 async function composer(page: Page, failFirstSave = false) {
   let releaseSave!: () => void;
