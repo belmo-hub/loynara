@@ -19,9 +19,12 @@ test('collateral (today): claim-safe German, price from the single source, NFC a
     const t = visible(html.replace(/<span class="code">[^<]*<\/span>/g, ' ')).replace(/Stand: [^.]*?Abnahme/g, ' ');   // objection codes and the release-state label are internal, not customer copy           // internal release-state label, not customer copy
     if (f === 'after-demo-summary.html') assert.doesNotMatch(t, BANNED, `${f} (merchant-facing)`);
     for (const m of t.match(/[^.?!]*(?:NFC|antipp)[^.?!]*[.?!]/gi) ?? []) assert.match(m, /vorbereitet|Ausblick|NFC nicht geht|nicht geht|\?$|Nie|nie sagen|als vorhanden|als live/i, `${f}: ${m}`);
-    for (const m of t.match(/[^.?!]*(?:Wallet|Nachrichten|Logo)[^.?!]*[.?!]/g) ?? []) assert.match(m, /Ausblick|nicht Teil|Nie|nie|als vorhanden|als live|noch nicht|nicht dabei|schickt Loynara nichts|zeigen wir/, `${f}: ${m}`);
+    // Wallet messages and win-back are included (founder 4 Dec): say so, with consent; never call them Ausblick. Logo stays Ausblick.
+    for (const m of t.match(/[^.?!]*(?:Wallet|Nachricht)[^.?!]*[.?!]/g) ?? []) { assert.doesNotMatch(m, /Ausblick|nicht Teil|noch nicht|schickt Loynara nichts/, `${f}: ${m}`); assert.match(m, /zugestimmt|auf Wunsch|dabei|Inklusive|Nie|nie|als vorhanden|als live/, `${f}: ${m}`); }
+    for (const m of t.match(/[^.?!]*Logo[^.?!]*[.?!]/g) ?? []) assert.match(m, /Ausblick|nicht Teil|Nie|nie|als vorhanden|als live/, `${f}: ${m}`);
   }
   const obj = visible(docs['objection-sheet.html']);
+  assert.match(obj, /Ist dabei\. Die Karte liegt auf Wunsch in Apple Wallet/, 'Wallet messages are sold as included');
   for (const o of ['Ich habe schon Stempelkarten', 'Meine Kunden laden keine App runter', 'Meine Mitarbeiter machen das nicht', 'Das dauert an der Kasse zu lange', 'Ich kenne meine Stammkunden', 'Ich habe Instagram', '49 € ist zu teuer', 'Was, wenn ein Mitarbeiter einen Fehler macht', 'Was, wenn der Kunde seine Karte verliert', 'Was, wenn NFC nicht geht', 'Ich muss darüber nachdenken']) assert.ok(obj.includes(o), o);
   assert.match(obj, /kommt mit dem nächsten Update/, 'RC items are phrased as upcoming');
   const demo = visible(docs['demo-cheat-sheet.html']);
