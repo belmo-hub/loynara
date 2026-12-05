@@ -1,4 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { withOwnerSession } from "./support/owner-session";
+
+withOwnerSession();
 
 for (const scenario of [
   { name: "superseded audience success", anotherComposer: false, failOld: false },

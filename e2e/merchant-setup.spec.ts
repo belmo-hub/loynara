@@ -1,4 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
+import { withOwnerSession } from "./support/owner-session";
+
+withOwnerSession();
 
 const weiter = (page: Page) => page.getByRole("button", { name: "Weiter", exact: true }).click();
 async function stubbed(page: Page, onboard: Parameters<Page["route"]>[1]) {
