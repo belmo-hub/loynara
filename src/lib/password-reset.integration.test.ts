@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { pool } from "@/db";
 import type { TransactionalMessage } from "./transactional-email";
 
@@ -53,6 +53,8 @@ const settled = () => new Promise(resolve => setTimeout(resolve, 300));
 const resetMails = () => sent.filter(mail => mail.subject === "Neues Passwort für Loynara");
 
 it("mails a confirmed owner a one-hour link in fixed words; the link sets the password once and signs every device out", async () => {
+  // C-M6 (Legal Q-93): the operator line ends every owner mail.
+  vi.stubEnv("OPERATOR_NAME", "Synthetic Betreiber"); vi.stubEnv("OPERATOR_ADDRESS", "Teststraße 1\n34117 Kassel"); onTestFinished(() => { vi.unstubAllEnvs(); });
   const email = await account(true);
   const response = await post("/request-password-reset", { email, redirectTo: "https://evil.example/steal" });
   expect(response.status).toBe(200);
@@ -60,6 +62,7 @@ it("mails a confirmed owner a one-hour link in fixed words; the link sets the pa
   const [mail] = resetMails();
   expect(mail.to).toBe(email);
   expect(mail.body).not.toMatch(/evil|Synthetic owner/);
+  expect(mail.body).toMatch(/Viele Grüße\nLoynara\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
   // In the fragment, out of server and proxy logs.
   expect(mail.body).not.toMatch(/[?&]token=/);
   const token = /http:\/\/localhost:3000\/reset-password#token=([\w-]+)\n/.exec(mail.body)?.[1];

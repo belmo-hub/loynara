@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { pool } from "@/db";
 import { recipientHash, type TransactionalMessage } from "./transactional-email";
 
@@ -46,6 +46,8 @@ const settled = () => new Promise(resolve => setTimeout(resolve, 300));
 const verified = async (email: string) => (await pool.query('SELECT "emailVerified" AS v FROM "user" WHERE email = $1', [email])).rows[0]?.v;
 
 it("sends one link in fixed words on sign-up, and the link confirms the address", async () => {
+  // C-M6 (Legal Q-93): the operator line ends every owner mail.
+  vi.stubEnv("OPERATOR_NAME", "Synthetic Betreiber"); vi.stubEnv("OPERATOR_ADDRESS", "Teststraße 1\n34117 Kassel"); onTestFinished(() => { vi.unstubAllEnvs(); });
   const email = `${randomUUID()}@example.test`;
   expect((await post("/sign-up/email", { name: "GEWINN 500 EUR Ruf jetzt 0900 123456 an", email, password: "synthetic-verify-password" })).status).toBe(200);
   await vi.waitFor(() => expect(sent).toHaveLength(1));
@@ -64,7 +66,8 @@ it("sends one link in fixed words on sign-up, and the link confirms the address"
   expect(mail.html).not.toMatch(/GEWINN|0900/);
   // Nothing loads from anywhere: a remote image or font would report the opening (Design, 3 Dec).
   expect(mail.html).not.toMatch(/<img|\ssrc=|url\(|@import|<link/i);
-  expect(mail.body).toContain("Viele Grüße\nLoynara");
+  expect(mail.body).toMatch(/Viele Grüße\nLoynara\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
+  expect(mail.html).toContain(">Synthetic Betreiber · Teststraße 1, 34117&nbsp;Kassel</p>");
   expect(await verified(email)).toBe(false);
   const response = await GET(new Request(link!, { headers: { "cf-connecting-ip": "198.51.100.200" } }));
   expect(response.status).toBe(302);
