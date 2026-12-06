@@ -36,6 +36,8 @@ test("a failed card or programme read offers „Noch mal laden“ in the shop's 
       await expect(page.getByRole("link", { name: "Karte wiederfinden" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Noch mal laden" })).toHaveCount(0);
 
+      // The join retry runs as a guest without a card, so the form (and any line under it) is on the page.
+      await context.clearCookies(); await page.evaluate(() => localStorage.clear());
       fail = true;
       await page.route(`**/api/program/${programSlug}`, route => fail ? route.fulfill({ status: 503, contentType: "application/json", body: "{}" }) : route.continue());
       await page.goto(`/join/${programSlug}`);
@@ -45,6 +47,8 @@ test("a failed card or programme read offers „Noch mal laden“ in the shop's 
       await page.getByRole("button", { name: "Noch mal laden" }).click();
       await expect(page.getByRole("heading", { name: "Dieses Programm ist nicht erreichbar." })).toHaveCount(0);
       await expect(page.locator("main")).toContainText("Coffee");
+      // The loaded form carries no leftover line from the failed read.
+      await expect(page.locator("main").getByRole("alert")).toHaveCount(0);
     } finally { await context.close(); }
   } finally { await owner.dispose(); await guest.dispose(); }
 });

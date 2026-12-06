@@ -155,7 +155,7 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
   useEffect(() => {
     let mounted = true;
     void apiJson<PublicProgram>(`/api/program/${encodeURIComponent(slug)}`).then(result => {
-      if (mounted) { setProgram(result); setLoading(false); }
+      if (mounted) { setProgram(result); setError(""); setRetrying(false); setLoading(false); }
     }).catch(cause => {
       // Never the server's text (G-02); without a programme the page is German.
       const gone = cause instanceof ClientApiError && cause.status === 404;
