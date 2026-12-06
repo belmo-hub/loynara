@@ -3,6 +3,7 @@ import { expect, request as apiRequest, test, type BrowserContext, type Page } f
 import QRCode from "qrcode";
 import { signUp } from "./support/sign-up";
 import { dockSettled } from "./support/dock";
+import { seedBalance } from "./support/seed-balance";
 
 /**
  * The fast counter: the camera stays on between customers and one tap books a stamp. The camera is a synthetic canvas
@@ -147,19 +148,24 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
+    // Booked moments ago, even one stamp asks first, and says why (C-M1). Cancelled, nothing is booked.
+    await page.locator(".cashier-award-now").click();
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(/schon gebucht: 1\sStempel\.\s*1\sStempel für Karte/);
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // More than one stamp still asks for confirmation.
+    // More than one stamp asks too.
     await page.getByRole("button", { name: "Menge erhöhen" }).click();
     // Cancelled from the keyboard, the confirmation gives focus back to the button that opened it.
     const review = page.getByRole("button", { name: "2 Stempel prüfen" });
     await review.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(review).toBeFocused();
     await review.click();
-    await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
     await page.getByRole("button", { name: "Ja, vergeben" }).press("Enter");
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
     await expect(page.locator(".cashier-notice-kept strong")).toHaveText("Schon gebucht");
@@ -189,7 +195,7 @@ test("scan path: the booking that reaches the goal keeps the dock's edge and the
   try {
     // Nine of ten: the next stamp reaches the reward, and the booked stack carries its hint.
     const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
-    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 9, idempotencyKey: randomUUID(), requestId: randomUUID() } })).ok()).toBe(true);
+    await seedBalance(membershipId, 9);
     const page = await counter.newPage();
     await page.goto("/cashier");
     await page.getByRole("button", { name: "Kamera öffnen" }).click();
@@ -223,7 +229,7 @@ test("scan path, two rewards and none ready: the open dock holds the booked stac
   await fakeCamera(counter);
   try {
     const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
-    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 5, idempotencyKey: randomUUID(), requestId: randomUUID() } })).ok()).toBe(true);
+    await seedBalance(membershipId, 5);
     const page = await counter.newPage();
     await page.goto("/cashier");
     await page.getByRole("button", { name: "Kamera öffnen" }).click();

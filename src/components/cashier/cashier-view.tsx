@@ -29,7 +29,8 @@ import styles from "./cashier-view.module.css";
 
 export type CashierReward = { id: string; name: string; cost: number; eligible: boolean };
 export type CashierAward = { quantity: number } | { purchaseAmountMinor: number; ruleVersionId: string };
-export type CashierCard = { appointment?: { start: string; startLabel: string; serviceName: string; done: boolean }; id: string; code: string; cardLocator: string; matchedBy?: "code" | "locator"; balance: number; programType: ProgramType; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: CashierReward[]; /** Bonuses booked with the next award: Startbonus (first award), win-back (ENG-044), birthday (ENG-049); 0 = none. */ welcomeBonus?: number; winbackBonus?: number; birthdayBonus?: number; /** A happy-hour window is running: purchase points count twice. */ happyHour?: boolean; level?: { name: string; perk?: string } };
+export type CashierCard = { appointment?: { start: string; startLabel: string; serviceName: string; done: boolean }; id: string; code: string; cardLocator: string; matchedBy?: "code" | "locator"; balance: number; programType: ProgramType; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: CashierReward[]; /** Bonuses booked with the next award: Startbonus (first award), win-back (ENG-044), birthday (ENG-049); 0 = none. */ welcomeBonus?: number; winbackBonus?: number; birthdayBonus?: number; /** A happy-hour window is running: purchase points count twice. */ happyHour?: boolean; level?: { name: string; perk?: string };
+  /** A booking on this card moments ago („Vor 9 s schon 1 Stempel gebucht.“): even one stamp then goes through „Trotzdem vergeben?“ (C-M1). */ rebook?: string };
 export type CashierBooked = { tone: "success" | "pending" | "undone"; title: string; headline?: string; /** How the headline adds up: „1 Punkt + 5 Startbonus“. */ parts?: string; detail: string; meta?: string; hint?: string; undo?: "available" | "staff-only"; error?: string;
   /** The closed card with its new balance, shown (never bookable) while „Gebucht“ holds the dock. */ card?: CashierCard };
 export type CashierViewProps = {
@@ -145,7 +146,8 @@ export function purchasePreviewOf(card: Pick<CashierCard, "balance" | "happyHour
 }
 
 /** The lookup's open card as the counter holds it (ENG-133: the bonuses the next award books come along). */
-export type CashierLookup = { membershipId: string; cardLocator: string; matchedBy: "code" | "locator"; balance: number; programType: "stamp" | "points"; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: Array<{ id: string; title: string; cost: number }>; welcomeBonus?: number; happyHour?: boolean; winbackBonus?: number; birthdayBonus?: number; level?: { name: "Bronze" | "Silber" | "Gold" | null; perk?: string }; appointment?: { start: string; startLabel: string; serviceName: string; done: boolean } };
+export type CashierLookup = { membershipId: string; cardLocator: string; matchedBy: "code" | "locator"; balance: number; programType: "stamp" | "points"; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: Array<{ id: string; title: string; cost: number }>; welcomeBonus?: number; happyHour?: boolean; winbackBonus?: number; birthdayBonus?: number; level?: { name: "Bronze" | "Silber" | "Gold" | null; perk?: string }; appointment?: { start: string; startLabel: string; serviceName: string; done: boolean };
+  /** The newest award on this card in the last two minutes, from the ledger (C-M1). */ recentAward?: { amount: number; secondsAgo: number } };
 export function cashierCard(result: CashierLookup, code: string): CashierCard {
   return { id: result.membershipId, code, cardLocator: result.cardLocator, matchedBy: result.matchedBy, balance: result.balance, programType: result.programType === "stamp" ? "stamps" : "points", earningMode: result.earningMode, pointsPerCurrencyUnit: result.pointsPerCurrencyUnit, currency: result.currency, ruleVersionId: result.ruleVersionId, rewards: result.rewards.map(reward => ({ id: reward.id, name: reward.title, cost: reward.cost, eligible: result.balance >= reward.cost })), welcomeBonus: result.welcomeBonus ?? 0, happyHour: result.happyHour === true, winbackBonus: result.winbackBonus ?? 0, birthdayBonus: result.birthdayBonus ?? 0, level: result.level?.name ? { name: result.level.name, perk: result.level.perk } : undefined, appointment: result.appointment };
 }
@@ -237,10 +239,12 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   const awardTail = !extras.length && locale !== "fr" ? `${counted.slice(String(awardCount).length)} ${direct ? "vergeben" : "prüfen"}` : undefined;
   const awardLabel = extras.length ? [counted, ...extras].join(" + ")
     : awardTail ? `${awardCount}${awardTail}` : `${direct ? "Ajouter" : "Vérifier"} ${counted}`;
-  // A visit the owner already finished (Design, 22 Nov): even one stamp goes through „Trotzdem vergeben?“.
+  // A visit the owner already finished (Design, 22 Nov) or a booking on the card moments ago (C-M1): even one stamp goes
+  // through „Trotzdem vergeben?“.
   const appointmentDone = Boolean(card?.appointment?.done);
+  const again = appointmentDone || Boolean(card?.rebook);
   function awardQuantity(selected: CashierCard) {
-    if (awardCount === 1 && !offlineChoice && !selected.appointment?.done) award(selected, { quantity: awardCount });
+    if (awardCount === 1 && !offlineChoice && !selected.appointment?.done && !selected.rebook) award(selected, { quantity: awardCount });
     else setConfirm({ kind: "award", award: { quantity: awardCount } });
   }
   const purchaseAward = purchaseMode && purchasePreview ? { purchaseAmountMinor: purchasePreview.amountMinor, ruleVersionId: card.ruleVersionId } : null;
@@ -494,8 +498,8 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       </Sheet>}
       {card && offlineLeaseExpiresAt && <p className={styles.footnote} role="status">{locale === "fr" ? "Tampon hors ligne préparé jusqu’à" : "Offline-Puffer bereit bis"} {new Date(offlineLeaseExpiresAt).toLocaleTimeString(locale === "fr" ? "fr-FR" : "de-DE", { hour: "2-digit", minute: "2-digit", timeZone: BERLIN })}. {locale === "fr" ? "En attente ne change pas le solde." : "Vorgemerktes ändert den Kontostand nicht."}</p>}
       {offlinePanel}
-    {confirm && card && <Dialog open onClose={cancelConfirm} title={confirm.kind === "award" ? (appointmentDone ? "Trotzdem vergeben?" : t.confirmAward) : t.confirmRedeem}
-      description={<>{confirm.kind === "award" && appointmentDone ? "Termin schon gutgeschrieben. " : null}{confirm.kind === "award" ? <>{"quantity" in confirm.award ? withUnit(confirm.award.quantity, card.programType, locale) : <><strong className={styles.figure}>{number.format(purchasePoints(confirm.award.purchaseAmountMinor, card.pointsPerCurrencyUnit))}{"\u00a0"}{unit}</strong> {locale === "fr" ? "pour un achat de" : "für einen Kauf über"} <strong className={styles.figure}>{formatMinor(confirm.award.purchaseAmountMinor, card.currency)}</strong></>} {t.bookFor}</> : `${confirm.reward.name} (${withUnit(confirm.reward.cost, card.programType, locale)}) ${t.redeemFor}`} <span className={styles.nowrap}>{card.cardLocator}</span>.</>}
+    {confirm && card && <Dialog open onClose={cancelConfirm} title={confirm.kind === "award" ? (again ? "Trotzdem vergeben?" : t.confirmAward) : t.confirmRedeem}
+      description={<>{confirm.kind === "award" && appointmentDone ? "Termin schon gutgeschrieben. " : null}{confirm.kind === "award" && card.rebook ? `${card.rebook} ` : null}{confirm.kind === "award" ? <>{"quantity" in confirm.award ? withUnit(confirm.award.quantity, card.programType, locale) : <><strong className={styles.figure}>{number.format(purchasePoints(confirm.award.purchaseAmountMinor, card.pointsPerCurrencyUnit))}{"\u00a0"}{unit}</strong> {locale === "fr" ? "pour un achat de" : "für einen Kauf über"} <strong className={styles.figure}>{formatMinor(confirm.award.purchaseAmountMinor, card.currency)}</strong></>} {t.bookFor}</> : `${confirm.reward.name} (${withUnit(confirm.reward.cost, card.programType, locale)}) ${t.redeemFor}`} <span className={styles.nowrap}>{card.cardLocator}</span>.</>}
       actions={<>
         <Button variant="secondary" onClick={cancelConfirm}>{t.cancel}</Button>
         {confirm.kind === "award" && onQueueOffline && offlineLeaseExpiresAt && <Button variant="secondary" onClick={() => { holdDock(); onQueueOffline(card, confirm.award); setConfirm(null); }} disabled={busy}>{locale === "fr" ? "Mettre l’ajout hors ligne en attente" : "Offline-Vergabe vormerken"}</Button>}

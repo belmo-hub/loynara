@@ -51,7 +51,10 @@ const CAMERA_IDLE_MS = 3 * 60_000;
 const SAME_CODE_GAP_MS = 2_000;
 /** A lookup that failed for a passing reason (no connection, server trouble, rate limit) is retried by the camera after this. */
 const TRANSIENT_RETRY_MS = 3_000;
-/** Reopening a card this soon after a booking on it shows a warning before anything is booked again. */
+/**
+ * Reopening a card this soon after an offline-queued award on it shows a warning before anything is booked again. Online
+ * bookings come from the server's lookup answer (`recentAward`, C-M1), so every phone warns, not only this page.
+ */
 const RECENT_BOOKING_MS = 2 * 60_000;
 /** Only card codes start a lookup from the camera; other QR codes in view (menus, the counter sign) are ignored. */
 const cameraCardCode = /^(sc_[A-Za-z0-9_-]{8,80}|K-?[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})$/i;
@@ -207,7 +210,8 @@ export default function CashierPage() {
       if (result.stage === "preview") { setCard(null); setPreview({ ...result, code }); return; }
       setPreview(null);
       activeCardId.current = result.membershipId;
-      setCard(cashierCard(result, code));
+      const opened = cashierCard(result, code);
+      setCard(opened);
       const unresolved = unresolvedRef.current.get(result.membershipId);
       if (unresolved && Date.now() - unresolved.at < UNRESOLVED_TTL_MS) {
         pendingRef.current = unresolved.pending;
@@ -216,11 +220,15 @@ export default function CashierPage() {
       } else {
         unresolvedRef.current.delete(result.membershipId);
         pendingRef.current = null;
-        const recent = recentBookings.current.get(result.membershipId);
-        if (recent && Date.now() - recent.at < RECENT_BOOKING_MS) {
-          const seconds = Math.max(1, Math.round((Date.now() - recent.at) / 1000));
+        const queued = recentBookings.current.get(result.membershipId);
+        const recent = result.recentAward ? { seconds: result.recentAward.secondsAgo, detail: `${result.recentAward.amount}\u00a0${unitLabel(opened, result.recentAward.amount, locale === "fr")}` }
+          : queued && Date.now() - queued.at < RECENT_BOOKING_MS ? { seconds: Math.round((Date.now() - queued.at) / 1000), detail: queued.detail } : undefined;
+        if (recent) {
+          const seconds = Math.max(1, recent.seconds);
           const warning = locale === "fr" ? `Attention : cette carte a déjà été créditée il y a ${seconds}\u00a0s (${recent.detail}). N’ajoutez à nouveau que pour un nouvel achat.` : `Achtung: Auf dieser Karte wurde vor ${seconds}\u00a0s gebucht (${recent.detail}). Nur erneut vergeben, wenn es ein neuer Kauf ist.`;
           setStatus("pending"); setMessage(warning); setRecentWarning(warning);
+          // The award button then asks „Trotzdem vergeben?“ first, even for one stamp (C-M1); French keeps its warning sentence.
+          setCard({ ...opened, rebook: locale === "fr" ? warning : `Vor ${seconds}\u00a0s schon gebucht: ${recent.detail}.` });
         }
       }
       // Only now: an unresolved booking restored above holds pendingRef, and the sync must see it (CTO, 3 Dec).
@@ -439,7 +447,6 @@ export default function CashierPage() {
         : { membershipId: selectedCard.id, rewardVersionId: operation.reward.id, idempotencyKey: pending.idempotencyKey, requestId: pending.requestId, deviceAt: new Date().toISOString() });
       setNetworkTrouble(false);
       settle(false);
-      rememberBooking(selectedCard.id, label);
       const summary = bookingSummary(selectedCard, operation, result, fr);
       if (activeCardId.current !== selectedCard.id) {
         // The cashier already moved on; never close or change another card. Report the result only on an empty counter.

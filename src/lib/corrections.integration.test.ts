@@ -162,3 +162,44 @@ describe("correcting an award that qualified a referral", () => {
   });
 });
 
+
+describe("the counter's lookup after a booking (whole-app audit C-M1)", () => {
+  const open = (userId: string, locationId: string, scanCode: string) => lookupCard({ userId, locationId, scanCode });
+
+  it("names a booking on the card in the last two minutes, from the server, for every device", async () => {
+    const owner = await user();
+    const merchant = await shop(owner);
+    const card = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    expect((await open(owner, merchant.locationId, card.scanCode)).recentAward).toBeUndefined();
+
+    await give(owner, merchant.locationId, card.id, 2);
+    // A second member of staff on another phone, with no page memory of the booking, still sees it.
+    const cashier = await user();
+    await db.insert(staffRoles).values({ userId: cashier, tenantId: merchant.tenantId, locationId: merchant.locationId, role: "cashier" });
+    const seen = (await open(cashier, merchant.locationId, card.scanCode)).recentAward;
+    expect(seen).toMatchObject({ amount: 2 });
+    expect(seen!.secondsAgo).toBeGreaterThanOrEqual(0);
+    expect(seen!.secondsAgo).toBeLessThan(30);
+  });
+
+  it("forgets a booking that was undone, a redemption, and one older than two minutes", async () => {
+    const owner = await user();
+    const merchant = await shop(owner);
+    const card = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    const booked = await give(owner, merchant.locationId, card.id, 3);
+    await reverse(owner, merchant.locationId, booked.entryId);
+    expect((await open(owner, merchant.locationId, card.scanCode)).recentAward).toBeUndefined();
+
+    const spender = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    await give(owner, merchant.locationId, spender.id, 3);
+    const rewardVersionId = (await open(owner, merchant.locationId, spender.scanCode)).rewards[0].id;
+    await redeem({ userId: owner, locationId: merchant.locationId, membershipId: spender.id, rewardVersionId, idempotencyKey: key(), requestId: randomUUID() });
+    // The redemption is the newest entry; the award before it still counts.
+    expect((await open(owner, merchant.locationId, spender.scanCode)).recentAward).toMatchObject({ amount: 3 });
+
+    const other = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    await pool.query(`INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, created_at)
+      VALUES ($1, $2, $3, 1, 'award', 'staff_online', $4, $5, $6, now() - interval '121 seconds')`, [merchant.tenantId, merchant.locationId, other.id, owner, randomUUID(), key()]);
+    expect((await open(owner, merchant.locationId, other.scanCode)).recentAward).toBeUndefined();
+  });
+});

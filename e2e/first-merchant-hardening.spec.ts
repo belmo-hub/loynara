@@ -198,9 +198,11 @@ test("after a booking the card closes, shows its number, and the counter returns
     await expect(page.locator(".cashier-status")).toHaveCount(0);
     expect(await balanceOf(url, card.cardToken)).toBe(1);
 
-    // "Andere Karte" moves on immediately, without waiting.
+    // "Andere Karte" moves on immediately, without waiting. The same card again within two minutes asks „Trotzdem vergeben?“
+    // first (C-M1); a card reopened on an unclear booking resumes it without asking.
     await openCard(page, card.scanCode);
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(booked).toBeVisible();
     await page.getByRole("button", { name: "Andere Karte" }).click();
     await expect(page.getByRole("button", { name: "Kamera öffnen" })).toBeVisible({ timeout: 1_000 });
@@ -208,7 +210,8 @@ test("after a booking the card closes, shows its number, and the counter returns
 
     // A double click on the confirmation books once.
     await openCard(page, card.scanCode);
-    await page.getByRole("button", { name: "1 Stempel vergeben" }).dblclick();
+    await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).dblclick();
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
     await expect(booked).toHaveCount(0, { timeout: 8_000 });
     expect(await balanceOf(url, card.cardToken)).toBe(3);
@@ -217,6 +220,7 @@ test("after a booking the card closes, shows its number, and the counter returns
     await openCard(page, card.scanCode);
     await page.route("**/api/cashier/award", async route => { await new Promise(resolve => setTimeout(resolve, 1_500)); await route.continue(); });
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await page.locator(".card-result-head").getByRole("button", { name: "Andere Karte" }).click();
     await expect(page.getByRole("button", { name: "Kamera öffnen" })).toBeVisible();
     await expect(page.locator(".cashier-status")).toContainText(`für ${card.cardLocator} vergeben`, { timeout: 5_000 });
@@ -236,10 +240,12 @@ test("after a booking the card closes, shows its number, and the counter returns
       await route.abort("internetdisconnected"); // ... but the answer never reaches the counter
     });
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
     await expect(page.locator(".balance-display")).toBeVisible();
     await expect(page.getByRole("button", { name: "Offline-Vergabe vormerken" })).toHaveCount(0);
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(booked).toContainText(`Dieser Vorgang für ${card.cardLocator} war bereits gebucht.`);
     await page.unroute("**/api/cashier/award");
     expect(await balanceOf(url, card.cardToken)).toBe(5);
@@ -255,6 +261,7 @@ test("after a booking the card closes, shows its number, and the counter returns
       await route.abort("internetdisconnected");
     });
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
     await page.locator(".card-result-head").getByRole("button", { name: "Andere Karte" }).click();
     await openCard(page, card.scanCode);
@@ -269,6 +276,7 @@ test("after a booking the card closes, shows its number, and the counter returns
     const next = await guestCard(url, shop.programSlug);
     await openCard(page, card.scanCode);
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(booked).toContainText(card.cardLocator);
     await expect(page.getByLabel("Kartennummer oder Kartencode")).toBeFocused();
     await page.keyboard.type(next.scanCode);
