@@ -9,7 +9,8 @@ import { createMerchant, enroll } from "./product";
 import { operatorProgramme, requestCancellation, withdrawCancellation } from "./programme-end";
 import { contractBasis, contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
-import { awaitsAbo, getBillingOverview, joinAwaitsAbo, setupAwaitsAbo } from "./billing";
+import { awaitsAbo, getBillingOverview, joinAwaitsAbo, paymentIssue, setupAwaitsAbo } from "./billing";
+import { paymentOpen } from "@/components/owner/billing-copy";
 import { operatorOverview, setBookingEnabled } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
@@ -325,6 +326,15 @@ describe("plans and checkout", () => {
     expect(stripe.calls).toEqual([]);
     await pool.query("UPDATE subscriptions SET status = 'cancelled' WHERE tenant_id = $1", [s.tenantId]);
     expect((await createStripeCheckout(s.ownerId)).url).toMatch(/^https:\/\/checkout\.stripe\.com\//); // a restart after a cancellation still checks out
+  });
+
+  // A-M4: /api/me's open payment and Abrechnung's read cannot disagree.
+  it.each(["manual_pending", "active", "past_due", "suspended", "cancelled"])("/api/me's open payment matches Abrechnung's read (%s)", async status => {
+    const s = await shop();
+    await pool.query("UPDATE subscriptions SET status = $1 WHERE tenant_id = $2", [status, s.tenantId]);
+    const open = await paymentIssue(db, s.tenantId);
+    expect(open).toBe(paymentOpen(await getBillingOverview(s.ownerId)));
+    expect(open).toBe(["past_due", "suspended"].includes(status));
   });
 
   it.each(["active", "past_due"])("sells no second subscription to a running shop (%s): checkout refused, no Stripe call", async status => {

@@ -5,12 +5,12 @@ vi.mock("@/lib/http", () => ({
   respondError: () => Response.json({ error: "Unavailable" }, { status: 500 }),
 }));
 const account = vi.hoisted(() => ({ provisioned: true }));
-const context = vi.hoisted(() => ({ cancellationEndDate: null as string | null }));
+const context = vi.hoisted(() => ({ cancellationEndDate: null as string | null, role: "owner" }));
 vi.mock("@/lib/product", () => ({
-  getMerchantContext: async () => account.provisioned ? { userId: "synthetic-owner", tenantId: "synthetic-tenant", programId: "synthetic-program", programSlug: "demo-program", role: "owner", cancellationEndDate: context.cancellationEndDate } : null,
+  getMerchantContext: async () => account.provisioned ? { userId: "synthetic-owner", tenantId: "synthetic-tenant", programId: "synthetic-program", programSlug: "demo-program", role: context.role, cancellationEndDate: context.cancellationEndDate } : null,
   setupDraft: async () => null,
 }));
-vi.mock("@/lib/billing", () => ({ awaitsAbo: async () => false, setupAwaitsAbo: async () => false }));
+vi.mock("@/lib/billing", () => ({ awaitsAbo: async () => false, setupAwaitsAbo: async () => false, paymentIssue: async () => true }));
 vi.mock("@/lib/contract-end", () => ({ plannedCancellationEnd: async () => ({ endDate: "2026-12-21", nextMonth: false }) }));
 // The booking switch is read from the database; this route test only covers the origin.
 vi.mock("@/lib/booking/setup", () => ({ bookingStateAt: async () => ({ bookingEnabled: false, bookingShown: false }) }));
@@ -64,5 +64,16 @@ describe("the owner's planned end date (Design FC1)", () => {
     context.cancellationEndDate = "2026-12-21";
     try { expect((await (await GET(new Request("http://127.0.0.1:3002/api/me"))).json()).cancellationPlannedEnd).toBeNull(); }
     finally { context.cancellationEndDate = null; }
+  });
+});
+
+// A-M4 (CTO, 6 Dec): the open payment rides on /api/me for Übersicht's notice, for the owner only.
+describe("the open payment", () => {
+  it("is the owner's, and staff get null", async () => {
+    process.env.PUBLIC_BASE_URL = "https://loyalty.owned-domain.org";
+    expect((await (await GET(new Request("http://127.0.0.1:3002/api/me"))).json()).paymentOpen).toBe(true);
+    context.role = "manager";
+    try { expect((await (await GET(new Request("http://127.0.0.1:3002/api/me"))).json()).paymentOpen).toBeNull(); }
+    finally { context.role = "owner"; }
   });
 });

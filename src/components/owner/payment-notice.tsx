@@ -2,10 +2,9 @@
 
 import Link from "next/link";
 import type { MeResponse } from "@/components/client-api";
-import { PAYMENT_OPEN, paymentOpen, type BillingOverview } from "./billing-copy";
+import { PAYMENT_OPEN } from "./billing-copy";
 import { CancellationNotice } from "./cancellation-notice";
 import { Notice } from "./owner-ui";
-import { useLoad } from "./use-load";
 
 /**
  * A-M4: a failed or suspended payment, in Product's and Legal's words (decisions 39, 43a). Übersicht adds the way to
@@ -18,12 +17,14 @@ export function PaymentNotice({ link = false }: { link?: boolean }) {
   </Notice>;
 }
 
-/** Übersicht's notice: the programme's end, or else an open payment, for the owner only; the two never stack (Design 43b). */
+/**
+ * Übersicht's notice: the programme's end, or else an open payment, for the owner only; the two never stack (Design 43b).
+ * The payment state rides on /api/me, so Übersicht spends none of Abrechnung's billing read budget (CTO, 6 Dec).
+ */
 export function DashNotice({ me }: { me: MeResponse }) {
-  const asks = me.role === "owner" && !me.cancellationEndDate && !(me.hiddenSurfaces ?? []).includes("billing");
-  const [billing] = useLoad<BillingOverview>(asks ? "/api/merchant/billing" : null);
+  const shows = me.role === "owner" && me.paymentOpen === true && !me.cancellationEndDate && !(me.hiddenSurfaces ?? []).includes("billing");
   return <>
     <CancellationNotice me={me} />
-    {asks && billing.state === "ok" && paymentOpen(billing.data) && <PaymentNotice link />}
+    {shows && <PaymentNotice link />}
   </>;
 }
