@@ -606,26 +606,31 @@ test.describe("cashier on phones", () => {
     const origin = new URL(test.info().project.use.baseURL!).origin;
     const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
     const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
-    // The widest case Design found: a wide number and „12 von 15“ (the real card has 0 and the demo's goal).
+    // The widest cases Design found: a wide number and „12 von 15“ (the real card has 0 and the demo's goal).
+    let shown = "K-WWMWMW";
     await page.route("**/api/cashier/lookup**", async route => {
       const answer = await (await route.fetch()).json() as { balance: number; cardLocator: string; rewards: Array<{ cost: number }> };
-      await route.fulfill({ json: { ...answer, balance: 12, cardLocator: "K-WWMWMW", rewards: answer.rewards.map(reward => ({ ...reward, cost: 15 })) } });
+      await route.fulfill({ json: { ...answer, balance: 12, cardLocator: shown, rewards: answer.rewards.map(reward => ({ ...reward, cost: 15 })) } });
     });
     const measure = () => page.locator(".card-result-head").first().evaluate(card => {
-      const top = card.querySelector("[class*=top]")!, [mark, id, balance] = top.children, style = getComputedStyle(card);
-      const name = id.querySelector("b")!, r = (el: Element) => el.getBoundingClientRect(), box = r(card);
+      // Against the card itself (the mix-card section and its 20 px padding), not the wrapper around it (Design, #450).
+      const top = card.querySelector("[class*=top]")!, [mark, id, balance] = top.children, section = top.closest("section")!, style = getComputedStyle(section);
+      const name = id.querySelector("b")!, r = (el: Element) => el.getBoundingClientRect(), box = r(section);
       const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
       return { nameLines: Math.round(r(name).height / parseFloat(getComputedStyle(name).lineHeight)), apart: r(id).right <= r(balance).left,
-        inside: [id, balance].every(el => r(el).right <= right + 0.5) && card.scrollWidth <= card.clientWidth, mark: getComputedStyle(mark).display !== "none" };
+        inside: [id, balance].every(el => r(el).right <= right + 0.5) && section.scrollWidth <= section.clientWidth, mark: getComputedStyle(mark).display !== "none" };
     });
-    for (const width of [320, 344, 375]) for (const percent of [100, 200]) {
+    // K-WWWWWW at 320/200 % only fits because large text lets the number break.
+    const cases = [...[320, 344, 375].flatMap(width => [100, 200].map(percent => ({ width, percent, locator: "K-WWMWMW" }))), { width: 320, percent: 200, locator: "K-WWWWWW" }];
+    for (const { width, percent, locator } of cases) {
+      shown = locator;
       await page.setViewportSize({ width, height: 640 });
       await page.goto("/cashier");
       if (percent === 200) await page.evaluate(() => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "html { font-size: 200% !important } * { hyphens: manual !important }" })));
       await page.getByLabel("Kartennummer oder Kartencode").fill(code);
       await page.getByRole("button", { name: "Prüfen", exact: true }).click();
-      await expect(page.locator(".card-result-head").first()).toContainText("K-WWMWMW");
-      const head = await measure(), at = `${width}/${percent}`;
+      await expect(page.locator(".card-result-head").first()).toContainText(locator);
+      const head = await measure(), at = `${locator} ${width}/${percent}`;
       expect(head.inside, `${at} ${JSON.stringify(head)}`).toBe(true);
       // The shop tile is decorative: it steps aside on the narrow phones and stays from 375 (Design, #450).
       if (percent === 100) expect({ nameLines: head.nameLines, apart: head.apart, mark: head.mark }, at).toEqual({ nameLines: 1, apart: true, mark: width >= 375 });
