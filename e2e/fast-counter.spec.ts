@@ -3,6 +3,7 @@ import { expect, request as apiRequest, test, type BrowserContext, type Page } f
 import QRCode from "qrcode";
 import { signUp } from "./support/sign-up";
 import { dockSettled } from "./support/dock";
+import { seedBalance } from "./support/seed-balance";
 
 /**
  * The fast counter: the camera stays on between customers and one tap books a stamp. The camera is a synthetic canvas
@@ -147,19 +148,24 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
+    // Booked moments ago, even one stamp asks first, and says why without seconds that would freeze (C-M1). Cancelled, nothing is booked.
+    await page.locator(".cashier-award-now").click();
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(/Gerade erst gebucht: 1\sStempel\.\s*Jetzt 1\sweiterer Stempel für Karte/);
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
 
-    // More than one stamp still asks for confirmation.
+    // More than one stamp asks too.
     await page.getByRole("button", { name: "Menge erhöhen" }).click();
     // Cancelled from the keyboard, the confirmation gives focus back to the button that opened it.
     const review = page.getByRole("button", { name: "2 Stempel prüfen" });
     await review.focus();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(review).toBeFocused();
     await review.click();
-    await expect(page.getByRole("dialog", { name: "Vergabe bestätigen?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(`Jetzt 2 weitere Stempel für Karte ${first.cardLocator}.`);
     await page.getByRole("button", { name: "Ja, vergeben" }).press("Enter");
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
     await expect(page.locator(".cashier-notice-kept strong")).toHaveText("Schon gebucht");
@@ -189,7 +195,7 @@ test("scan path: the booking that reaches the goal keeps the dock's edge and the
   try {
     // Nine of ten: the next stamp reaches the reward, and the booked stack carries its hint.
     const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
-    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 9, idempotencyKey: randomUUID(), requestId: randomUUID() } })).ok()).toBe(true);
+    await seedBalance(membershipId, 9);
     const page = await counter.newPage();
     await page.goto("/cashier");
     await page.getByRole("button", { name: "Kamera öffnen" }).click();
@@ -223,7 +229,7 @@ test("scan path, two rewards and none ready: the open dock holds the booked stac
   await fakeCamera(counter);
   try {
     const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
-    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 5, idempotencyKey: randomUUID(), requestId: randomUUID() } })).ok()).toBe(true);
+    await seedBalance(membershipId, 5);
     const page = await counter.newPage();
     await page.goto("/cashier");
     await page.getByRole("button", { name: "Kamera öffnen" }).click();
@@ -243,5 +249,71 @@ test("scan path, two rewards and none ready: the open dock holds the booked stac
     expect(Math.abs(await dockTop() - before)).toBeLessThanOrEqual(1);
     const badge = await page.evaluate(() => Math.round(document.querySelector(".cashier-booked [aria-hidden='true'] svg")!.closest("span")!.getBoundingClientRect().top - document.querySelector("[data-dock]")!.getBoundingClientRect().top));
     expect(badge).toBeGreaterThanOrEqual(16);
+  } finally { await counter.close(); await shop.owner.dispose(); }
+});
+
+test("a card booked moments ago asks before every new award; only the retry of the unclear award itself is one tap (C-M1, Design #447)", async ({ baseURL, browser }) => {
+  const url = baseURL ?? "http://localhost:3000";
+  const shop = await merchant(url, "Synthetic Retry Pizzeria");
+  const counter = await browser.newContext({ baseURL: url, storageState: await shop.owner.storageState(), viewport: { width: 390, height: 844 } });
+  const page = await counter.newPage();
+  const ask = page.getByRole("dialog", { name: "Trotzdem vergeben?" }), booked = page.locator(".cashier-booked");
+  /** A card with `seed` stamps that was booked online a moment ago, open at the till. */
+  const openRecent = async (seed: number) => {
+    const card = await guestCard(url, shop.programSlug);
+    const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
+    if (seed) await seedBalance(membershipId, seed);
+    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() } })).status()).toBe(200);
+    await page.goto("/cashier");
+    await page.getByLabel("Kartennummer oder Kartencode").fill(card.scanCode);
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
+    return card;
+  };
+  /** The server books it, the answer is lost. */
+  const dropOnce = async (path: string) => {
+    let dropped = false;
+    await page.route(`**${path}`, async route => { if (dropped) return route.continue(); dropped = true; await route.fetch(); await route.abort("internetdisconnected"); });
+  };
+  try {
+    // The retry of the unclear award keeps its key: one tap, booked once.
+    const first = await openRecent(0);
+    await dropOnce("/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await ask.getByRole("button", { name: "Ja, vergeben" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.locator(".cashier-award-now").click();
+    await expect(booked).toContainText(`Dieser Vorgang für ${first.cardLocator} war bereits gebucht.`);
+    await expect(ask).toHaveCount(0);
+    await page.unroute("**/api/cashier/award");
+    expect(await balanceOf(url, first.cardToken)).toBe(2);
+
+    // A refused retry ends the unclear booking: the next award asks again.
+    const second = await openRecent(0);
+    await dropOnce("/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await ask.getByRole("button", { name: "Ja, vergeben" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/award");
+    await page.route("**/api/cashier/award", route => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Synthetic refusal", code: "CONFLICT" }) }));
+    await page.locator(".cashier-award-now").click();
+    await expect(page.locator(".cashier-status")).not.toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await expect(ask).toBeVisible();
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    expect(await balanceOf(url, second.cardToken)).toBe(2);
+
+    // An unclear redemption is no award: the award after it still asks.
+    const third = await openRecent(9);
+    await dropOnce("/api/cashier/redeem");
+    await page.locator(".cashier-redeem-now").click();
+    await page.getByRole("dialog", { name: "Einlösung bestätigen?" }).getByRole("button", { name: "Ja, einlösen" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/redeem");
+    await page.locator(".cashier-award-now").click();
+    await expect(ask).toBeVisible();
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    expect(await balanceOf(url, third.cardToken)).toBe(0);
   } finally { await counter.close(); await shop.owner.dispose(); }
 });

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, request as apiRequest, test, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import QRCode from "qrcode";
 import { signUp } from "./support/sign-up";
+import { seedBalance } from "./support/seed-balance";
 
 // From 600 px wide the Kasse's layout is decided when the card opens and kept until it leaves (Design, 19 Nov): a group
 // that still fits with the booked stack is centred with a floating panel that grows downward; any other takes the
@@ -35,7 +36,7 @@ async function guestCard(url: string, { owner, programSlug }: Shop, balance = 0)
   await guest.dispose();
   if (balance) {
     const { membershipId } = await (await owner.get(`/api/cashier/lookup?code=${encodeURIComponent(scanCode)}`)).json() as { membershipId: string };
-    expect((await owner.post("/api/cashier/award", { data: { membershipId, quantity: balance, idempotencyKey: randomUUID(), requestId: randomUUID() } })).ok()).toBe(true);
+    await seedBalance(membershipId, balance);
   }
   return scanCode;
 }
@@ -193,8 +194,10 @@ test("the rebook state: one dock top and the field in view through the second bo
   await page.locator(".cashier-booked #cashier-code").press("Enter");
   await expect(page.locator(".cashier-status--pending")).toContainText("Auf dieser Karte wurde vor");
   await page.waitForTimeout(400);
-  // A tap, not Playwright's click, which would first scroll the button into its place in the flow.
-  await held(page, () => page.locator(".cashier-award-now").dispatchEvent("click"), true);
+  // A tap, not Playwright's click, which would first scroll the button into its place in the flow. Booked moments ago,
+  // even one stamp asks first (C-M1); the dialog's „Ja, vergeben“ books.
+  await page.locator(".cashier-award-now").dispatchEvent("click");
+  await held(page, () => page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click(), true);
   await context.close(); await s.owner.dispose();
 });
 
