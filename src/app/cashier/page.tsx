@@ -12,7 +12,7 @@ import { bonusTotal, bookedAward, cashierCard, CashierAccessState, CashierView, 
 import { QrScanner, SleepingCamera } from "@/components/qr-scanner";
 import { OfflineQueuePanel } from "@/components/offline-queue-panel";
 import { LogoutButton } from "@/components/logout-button";
-import { cashierAccessMessage } from "@/components/owner/owner-errors";
+import { cashierAccessMessage, cashierLoadFailure } from "@/components/owner/owner-errors";
 import { buttonClassName } from "@/components/ui/button";
 import { CashierTapPanel } from "@/components/cashier-tap-panel";
 import { CashierNotifications } from "@/components/cashier-notifications";
@@ -51,7 +51,10 @@ const CAMERA_IDLE_MS = 3 * 60_000;
 const SAME_CODE_GAP_MS = 2_000;
 /** A lookup that failed for a passing reason (no connection, server trouble, rate limit) is retried by the camera after this. */
 const TRANSIENT_RETRY_MS = 3_000;
-/** Reopening a card this soon after a booking on it shows a warning before anything is booked again. */
+/**
+ * Reopening a card this soon after an offline-queued award on it shows a warning before anything is booked again. Online
+ * bookings come from the server's lookup answer (`recentAward`, C-M1), so every phone warns, not only this page.
+ */
 const RECENT_BOOKING_MS = 2 * 60_000;
 /** Only card codes start a lookup from the camera; other QR codes in view (menus, the counter sign) are ignored. */
 const cameraCardCode = /^(sc_[A-Za-z0-9_-]{8,80}|K-?[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6})$/i;
@@ -70,6 +73,7 @@ export default function CashierPage() {
   const [locationId, setLocationId] = useState("");
   const [accessState, setAccessState] = useState<"loading" | "ready" | "blocked">("loading");
   const [accessMessage, setAccessMessage] = useState("");
+  const [accessFailure, setAccessFailure] = useState<"offline" | "server" | "access">("access");
   const [card, setCard] = useState<CashierCard | null>(null);
   const [preview, setPreview] = useState<(LookupPreview & { code: string }) | null>(null);
   const [completedTransaction, setCompletedTransaction] = useState(0);
@@ -186,7 +190,7 @@ export default function CashierPage() {
       setAccessState("ready");
     }).catch(cause => {
       if (cause instanceof ClientApiError && cause.status === 401) router.replace("/login");
-      else { setAccessState("blocked"); setAccessMessage(cashierAccessMessage(cause)); }
+      else { setAccessState("blocked"); setAccessFailure(cashierLoadFailure(cause)); setAccessMessage(cashierAccessMessage(cause)); }
     });
   }, [router]);
 
@@ -207,7 +211,8 @@ export default function CashierPage() {
       if (result.stage === "preview") { setCard(null); setPreview({ ...result, code }); return; }
       setPreview(null);
       activeCardId.current = result.membershipId;
-      setCard(cashierCard(result, code));
+      const opened = cashierCard(result, code);
+      setCard(opened);
       const unresolved = unresolvedRef.current.get(result.membershipId);
       if (unresolved && Date.now() - unresolved.at < UNRESOLVED_TTL_MS) {
         pendingRef.current = unresolved.pending;
@@ -216,11 +221,16 @@ export default function CashierPage() {
       } else {
         unresolvedRef.current.delete(result.membershipId);
         pendingRef.current = null;
-        const recent = recentBookings.current.get(result.membershipId);
-        if (recent && Date.now() - recent.at < RECENT_BOOKING_MS) {
-          const seconds = Math.max(1, Math.round((Date.now() - recent.at) / 1000));
+        const queued = recentBookings.current.get(result.membershipId);
+        const recent = result.recentAward ? { seconds: result.recentAward.secondsAgo, detail: `${result.recentAward.amount}\u00a0${unitLabel(opened, result.recentAward.amount, locale === "fr")}` }
+          : queued && Date.now() - queued.at < RECENT_BOOKING_MS ? { seconds: Math.round((Date.now() - queued.at) / 1000), detail: queued.detail } : undefined;
+        // A finished appointment already warns with its own line („Termin schon gutgeschrieben“) and asks first; one signal is enough.
+        if (recent && !opened.appointment?.done) {
+          const seconds = Math.max(1, recent.seconds);
           const warning = locale === "fr" ? `Attention : cette carte a déjà été créditée il y a ${seconds}\u00a0s (${recent.detail}). N’ajoutez à nouveau que pour un nouvel achat.` : `Achtung: Auf dieser Karte wurde vor ${seconds}\u00a0s gebucht (${recent.detail}). Nur erneut vergeben, wenn es ein neuer Kauf ist.`;
           setStatus("pending"); setMessage(warning); setRecentWarning(warning);
+          // The award button then asks „Trotzdem vergeben?“ first, even for one stamp (C-M1); the dialog has no seconds, since it may open much later. French keeps its warning sentence.
+          setCard({ ...opened, rebook: locale === "fr" ? warning : `Gerade erst gebucht: ${recent.detail}.` });
         }
       }
       // Only now: an unresolved booking restored above holds pendingRef, and the sync must see it (CTO, 3 Dec).
@@ -406,6 +416,10 @@ export default function CashierPage() {
     catch (error) { setOfflineError(error instanceof Error ? error.message : "Review failed"); }
   }
 
+  function signatureOf(selectedCard: CashierCard, operation: { kind: "award"; award: CashierAward } | { kind: "redeem"; reward: CashierReward }) {
+    return operation.kind === "award" ? `award:${selectedCard.id}:${"quantity" in operation.award ? `quantity:${operation.award.quantity}` : `purchase:${operation.award.purchaseAmountMinor}:${operation.award.ruleVersionId}`}` : `redeem:${selectedCard.id}:${operation.reward.id}`;
+  }
+
   function operationFor(signature: string): PendingOperation {
     if (pendingRef.current?.signature === signature) return pendingRef.current;
     if (pendingRef.current) throw new Error(locale === "fr" ? "Une opération a un résultat incertain. Réessayez la même action avant de saisir un autre montant ou une autre récompense." : "Ein Vorgang hat ein unklares Ergebnis. Wiederhole dieselbe Aktion, bevor du einen anderen Betrag oder eine andere Prämie eingibst.");
@@ -416,7 +430,7 @@ export default function CashierPage() {
 
   async function transact(selectedCard: CashierCard, operation: { kind: "award"; award: CashierAward } | { kind: "redeem"; reward: CashierReward }) {
     if (busy || activeCardId.current !== selectedCard.id) return;
-    const signature = operation.kind === "award" ? `award:${selectedCard.id}:${"quantity" in operation.award ? `quantity:${operation.award.quantity}` : `purchase:${operation.award.purchaseAmountMinor}:${operation.award.ruleVersionId}`}` : `redeem:${selectedCard.id}:${operation.reward.id}`;
+    const signature = signatureOf(selectedCard, operation);
     // While the browser reports no network at all it does not send the request, so nothing can have been booked: say so
     // and keep the offline fallback, instead of turning a certain "not sent" into an unclear result. A booking that is
     // already unclear goes through the normal path, so its request id is kept.
@@ -441,7 +455,6 @@ export default function CashierPage() {
         : { membershipId: selectedCard.id, rewardVersionId: operation.reward.id, idempotencyKey: pending.idempotencyKey, requestId: pending.requestId, deviceAt: new Date().toISOString() });
       setNetworkTrouble(false);
       settle(false);
-      rememberBooking(selectedCard.id, label);
       // The stamp is given again online, so one refused offline row of this card no longer invites it (Design, #451).
       // The server has booked: an unreadable local queue must never turn that into a refusal and a second booking on retry.
       try {
@@ -512,7 +525,7 @@ export default function CashierPage() {
     } finally { setBusy(false); }
   }
 
-  if (accessState !== "ready") return <CashierAccessState state={accessState} message={accessMessage} logoutControl={<LogoutButton className={buttonClassName({ variant: "secondary", size: "lg", block: true })} />} />;
+  if (accessState !== "ready") return <CashierAccessState state={accessState} message={accessMessage} failure={accessFailure} logoutControl={<LogoutButton className={buttonClassName({ variant: "secondary", size: "lg", block: true })} />} />;
   const cameraNode = camera === "on"
     ? <QrScanner locale={locale} paused={Boolean(card || preview)} reading={busy && !typedEntry && !booked} onDetected={onCameraRead} onClose={stopCamera} onFailure={onCameraFailure} />
     : camera === "sleeping"
@@ -521,7 +534,7 @@ export default function CashierPage() {
   const showOfflineFallback = networkTrouble && Boolean(offlineLease && card && offlineLease.membershipId === card.id);
   // Connection trouble alone shows the panel only beside an open card or a failed sync: after a failed card check there is nothing to queue (C-M5).
   const showOfflinePanel = (networkTrouble && Boolean(card || offlineError)) || offlineStorageProblem || offlineEvents.length > 0;
-  return <><CashierView resetToken={completedTransaction} onUndo={() => void undoBooking()} camera={cameraNode} nfcPanel={staffTapEnabled ? <><CashierTapPanel locale={locale} role={role} /><CashierNotifications locale={locale} /></> : undefined} locationName={locationName} businessName={shop.name} brandColor={shop.color} card={card} preview={preview} booked={booked} onConfirmPreview={() => { if (preview) void lookup(preview.code, true); }} onCancelPreview={() => setPreview(null)} busy={busy} status={status} message={message} rejectedTitle={message === NO_CARD.malformed || message === NO_CARD.elsewhere ? NO_CARD.title : undefined} pendingTitle={locale === "de" && recentWarning && message === recentWarning ? "Schon gebucht" : undefined} onLookup={code => { setTypedEntry(true); void lookup(code, false, true); }} codeRejected={codeRejected} onCodeEdit={() => setCodeRejected(false)} focusCodeInput={typedEntry} onStartCamera={startCamera} onAward={(selected, award) => transact(selected, { kind: "award", award })} onRedeem={(selected, reward) => transact(selected, { kind: "redeem", reward })} onQueueOffline={uncertain ? undefined : queueOffline} offlineLeaseExpiresAt={showOfflineFallback ? offlineLease?.expiresAt : undefined} offlinePanel={showOfflinePanel ? <OfflineQueuePanel events={offlineEvents} currency={card?.currency ?? offlineCurrency} busy={offlineBusy} error={offlineError} onSync={() => void syncOffline()} onAcknowledge={acknowledgeOffline} onOpenCard={code => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); setTypedEntry(true); void lookup(code, true, true); }} locale={locale} /> : null} onClear={clearCounter} locale={locale} showOverview={showOverview} role={role} logoutControl={<LogoutButton className={buttonClassName({ variant: "quiet", size: "sm" })} />} /></>;
+  return <><CashierView resetToken={completedTransaction} onUndo={() => void undoBooking()} camera={cameraNode} nfcPanel={staffTapEnabled ? <><CashierTapPanel locale={locale} role={role} /><CashierNotifications locale={locale} /></> : undefined} locationName={locationName} businessName={shop.name} brandColor={shop.color} card={card} preview={preview} booked={booked} onConfirmPreview={() => { if (preview) void lookup(preview.code, true); }} onCancelPreview={() => setPreview(null)} busy={busy} status={status} message={message} rejectedTitle={message === NO_CARD.malformed || message === NO_CARD.elsewhere ? NO_CARD.title : undefined} pendingTitle={locale === "de" && recentWarning && message === recentWarning ? "Schon gebucht" : undefined} onLookup={code => { setTypedEntry(true); void lookup(code, false, true); }} codeRejected={codeRejected} onCodeEdit={() => setCodeRejected(false)} focusCodeInput={typedEntry} onStartCamera={startCamera} onAward={(selected, award) => transact(selected, { kind: "award", award })} isRetry={(selected, award) => pendingRef.current?.signature === signatureOf(selected, { kind: "award", award })} onRedeem={(selected, reward) => transact(selected, { kind: "redeem", reward })} onQueueOffline={uncertain ? undefined : queueOffline} offlineLeaseExpiresAt={showOfflineFallback ? offlineLease?.expiresAt : undefined} offlinePanel={showOfflinePanel ? <OfflineQueuePanel events={offlineEvents} currency={card?.currency ?? offlineCurrency} busy={offlineBusy} error={offlineError} onSync={() => void syncOffline()} onAcknowledge={acknowledgeOffline} onOpenCard={code => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); setTypedEntry(true); void lookup(code, true, true); }} locale={locale} /> : null} onClear={clearCounter} locale={locale} showOverview={showOverview} role={role} logoutControl={<LogoutButton className={buttonClassName({ variant: "quiet", size: "sm" })} />} /></>;
 }
 
 function unitLabel(card: CashierCard, amount: number, fr: boolean) {

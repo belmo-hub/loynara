@@ -66,7 +66,8 @@ for (const width of [375, 1280]) for (const operation of ["award", "lookup"] as 
         const target = operation === "award" ? "/api/cashier/award" : "/api/cashier/lookup";
         page.on("request", request => { if (new URL(request.url()).pathname === target) requests++; });
         const denied = page.waitForResponse(response => new URL(response.url()).pathname === target);
-        if (operation === "award") { await award.focus(); await page.keyboard.press("Enter"); }
+        // Reopened right after its booking, the card asks „Trotzdem vergeben?“ first (C-M1).
+        if (operation === "award") { await award.focus(); await page.keyboard.press("Enter"); await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click(); }
         else { await page.locator("#cashier-code").fill(card.scanCode); await page.locator("#cashier-code").press("Enter"); }
         const response = await denied;
         expect(response.status()).toBe(401);
