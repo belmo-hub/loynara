@@ -12,7 +12,7 @@ import { bonusTotal, bookedAward, cashierCard, CashierAccessState, CashierView, 
 import { QrScanner, SleepingCamera } from "@/components/qr-scanner";
 import { OfflineQueuePanel } from "@/components/offline-queue-panel";
 import { LogoutButton } from "@/components/logout-button";
-import { cashierAccessMessage } from "@/components/owner/owner-errors";
+import { cashierAccessMessage, cashierLoadFailure } from "@/components/owner/owner-errors";
 import { buttonClassName } from "@/components/ui/button";
 import { CashierTapPanel } from "@/components/cashier-tap-panel";
 import { CashierNotifications } from "@/components/cashier-notifications";
@@ -70,6 +70,7 @@ export default function CashierPage() {
   const [locationId, setLocationId] = useState("");
   const [accessState, setAccessState] = useState<"loading" | "ready" | "blocked">("loading");
   const [accessMessage, setAccessMessage] = useState("");
+  const [accessFailure, setAccessFailure] = useState<"offline" | "server" | "access">("access");
   const [card, setCard] = useState<CashierCard | null>(null);
   const [preview, setPreview] = useState<(LookupPreview & { code: string }) | null>(null);
   const [completedTransaction, setCompletedTransaction] = useState(0);
@@ -186,7 +187,7 @@ export default function CashierPage() {
       setAccessState("ready");
     }).catch(cause => {
       if (cause instanceof ClientApiError && cause.status === 401) router.replace("/login");
-      else { setAccessState("blocked"); setAccessMessage(cashierAccessMessage(cause)); }
+      else { setAccessState("blocked"); setAccessFailure(cashierLoadFailure(cause)); setAccessMessage(cashierAccessMessage(cause)); }
     });
   }, [router]);
 
@@ -504,7 +505,7 @@ export default function CashierPage() {
     } finally { setBusy(false); }
   }
 
-  if (accessState !== "ready") return <CashierAccessState state={accessState} message={accessMessage} logoutControl={<LogoutButton className={buttonClassName({ variant: "secondary", size: "lg", block: true })} />} />;
+  if (accessState !== "ready") return <CashierAccessState state={accessState} message={accessMessage} failure={accessFailure} logoutControl={<LogoutButton className={buttonClassName({ variant: "secondary", size: "lg", block: true })} />} />;
   const cameraNode = camera === "on"
     ? <QrScanner locale={locale} paused={Boolean(card || preview)} reading={busy && !typedEntry && !booked} onDetected={onCameraRead} onClose={stopCamera} onFailure={onCameraFailure} />
     : camera === "sleeping"

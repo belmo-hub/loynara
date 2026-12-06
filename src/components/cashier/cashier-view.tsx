@@ -510,7 +510,8 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
  * Loading and blocked states of /cashier, on the same dark shell so the counter never flashes a light page first.
  * `app-state-card` stays as a hook for the session specs (it has no styles of its own).
  */
-export function CashierAccessState({ state, message, logoutControl }: { state: "loading" | "blocked"; message: string; logoutControl?: ReactNode }) {
+export function CashierAccessState({ state, message, logoutControl, failure = "access" }: { state: "loading" | "blocked"; message: string; logoutControl?: ReactNode;
+  /** Why the counter did not load: only „access“ is about the account and sends to the sign-in (C-M2). */ failure?: "offline" | "server" | "access" }) {
   const loading = state === "loading";
   // Opened from the owner's „Kasse“ link the frame already names the location, so the sliding sheet's head does not change.
   const location = useKasseLocation("Kasse");
@@ -535,10 +536,20 @@ export function CashierAccessState({ state, message, logoutControl }: { state: "
       </div>}
     </section>
   </CashierShell>;
+  if (failure !== "access") return <CashierShell lang="de" live={false} location={<span className="cashier-location">{location}</span>} state="error" stateLabel={failure === "offline" ? "Keine Verbindung" : "Störung"}>
+    <section className={cx("app-state-card", styles.access)}>
+      <h1>Kasse nicht geladen</h1>
+      {/* The strip is not live and focus stays on the page, so the reason announces itself. */}
+      <p role="alert">{message}</p>
+      <div className={styles.stack}>
+        <Button variant="primary" size="lg" block onClick={() => window.location.reload()}>Noch mal laden</Button>
+      </div>
+    </section>
+  </CashierShell>;
   return <CashierShell lang="de" live={false} location={<span className="cashier-location">Kasse</span>} state="error" stateLabel="Kein Zugang">
     <section className={cx("app-state-card", styles.access)}>
       <h1>Zugang gesperrt oder nicht eingerichtet</h1>
-      <p>{message}</p>
+      <p role="alert">{message}</p>
       <div className={styles.stack}>
         <a href="/login" className={buttonClassName({ variant: "primary", size: "lg", block: true })}>Zur Anmeldung</a>
         {logoutControl}
