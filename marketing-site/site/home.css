@@ -446,6 +446,6 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
   .chips button[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;outline-color:CanvasText}
   .phone,.plate,.card,.tile,.sliders,.result,.pcard,.incl,.form,.st.on,.cashier .ok,.cashier .no,.cash .ok,.av{border:2px solid CanvasText}
   .bars i{background:CanvasText}.bars i.n{background:Highlight}.bars i.zu{background:none;border:1.5px solid CanvasText}
-  .plate{background:Canvas}
+  .plate{background:Canvas}.tap .pl b{color:CanvasText}
   .bar{border-top:2px solid CanvasText}.sheet{border-bottom:2px solid CanvasText}
 }
