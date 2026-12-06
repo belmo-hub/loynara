@@ -4,6 +4,8 @@ import styles from "@/components/ui/legal-text.module.css";
 import { DemoPrivacy } from "@/components/demo-privacy";
 import { demoEnvironment } from "@/lib/demo-environment";
 
+export const metadata = { title: "Datenschutzhinweise – Loynara" };
+
 // Decided per request: the demo environment serves its own notice (Legal, 9 Nov) from the same image.
 export const dynamic = "force-dynamic";
 

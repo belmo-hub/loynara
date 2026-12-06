@@ -3,6 +3,8 @@ import { isQuestion } from "@/components/owner/program-helpers";
 import { ProgramQuestion } from "@/components/owner/program-question";
 import { surfaceHidden } from "@/lib/pilot-surfaces";
 
+export const metadata = { title: "Programm ändern – Loynara" };
+
 // Each Programm row opens its own page (ENG-099). A withheld surface has no route, as everywhere in the owner area.
 // `?von=aktionen`: the Aktionen row opened it, so the back link says Aktionen (Design decision 5).
 export default async function ProgramQuestionPage({ params, searchParams }: { params: Promise<{ question: string }>; searchParams: Promise<{ von?: string | string[] }> }) {
