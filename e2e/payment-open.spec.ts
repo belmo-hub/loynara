@@ -25,6 +25,10 @@ for (const status of ["past_due", "suspended", "active"] as const) test(`${statu
   if (status === "active") {
     await read;
     await expect(page.getByText(FAILED)).toHaveCount(0);
+    // Abrechnung has drawn the live state before the absence is counted.
+    await page.goto("/merchant/billing");
+    await expect(page.getByText("Abo aktiv", { exact: true })).toBeVisible();
+    await expect(page.getByText(FAILED)).toHaveCount(0);
   } else {
     await expect(notice).toContainText(FAILED);
     await expect(notice).toContainText(RUNS);
