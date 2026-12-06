@@ -17,7 +17,8 @@ export async function POST(request: Request) {
     if (typeof token !== "string" || !token) return Response.json({ error: "INVALID_TOKEN" }, { status: 400, headers: NO_STORE });
     try { await auth.api.verifyEmail({ query: { token }, headers: request.headers }); }
     catch (error) {
-      if (!(error instanceof APIError)) throw error;
+      // A 5xx from Better Auth is not a verdict on the token: answered as a 500, so the page offers a retry (Design, #443).
+      if (!(error instanceof APIError) || error.statusCode >= 500) throw error;
       const code = (error.body as { code?: unknown } | undefined)?.code;
       return Response.json({ error: typeof code === "string" ? code : "INVALID_TOKEN" }, { status: 400, headers: NO_STORE });
     }
