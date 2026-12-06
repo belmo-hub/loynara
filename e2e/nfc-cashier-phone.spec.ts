@@ -302,9 +302,18 @@ test("g2: with PushManager the card offers to turn notifications on (not clicked
     const page = await cashier.newPage();
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(true);
-    // „aus“ keeps its action on the line, like „an“; the privacy text is under „Mehr dazu“ (Design, #448).
+    // „aus“: the line with „Mehr dazu“ beside it, then „Einschalten“ on the text edge 8 below; the privacy text is under
+    // „Mehr dazu“ (Design, #448 round 2). Measured at 360, 375 and 390: two rows, never three.
     await expect(notifications(page).getByText("Benachrichtigungen aus")).toBeVisible();
     await expect(notifications(page).getByRole("button", { name: "Einschalten", exact: true })).toBeVisible();
+    for (const width of [360, 375, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await notifications(page).evaluate(section => {
+        const summary = section.querySelector("summary")!, title = summary.firstElementChild!, label = summary.lastElementChild!, button = section.querySelector("button")!;
+        const r = (el: Element) => el.getBoundingClientRect();
+        return { beside: r(label).top < r(title).bottom, edge: Math.round(r(button).left - r(title).left), below: Math.round(r(button).top - r(summary).bottom), closed: Math.round(r(summary.parentElement!).bottom - r(summary).bottom) };
+      }), `${width}`).toEqual({ beside: true, edge: 0, below: 8, closed: 0 });
+    }
     await notifications(page).getByText("Mehr dazu").click();
     await expect(notifications(page)).toContainText("Die Meldung zeigt keine Kundendaten.");
     await expect(notifications(page)).not.toContainText("nicht verfügbar");

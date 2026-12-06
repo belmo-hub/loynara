@@ -14,7 +14,8 @@
 .button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .button:disabled { opacity: .6; cursor: progress; }
 .secondary { background: transparent; color: var(--color-ink); border-color: var(--color-line-strong); }
-.more { display: grid; gap: var(--space-2); }
+.more { display: grid; }
+.more[open] { gap: var(--space-2); } /* closed, the hidden content would still take a gap under the line */
 .summary { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-cashier); list-style: none; cursor: pointer; touch-action: manipulation; }
 .summary .title { flex: 1 1 auto; min-width: 0; }
 .summary::-webkit-details-marker { display: none; }

@@ -142,7 +142,7 @@ export function CashierNotifications({ locale, hidden = false }: { locale: Cashi
     return <section className={styles.card} aria-label={copy.label}>{state === "off" ? <div className={styles.row}>{explanation}{enable(copy.enable, false)}</div> : explanation}{error}</section>;
   }
 
-  // „aus“ keeps its action on the line, as „an“ does; the other states have none, so their line is the reveal (Design, #448).
+  // Every state's line is the reveal; „aus“ adds its one action under it, on the text edge (Design, #448 round 2).
   const short = copy.short;
   const more = (title?: string) => (
     <details className={styles.more} open={failed || undefined}>
@@ -152,7 +152,8 @@ export function CashierNotifications({ locale, hidden = false }: { locale: Cashi
   );
   return (
     <section className={styles.card} aria-label={copy.label}>
-      {state === "off" ? <><div className={styles.row}><p className={styles.title}>{short.off}</p>{enable(short.enable, true)}</div>{more()}</> : more(short[state === "unsupported" ? "unavailable" : state])}
+      {more(short[state === "unsupported" ? "unavailable" : state])}
+      {state === "off" ? <div>{enable(short.enable, true)}</div> : null}
       {error}
     </section>
   );
