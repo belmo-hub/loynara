@@ -397,7 +397,7 @@ export default function CashierPage() {
       if (!accepted.length) return;
       for (const event of accepted) acknowledgeOfflineEvent(localStorage, event.eventId);
       setOfflineEvents(readOfflineEvents(localStorage, actorUserId));
-    } catch { /* the rows stay; „Geprüft, aus Liste entfernen“ still works */ }
+    } catch { /* the accepted rows stay and the next screen change tries again */ }
   }
   useEffect(() => { offlineQueue.current = { sync: (auto, followUp) => void syncOffline(auto, followUp), collapse: collapseOffline }; });
 

@@ -72,10 +72,11 @@ export function acknowledgeOfflineEvent(storage: Storage, eventId: string): void
 
 /**
  * The refused row an online award on this card makes up for: at most one per award, so two refused stamps and one online
- * stamp leave one reminder (Design, #451). The row whose award matches comes first, otherwise the oldest.
+ * stamp leave one reminder (Design, #451). Only an exact award match counts, oldest first: a smaller award must not hide
+ * a row that still owes value, and a closed card or revoked cashier is not made up for by booking again.
  */
 export function refusedRowFor(list: OfflineQueuedEvent[], membershipId: string, given: OfflineQueuedEvent["award"]): OfflineQueuedEvent | undefined {
-  const refused = list.filter(item => item.state === "rejected" && item.membershipId === membershipId).sort((a, b) => a.eventAt.localeCompare(b.eventAt));
+  const refused = list.filter(item => item.state === "rejected" && item.membershipId === membershipId && item.reason !== "CARD_CLOSED" && item.reason !== "STAFF_REVOKED").sort((a, b) => a.eventAt.localeCompare(b.eventAt));
   const same = (item: OfflineQueuedEvent) => "quantity" in item.award ? "quantity" in given && item.award.quantity === given.quantity : "purchaseAmountMinor" in given && item.award.purchaseAmountMinor === given.purchaseAmountMinor;
-  return refused.find(same) ?? refused[0];
+  return refused.find(same);
 }

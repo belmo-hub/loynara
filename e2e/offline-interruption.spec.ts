@@ -235,6 +235,11 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
     await expect(f.page.locator(".cashier-booked")).toContainText("Gebucht");
     refuse = true;
+    // A second, older offline stamp of this card: both are refused, and one online stamp makes up for one of them (Design, #451).
+    await f.page.evaluate(key => {
+      const [first] = JSON.parse(localStorage.getItem(key) ?? "[]");
+      localStorage.setItem(key, JSON.stringify([{ ...first, eventId: crypto.randomUUID(), eventAt: new Date(Date.parse(first.eventAt) - 60_000).toISOString() }, first]));
+    }, eventKey);
     const refused = f.page.waitForResponse(r => new URL(r.url()).pathname === "/api/cashier/offline/sync");
     await open();
     await refused;
@@ -243,7 +248,7 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     await expect(f.page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     // The refused row says it does not count and opens its card for an online booking (C-M5).
     const queue = f.page.getByRole("region", { name: "Offline-Vergaben" });
-    await expect(queue).toContainText("Zählt nicht.");
+    await expect(queue.getByText("Zählt nicht.", { exact: false })).toHaveCount(2);
     await f.page.getByRole("button", { name: "Andere Karte", exact: true }).first().click();
     // Its two actions: the outlined one on the row's text edge, 12 under the text, and the targets do not overlap (Design, #451).
     const row = await queue.getByRole("listitem").first().evaluate(item => {
@@ -252,17 +257,17 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     });
     expect(row).toEqual({ edge: 0, above: 12, apart: true, described: true });
     // From the keyboard: the card opens at the top, focus leaves the panel under the dock.
-    await queue.getByRole("button", { name: "Karte öffnen" }).focus();
+    await queue.getByRole("button", { name: "Karte öffnen" }).first().focus();
     await f.page.keyboard.press("Enter");
     await expect(f.page.locator(".cashier-award-now")).toBeVisible();
     await expect(f.page.getByRole("note")).toContainText("Ohne Scan geöffnet");
     // The card head is in view (Design measured scrollY 4 at 390 x 844: the page settles a few px after the jump).
     expect(await f.page.evaluate(() => scrollY)).toBeLessThanOrEqual(8);
-    // Given again online, the refused row is checked off: it no longer says „Zählt nicht.“ beside „Karte öffnen“.
+    // Given again online, one refused row is checked off; the other still owes its stamp and stays.
     await f.page.locator(".cashier-award-now").click();
     await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
     await expect(f.page.locator(".cashier-booked")).toContainText("Gebucht");
-    await expect(f.page.getByText("Zählt nicht.", { exact: false })).toHaveCount(0);
+    await expect(f.page.getByText("Zählt nicht.", { exact: false })).toHaveCount(1);
   } finally { await f.close(); }
 });
 

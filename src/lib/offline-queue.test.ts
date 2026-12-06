@@ -69,13 +69,18 @@ describe("the refused row an online award makes up for (Design, #451)", () => {
     expect(readOfflineEvents(storage, actor).map(item => item.eventId)).toEqual([newer.eventId]);
   });
 
-  it("prefers the row with the same award, then the oldest, and never another card's or a pending row", () => {
+  it("checks off only a row with the same award, never another card's, a pending row, a closed card or a revoked cashier", () => {
     const rule = randomUUID();
     const two = refused(10, { quantity: 2 }), purchase = refused(8, { purchaseAmountMinor: 1670, ruleVersionId: rule }), one = refused(5, { quantity: 1 });
     const list = [two, purchase, one, refused(20, { quantity: 1 }, randomUUID()), { ...pending(actor), membershipId: card }];
     expect(refusedRowFor(list, card, { quantity: 1 })?.eventId).toBe(one.eventId);
     expect(refusedRowFor(list, card, { purchaseAmountMinor: 1670, ruleVersionId: randomUUID() })?.eventId).toBe(purchase.eventId);
-    expect(refusedRowFor(list, card, { quantity: 3 })?.eventId).toBe(two.eventId);
+    expect(refusedRowFor(list, card, { quantity: 3 })).toBeUndefined();
     expect(refusedRowFor(list, randomUUID(), { quantity: 1 })).toBeUndefined();
+    // A 1-stamp award must not hide a refused 2-stamp row: one stamp is still owed.
+    expect(refusedRowFor([two], card, { quantity: 1 })).toBeUndefined();
+    const revoked = { ...refused(30, { quantity: 1 }), reason: "STAFF_REVOKED" }, closed = { ...refused(25, { quantity: 1 }), reason: "CARD_CLOSED" };
+    expect(refusedRowFor([revoked, closed], card, { quantity: 1 })).toBeUndefined();
+    expect(refusedRowFor([revoked, closed, one], card, { quantity: 1 })?.eventId).toBe(one.eventId);
   });
 });
