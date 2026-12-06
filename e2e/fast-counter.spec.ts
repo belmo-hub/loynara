@@ -148,9 +148,9 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     await expect(page.locator(".cashier-status")).toContainText("(1 Stempel)");
-    // Booked moments ago, even one stamp asks first, and says why (C-M1). Cancelled, nothing is booked.
+    // Booked moments ago, even one stamp asks first, and says why without seconds that would freeze (C-M1). Cancelled, nothing is booked.
     await page.locator(".cashier-award-now").click();
-    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(/schon gebucht: 1\sStempel\.\s*1\sStempel für Karte/);
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(/Gerade erst gebucht: 1\sStempel\.\s*Jetzt 1\sweiterer Stempel für Karte/);
     await page.getByRole("button", { name: "Abbrechen" }).click();
     await expect(page.getByRole("dialog")).toHaveCount(0);
 
@@ -165,7 +165,7 @@ test("the camera stays on between customers and one tap books a stamp", async ({
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(review).toBeFocused();
     await review.click();
-    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(`2 Stempel für Karte ${first.cardLocator}.`);
+    await expect(page.getByRole("dialog", { name: "Trotzdem vergeben?" })).toContainText(`Jetzt 2 weitere Stempel für Karte ${first.cardLocator}.`);
     await page.getByRole("button", { name: "Ja, vergeben" }).press("Enter");
     await expect(booked).toContainText("Neuer Stand: 3 Stempel.");
     await expect(page.locator(".cashier-notice-kept strong")).toHaveText("Schon gebucht");

@@ -223,12 +223,13 @@ export default function CashierPage() {
         const queued = recentBookings.current.get(result.membershipId);
         const recent = result.recentAward ? { seconds: result.recentAward.secondsAgo, detail: `${result.recentAward.amount}\u00a0${unitLabel(opened, result.recentAward.amount, locale === "fr")}` }
           : queued && Date.now() - queued.at < RECENT_BOOKING_MS ? { seconds: Math.round((Date.now() - queued.at) / 1000), detail: queued.detail } : undefined;
-        if (recent) {
+        // A finished appointment already warns with its own line („Termin schon gutgeschrieben“) and asks first; one signal is enough.
+        if (recent && !opened.appointment?.done) {
           const seconds = Math.max(1, recent.seconds);
           const warning = locale === "fr" ? `Attention : cette carte a déjà été créditée il y a ${seconds}\u00a0s (${recent.detail}). N’ajoutez à nouveau que pour un nouvel achat.` : `Achtung: Auf dieser Karte wurde vor ${seconds}\u00a0s gebucht (${recent.detail}). Nur erneut vergeben, wenn es ein neuer Kauf ist.`;
           setStatus("pending"); setMessage(warning); setRecentWarning(warning);
-          // The award button then asks „Trotzdem vergeben?“ first, even for one stamp (C-M1); French keeps its warning sentence.
-          setCard({ ...opened, rebook: locale === "fr" ? warning : `Vor ${seconds}\u00a0s schon gebucht: ${recent.detail}.` });
+          // The award button then asks „Trotzdem vergeben?“ first, even for one stamp (C-M1); the dialog has no seconds, since it may open much later. French keeps its warning sentence.
+          setCard({ ...opened, rebook: locale === "fr" ? warning : `Gerade erst gebucht: ${recent.detail}.` });
         }
       }
       // Only now: an unresolved booking restored above holds pendingRef, and the sync must see it (CTO, 3 Dec).
@@ -472,6 +473,8 @@ export default function CashierPage() {
       }
       if (!unclear) pendingRef.current = null;
       setUncertain(unclear);
+      // The retry of an unclear booking keeps its key and cannot double-book, so it is one tap, not another „Trotzdem vergeben?“.
+      if (unclear) setCard(open => open && open.id === selectedCard.id ? { ...open, rebook: undefined } : open);
       setStatus(unclear ? "pending" : "rejected");
       setMessage(unclear ? fr ? "Résultat incertain. Confirmez à nouveau la même action : elle conserve son identifiant et ne sera pas comptée deux fois." : "Ergebnis unklar. Bitte dieselbe Aktion erneut bestätigen; sie behält ihre Anfragekennung und wird nicht doppelt gebucht." : cause instanceof ClientApiError && cause.code === "LIMIT_EXCEEDED" && operation.kind === "award" ? awardLimitText(role, !("quantity" in operation.award), selectedCard.programType === "points" ? "points" : "stamp", selectedCard.currency, locale) : cause instanceof ClientApiError && cause.code === "STALE_RULE" ? fr ? "La règle de points a changé. Rechargez la carte et confirmez le montant à nouveau." : "Die Punkteregel hat sich geändert. Karte neu laden und Kaufbetrag erneut bestätigen." : cause instanceof Error ? cause.message : fr ? "Opération refusée." : "Buchung abgelehnt.");
     } finally { setBusy(false); }

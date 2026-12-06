@@ -244,9 +244,10 @@ test("after a booking the card closes, shows its number, and the counter returns
     await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
     await expect(page.locator(".balance-display")).toBeVisible();
     await expect(page.getByRole("button", { name: "Offline-Vergabe vormerken" })).toHaveCount(0);
+    // The retry is one tap: it cannot double-book, so it does not ask „Trotzdem vergeben?“ again (Design, #447).
     await page.getByRole("button", { name: "1 Stempel vergeben" }).click();
-    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(booked).toContainText(`Dieser Vorgang für ${card.cardLocator} war bereits gebucht.`);
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await page.unroute("**/api/cashier/award");
     expect(await balanceOf(url, card.cardToken)).toBe(5);
 

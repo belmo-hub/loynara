@@ -28,6 +28,7 @@ import { expiryWaits, programInForce, ruleVersions } from "./rule-versions";
 import { cardExpiry } from "./points-expiry";
 import { expiryRuleText, POINTS_EXPIRY_MONTHS } from "./points-expiry-rules";
 import { withUnit } from "./units";
+import { visitAt } from "./booking/award-window";
 import { checkedLogoUpload } from "./wallet/logo-process";
 import { AWAITS_ABO, awaitsAbo, ownerTenant } from "./billing";
 import { DEMO_CONSENT_TEXT_VERSION, demoConsentText, shopDemo } from "./demo-texts";
@@ -814,14 +815,15 @@ export const RECENT_AWARD_SECONDS = 120;
 /**
  * The newest award a person booked on this card at this location in the last two minutes and nobody undid, read from the
  * ledger so every phone and every cashier sees it (not only the page that booked). Bonuses booked with it are left out.
+ * An offline award counts from its visit, not its sync: a queue synced now from an hour ago is no recent booking.
  */
 async function recentAward(tenantId: string, locationId: string, membershipId: string) {
   const { rows: [row] } = await db.execute<{ amount: number; seconds_ago: number }>(sql`
-    SELECT e.delta AS amount, greatest(0, floor(extract(epoch FROM now() - e.created_at)))::int AS seconds_ago FROM ledger_entries e
+    SELECT e.delta AS amount, greatest(0, floor(extract(epoch FROM now() - ${visitAt("e")})))::int AS seconds_ago FROM ledger_entries e
     WHERE e.tenant_id = ${tenantId}::uuid AND e.location_id = ${locationId}::uuid AND e.membership_id = ${membershipId}::uuid
-      AND e.kind = 'award' AND e.source IN ('staff_online', 'staff_offline', 'nfc_tap') AND e.created_at > now() - make_interval(secs => ${RECENT_AWARD_SECONDS})
+      AND e.kind = 'award' AND e.source IN ('staff_online', 'staff_offline', 'nfc_tap') AND ${visitAt("e")} > now() - make_interval(secs => ${RECENT_AWARD_SECONDS})
       AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.tenant_id = e.tenant_id AND r.reversal_of_id = e.id)
-    ORDER BY e.created_at DESC LIMIT 1`);
+    ORDER BY ${visitAt("e")} DESC LIMIT 1`);
   return row ? { amount: row.amount, secondsAgo: row.seconds_ago } : undefined;
 }
 

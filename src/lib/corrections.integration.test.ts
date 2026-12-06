@@ -202,4 +202,22 @@ describe("the counter's lookup after a booking (whole-app audit C-M1)", () => {
       VALUES ($1, $2, $3, 1, 'award', 'staff_online', $4, $5, $6, now() - interval '121 seconds')`, [merchant.tenantId, merchant.locationId, other.id, owner, randomUUID(), key()]);
     expect((await open(owner, merchant.locationId, other.scanCode)).recentAward).toBeUndefined();
   });
+
+  it("counts an NFC tap and an offline award from the visit, so a queue synced now from an hour ago does not warn", async () => {
+    const owner = await user();
+    const merchant = await shop(owner);
+    const insert = (membershipId: string, source: string, actor: string | null, visitedAgo: string) => pool.query(`INSERT INTO ledger_entries (tenant_id, location_id, membership_id, delta, kind, source, actor_user_id, request_id, idempotency_key, device_at)
+      VALUES ($1, $2, $3, 1, 'award', $4, $5, $6, $7, now() - $8::interval)`, [merchant.tenantId, merchant.locationId, membershipId, source, actor, randomUUID(), key(), visitedAgo]);
+    const tapped = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    await insert(tapped.id, "nfc_tap", null, "0 seconds");
+    expect((await open(owner, merchant.locationId, tapped.scanCode)).recentAward).toMatchObject({ amount: 1 });
+    const late = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    await insert(late.id, "staff_offline", owner, "1 hour");
+    expect((await open(owner, merchant.locationId, late.scanCode)).recentAward).toBeUndefined();
+    const fresh = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
+    await insert(fresh.id, "staff_offline", owner, "40 seconds");
+    const seen = (await open(owner, merchant.locationId, fresh.scanCode)).recentAward;
+    expect(seen).toMatchObject({ amount: 1 });
+    expect(seen!.secondsAgo).toBeGreaterThanOrEqual(40);
+  });
 });
