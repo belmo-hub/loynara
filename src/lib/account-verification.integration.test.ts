@@ -96,6 +96,21 @@ it("still confirms with an older link that carries the token in the query", asyn
   expect(broken.headers.get("location")).toBe("/login?verified=1&error=INVALID_TOKEN");
 });
 
+// C-M7 (Reviewer, #443): the confirmation route refuses another origin and limits each peer to 30 tries per 15 minutes.
+it("refuses a foreign origin and a 31st try from one peer on the confirmation route", async () => {
+  const email = `${randomUUID()}@example.test`;
+  expect((await post("/sign-up/email", { name: "Synthetic owner", email, password: "synthetic-verify-password" })).status).toBe(200);
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  const token = new URL(/http:\/\/localhost:3000\/confirm-account#token=\S+/.exec(sent[0].body)![0]).hash.slice("#token=".length);
+  const foreign = await confirmRoute(new Request(`${origin}/api/account/verify-email`, { method: "POST", headers: { origin: "https://evil.example", "content-type": "application/json", "cf-connecting-ip": "198.51.100.203" }, body: JSON.stringify({ token }) }));
+  expect(foreign.status).toBe(403);
+  expect(await verified(email)).toBe(false);
+  for (let i = 0; i < 30; i += 1) expect((await confirm("broken")).status).toBe(400);
+  const limited = await confirm(token);
+  expect(limited.status).toBe(429);
+  expect(await verified(email)).toBe(false);
+});
+
 it("sends at most three links an hour to one address, and limits the resend button per peer", async () => {
   const email = `${randomUUID()}@example.test`;
   await post("/sign-up/email", { name: "Synthetic owner", email, password: "synthetic-verify-password" });
