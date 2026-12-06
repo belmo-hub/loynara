@@ -195,6 +195,7 @@ test('forced colours: buttons, chips and panels keep an edge; the pressed chip d
   assert.match(block, /\.btn,\.menu,\.chips button\{border:2px solid ButtonText\}/);
   assert.match(block, /\.chips button\[aria-pressed="true"\]\{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;outline-color:CanvasText\}/, 'the opted-out chip keeps a visible focus ring');
   assert.match(block, /\.bars i\{background:CanvasText\}/, 'the example chart keeps its bars');
+  assert.match(block, /\.plate\{background:Canvas;color:CanvasText\}\.tap \.pl b\{color:CanvasText\}/, 'the plates and their label follow the Canvas plate, not white or peach');
   for (const sel of ['.phone', '.plate', '.tile', '.sliders', '.pcard', '.form', '.av']) assert.ok(block.includes(sel), sel);
   assert.match(d, /@media \(forced-colors:active\)\{\.phone,\.lcard,\.price-card,\.owner-card,\.avatar\{border:2px solid CanvasText\}/);
 });
