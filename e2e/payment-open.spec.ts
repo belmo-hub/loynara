@@ -21,7 +21,7 @@ for (const status of ["past_due", "suspended", "active"] as const) test(`${statu
   const read = page.waitForResponse(response => response.url().endsWith("/api/merchant/billing"));
   await page.goto("/merchant");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  const notice = page.locator(".ow-dash-notice [role=alert]");
+  const notice = page.locator(".ow-dash-notice .ow-notice");
   if (status === "active") {
     await read;
     await expect(page.getByText(FAILED)).toHaveCount(0);
@@ -33,4 +33,35 @@ for (const status of ["past_due", "suspended", "active"] as const) test(`${statu
     await expect(page.locator("[role=alert]").filter({ hasText: FAILED })).toContainText(RUNS);
     await expect(page.getByText("Zahlung offen", { exact: true })).toBeVisible();
   }
+});
+
+// Design 43b: the programme's end wins over an open payment; the two never stack. Only the owner reads billing.
+for (const [name, me] of [["ending", { cancellationEndDate: "2026-12-31", cancellationConfirmed: true }], ["manager", { role: "manager" }]] as const) test(`past_due, ${name}: no payment notice on Übersicht`, async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email: access.ownerEmail, password: access.ownerPassword }, headers: { Origin: origin } })).ok()).toBe(true);
+  let billingReads = 0;
+  await page.route("**/api/me", async route => { await route.fulfill({ json: { ...await (await route.fetch()).json(), ...me } }); });
+  await page.route("**/api/merchant/billing", async route => {
+    billingReads += 1;
+    await route.fulfill({ json: { ...await (await route.fetch()).json(), liveBilling: true, status: "past_due", currentPeriodEnd: "2026-12-31", paymentAccount: true } });
+  });
+  await page.goto("/merchant");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  if (name === "ending") await expect(page.locator(".ow-dash-notice")).toContainText("31.12.2026");
+  await expect(page.getByText(FAILED)).toHaveCount(0);
+  expect(billingReads).toBe(0);
+});
+
+// A-L12: a cancelled subscription that was to be paid before go-live does not offer the notice period.
+test("cancelled with checkoutFirst: no notice-period line on Abrechnung", async ({ page, baseURL }) => {
+  const origin = new URL(baseURL!).origin;
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email: access.ownerEmail, password: access.ownerPassword }, headers: { Origin: origin } })).ok()).toBe(true);
+  await page.route("**/api/merchant/billing", async route => {
+    await route.fulfill({ json: { ...await (await route.fetch()).json(), liveBilling: true, status: "cancelled", checkoutFirst: true, currentPeriodEnd: "2026-12-31", paymentAccount: true } });
+  });
+  const read = page.waitForResponse(response => response.url().endsWith("/api/merchant/billing"));
+  await page.goto("/merchant/billing");
+  await read;
+  await expect(page.getByText("Abo beendet", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Kündigen kannst du/)).toHaveCount(0);
 });
