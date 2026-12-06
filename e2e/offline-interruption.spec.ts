@@ -245,7 +245,7 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     const queue = f.page.getByRole("region", { name: "Offline-Vergaben" });
     await expect(queue).toContainText("Zählt nicht.");
     await f.page.getByRole("button", { name: "Andere Karte", exact: true }).first().click();
-    await queue.getByRole("button", { name: "Karte öffnen und online vergeben" }).click();
+    await queue.getByRole("button", { name: "Karte öffnen" }).click();
     await expect(f.page.locator(".cashier-award-now")).toBeVisible();
     await expect(f.page.getByRole("note")).toContainText("Ohne Scan geöffnet");
   } finally { await f.close(); }
