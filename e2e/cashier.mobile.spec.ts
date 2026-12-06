@@ -613,16 +613,28 @@ test.describe("cashier on phones", () => {
     expect(await booked.evaluate(el => getComputedStyle(el).transitionProperty)).toBe("none");
   });
 
-  test("a failed access check says what to do, never the server's text", async ({ page }) => {
+  test("a failed load says which kind it is and offers a reload; only a missing access sends to the sign-in (C-M2)", async ({ page }) => {
     await signIn(page);
-    const screen = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zugang gesperrt oder nicht eingerichtet" }) });
+    const screen = page.locator("section").filter({ has: page.getByRole("heading", { name: "Kasse nicht geladen" }) });
     await page.route("**/api/me", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Internal error" }) }));
     await page.goto("/cashier");
-    await expect(screen).toContainText("Die Kasse kann gerade nicht geladen werden. Lade die Seite in einem Moment neu.");
+    await expect(screen).toContainText("Der Server antwortet gerade nicht. Lade die Kasse in einem Moment neu.");
+    await expect(page.getByText("Störung", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toHaveCount(0);
+    expect(await screen.innerText()).not.toMatch(/Internal error|Zugang/);
     await page.unroute("**/api/me");
     await page.route("**/api/me", route => route.abort("internetdisconnected"));
     await page.reload();
-    await expect(screen).toContainText("weil die Verbindung fehlt");
-    expect(await screen.innerText()).not.toMatch(/Internal error|Keine Verbindung\. Bitte/);
+    await expect(screen).toContainText("Prüfe WLAN oder mobile Daten");
+    await expect(page.getByText("Keine Verbindung", { exact: true })).toBeVisible();
+    // „Neu laden“ loads the counter once the connection is back.
+    await page.unroute("**/api/me");
+    await screen.getByRole("button", { name: "Neu laden" }).click();
+    await expect(page.getByRole("heading", { name: /Karte scannen/ })).toBeVisible();
+    // A real refusal keeps the access screen and its way to the sign-in.
+    await page.route("**/api/me", route => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Forbidden", code: "FORBIDDEN" }) }));
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Zugang gesperrt oder nicht eingerichtet" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toBeVisible();
   });
 });

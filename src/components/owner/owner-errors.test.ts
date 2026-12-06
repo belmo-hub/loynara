@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ClientApiError } from "@/components/client-api";
-import { accountLoadMessage, cashierAccessMessage, inviteCreateMessage, inviteRevokeMessage, locationCreateMessage, locationSwitchMessage, staffRevokeMessage } from "./owner-errors";
+import { accountLoadMessage, cashierAccessMessage, cashierLoadFailure, inviteCreateMessage, inviteRevokeMessage, locationCreateMessage, locationSwitchMessage, staffRevokeMessage } from "./owner-errors";
 
 // What each endpoint really answers (src/lib/staff.ts, src/lib/product.ts, src/lib/locations.ts, src/lib/http.ts respondError,
 // src/proxy.ts).
@@ -87,7 +87,15 @@ describe("what each message asks for", () => {
 
   it("ask the till to reload, since its access screen has no retry button", () => {
     for (const cause of [new ClientApiError(0, "Keine Verbindung."), new ClientApiError(500, "Internal error"), new ClientApiError(404, "Anfrage fehlgeschlagen (404)."), new ClientApiError(200, "Die Antwort des Servers war leer.")])
-      expect(cashierAccessMessage(cause)).toMatch(/lade die Seite/i);
+      expect(cashierAccessMessage(cause)).toMatch(/lade die Kasse/i);
+  });
+
+  it("tell the till's connection and server trouble apart from a missing access (C-M2)", () => {
+    expect(cashierLoadFailure(new ClientApiError(0, "Keine Verbindung."))).toBe("offline");
+    expect(cashierLoadFailure(new TypeError("Failed to fetch"))).toBe("offline");
+    for (const cause of [new ClientApiError(500, "Internal error"), new ClientApiError(429, "Too many requests", "RATE_LIMIT"), new ClientApiError(404, "Anfrage fehlgeschlagen (404).")])
+      expect(cashierLoadFailure(cause)).toBe("server");
+    for (const code of ["FORBIDDEN", "SETUP_INCOMPLETE", "NOT_FOUND", "INVALID_LOCATION"]) expect(cashierLoadFailure(new ClientApiError(403, "x", code))).toBe("access");
   });
 
   it("describe FORBIDDEN so it fits a revoked account and one without a location", () => {

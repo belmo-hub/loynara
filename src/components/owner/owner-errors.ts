@@ -110,10 +110,19 @@ export function locationCreateMessage(cause: unknown): string {
   return `Der Standort wurde nicht angelegt. ${RELOAD}`;
 }
 
-/** A failed GET /api/me on the till (401 goes to the sign-in). Its access screen has no retry button, so it asks for a reload. */
+/**
+ * Why GET /api/me failed on the till (401 goes to the sign-in): no connection, trouble on our side, or no access. Only
+ * the last is about the account; the first two offer „Neu laden“ (whole-app audit C-M2).
+ */
+export function cashierLoadFailure(cause: unknown): "offline" | "server" | "access" {
+  if (!(cause instanceof ClientApiError) || cause.status === 0) return "offline";
+  return ["FORBIDDEN", "SETUP_INCOMPLETE", "NOT_FOUND", "INVALID_LOCATION"].includes(cause.code ?? "") ? "access" : "server";
+}
+
+/** The body of the till's load-failure screen; the strip and the title already say which kind it is. */
 export function cashierAccessMessage(cause: unknown): string {
-  if (!(cause instanceof ClientApiError) || cause.status === 0) return "Die Kasse konnte nicht geladen werden, weil die Verbindung fehlt. Prüfe deine Verbindung und lade die Seite neu.";
-  if (["FORBIDDEN", "SETUP_INCOMPLETE", "NOT_FOUND", "INVALID_LOCATION"].includes(cause.code ?? "")) return accountLoadMessage(cause);
-  if (cause.status >= 500) return "Die Kasse kann gerade nicht geladen werden. Lade die Seite in einem Moment neu.";
-  return "Die Kasse konnte nicht geladen werden. Lade die Seite neu.";
+  const failure = cashierLoadFailure(cause);
+  if (failure === "offline") return "Das Gerät hat keine Verbindung. Prüfe WLAN oder mobile Daten und lade die Kasse dann neu.";
+  if (failure === "access") return accountLoadMessage(cause);
+  return "Der Server antwortet gerade nicht. Lade die Kasse in einem Moment neu.";
 }
