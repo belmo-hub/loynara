@@ -443,8 +443,11 @@ export default function CashierPage() {
       settle(false);
       rememberBooking(selectedCard.id, label);
       // The stamp is given again online, so one refused offline row of this card no longer invites it (Design, #451).
-      const madeUp = operation.kind === "award" && actorUserId ? refusedRowFor(readOfflineEvents(localStorage, actorUserId), selectedCard.id, operation.award) : undefined;
-      if (madeUp) acknowledgeOffline(madeUp.eventId);
+      // The server has booked: an unreadable local queue must never turn that into a refusal and a second booking on retry.
+      try {
+        const madeUp = operation.kind === "award" && actorUserId ? refusedRowFor(readOfflineEvents(localStorage, actorUserId), selectedCard.id, operation.award) : undefined;
+        if (madeUp) acknowledgeOffline(madeUp.eventId);
+      } catch { /* the reminder stays; the booking stands */ }
       const summary = bookingSummary(selectedCard, operation, result, fr);
       if (activeCardId.current !== selectedCard.id) {
         // The cashier already moved on; never close or change another card. Report the result only on an empty counter.

@@ -271,6 +271,24 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
   } finally { await f.close(); }
 });
 
+test("an unreadable offline queue after an online booking keeps it booked: one request, „Gebucht“, no retry (Design, #451)", async ({ browser, baseURL }) => {
+  const f = await fixture(browser, baseURL);
+  try {
+    const before = await balanceOf(f.member);
+    await f.page.evaluate(key => localStorage.setItem(key, "{not json"), eventKey);
+    let awards = 0;
+    f.page.on("request", request => { if (request.method() === "POST" && new URL(request.url()).pathname === "/api/cashier/award") awards++; });
+    await f.page.getByLabel("Kartennummer oder Kartencode").fill(f.scanCode);
+    await f.page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await f.page.locator(".cashier-award-now").click();
+    await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
+    await expect(f.page.locator(".cashier-booked")).toContainText("Gebucht");
+    await expect(f.page.getByText("Nicht möglich", { exact: false })).toHaveCount(0);
+    expect(awards).toBe(1);
+    expect(await balanceOf(f.member)).toBe(before + 1);
+  } finally { await f.close(); }
+});
+
 // Chromium (and Wi-Fi reconnects) report „online“ before traffic flows, then again ~50 ms later. A trigger that arrives
 // while a sync runs is remembered and runs once after it (CTO, 3 Dec), so the queue does not wait for the next card.
 test("a trigger during a failing sync runs one follow-up, which syncs without a card lookup", async ({ browser, baseURL }) => {
