@@ -68,6 +68,7 @@ for (const [name, me] of [["ending", { cancellationEndDate: "2026-12-31", cancel
 
 // Design (#444, round 3): Übersicht spends none of Abrechnung's billing read budget, however often it is opened.
 test("Abrechnung still loads after 31 visits to Übersicht, which reads no billing", async ({ page, baseURL }) => {
+  test.setTimeout(180_000); // 31 page loads take 60–90 s on CI's dev server
   await signIn(page, baseURL!);
   let billingReads = 0;
   page.on("request", request => { if (request.url().endsWith("/api/merchant/billing")) billingReads += 1; });
