@@ -48,3 +48,15 @@ test("confirm-account without a token goes on to the expired-link answer", async
   expect(new URL(page.url()).search).toBe("?verified=1&error=INVALID_TOKEN");
   expect(calls).toBe(0);
 });
+
+// Design (#443, round 2): a second failure is announced too; the title takes focus again, also from the button.
+test("confirm-account moves focus back to the title on every failed retry", async ({ page }) => {
+  let calls = 0;
+  await page.route("**/api/account/verify-email", async route => { calls += 1; await route.fulfill({ status: 500, json: { error: "Internal error" } }); });
+  await page.goto("/confirm-account#token=synthetic.token.value");
+  const title = page.getByRole("heading", { level: 1, name: "Das hat gerade nicht geklappt." });
+  await expect(title).toBeFocused();
+  await page.getByRole("button", { name: "Noch mal laden" }).click();
+  await expect.poll(() => calls).toBe(2);
+  await expect(title).toBeFocused();
+});

@@ -26,21 +26,22 @@ async function confirm(token: string): Promise<"retry" | undefined> {
 export default function ConfirmAccountPage() {
   const page = useRef<HTMLDivElement>(null);
   const token = useRef<string | null>(null);
-  const [state, setState] = useState<"pending" | "retry">("pending");
+  // Counted, not a flag: a second failure must re-render and move focus again (Design, #443; as #442).
+  const [failures, setFailures] = useState(0);
   const [busy, setBusy] = useState(true);
   const send = useCallback(() => {
     setBusy(true);
-    void confirm(token.current ?? "").then(result => { if (result) { setState("retry"); setBusy(false); } });
+    void confirm(token.current ?? "").then(result => { if (result) { setFailures(count => count + 1); setBusy(false); } });
   }, []);
   useEffect(() => {
     if (token.current !== null) return;
     token.current = new URLSearchParams(window.location.hash.slice(1)).get("token") ?? "";
     if (token.current) send(); else done("INVALID_TOKEN");
   }, [send]);
-  // The retry state is announced: its title takes focus (as on the reset page).
-  useEffect(() => { const title = state === "retry" ? page.current?.querySelector("h1") : null; if (title) { title.tabIndex = -1; title.focus(); } }, [state]);
+  // Every failed try is announced: the title takes focus (as on the reset page), also where Safari left it on <body>.
+  useEffect(() => { const title = failures > 0 ? page.current?.querySelector("h1") : null; if (title) { title.tabIndex = -1; title.focus(); } }, [failures]);
 
-  if (state === "retry") return <AuthShell>
+  if (failures > 0) return <AuthShell>
     <div ref={page} className={styles.page}>
       <PageHeader title="Das hat gerade nicht geklappt." description="Prüfe deine Verbindung und versuche es noch einmal." />
       {/* Reload is hidden in the in-app browsers of Gmail and Outlook on iOS. */}
