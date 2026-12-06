@@ -16,6 +16,7 @@ vi.mock("./transactional-email", async importOriginal => ({
   } }),
 }));
 const { GET, POST } = await import("@/app/api/auth/[...all]/route");
+const { POST: confirmRoute } = await import("@/app/api/account/verify-email/route");
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test") || !["localhost", "127.0.0.1"].includes(new URL(process.env.DATABASE_URL).hostname)) throw new Error("Dedicated local synthetic database required");
 
@@ -43,6 +44,7 @@ function post(path: string, body: unknown, from = `198.51.100.${(peer += 1) % 25
   return POST(new Request(`${origin}/api/auth${path}`, { method: "POST", headers: { origin, "content-type": "application/json", "cf-connecting-ip": from }, body: JSON.stringify(body) }));
 }
 const settled = () => new Promise(resolve => setTimeout(resolve, 300));
+const confirm = (token: string) => confirmRoute(new Request(`${origin}/api/account/verify-email`, { method: "POST", headers: { origin, "content-type": "application/json", "cf-connecting-ip": "198.51.100.202" }, body: JSON.stringify({ token }) }));
 const verified = async (email: string) => (await pool.query('SELECT "emailVerified" AS v FROM "user" WHERE email = $1', [email])).rows[0]?.v;
 
 it("sends one link in fixed words on sign-up, and the link confirms the address", async () => {
@@ -53,7 +55,9 @@ it("sends one link in fixed words on sign-up, and the link confirms the address"
   expect(mail.to).toBe(email);
   expect(mail.subject).toBe("Bestätige deine E-Mail-Adresse für Loynara");
   expect(`${mail.subject}${mail.body}${mail.fromName ?? ""}`).not.toMatch(/GEWINN|0900/);
-  const link = /http:\/\/localhost:3000\/api\/auth\/verify-email\?\S+/.exec(mail.body)?.[0];
+  // C-M7: the token rides in the fragment, which never reaches a server or proxy log, like the reset link.
+  const link = /http:\/\/localhost:3000\/confirm-account#token=\S+/.exec(mail.body)?.[0];
+  expect(mail.body).not.toMatch(/[?&]token=/);
   expect(link).toBeDefined();
   // The HTML part (sales review 4): one button and the same link written out under it, in the same fixed words.
   const escaped = link!.replaceAll("&", "&amp;");
@@ -66,12 +70,29 @@ it("sends one link in fixed words on sign-up, and the link confirms the address"
   expect(mail.html).not.toMatch(/<img|\ssrc=|url\(|@import|<link/i);
   expect(mail.body).toContain("Viele Grüße\nLoynara");
   expect(await verified(email)).toBe(false);
-  const response = await GET(new Request(link!, { headers: { "cf-connecting-ip": "198.51.100.200" } }));
+  // The page posts the fragment's token; the refusal names Better Auth's code for the sign-in page's notice.
+  const token = new URL(link!).hash.slice("#token=".length);
+  expect(await (await confirm("broken")).json()).toEqual({ error: "INVALID_TOKEN" });
+  expect((await confirm("")).status).toBe(400);
+  expect(await verified(email)).toBe(false);
+  const response = await confirm(token);
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ verified: true });
+  expect(await verified(email)).toBe(true);
+});
+
+// C-M7: a link mailed before the change (token in the query) still confirms, for the hour it is valid.
+it("still confirms with an older link that carries the token in the query", async () => {
+  const email = `${randomUUID()}@example.test`;
+  expect((await post("/sign-up/email", { name: "Synthetic owner", email, password: "synthetic-verify-password" })).status).toBe(200);
+  await vi.waitFor(() => expect(sent).toHaveLength(1));
+  const token = new URL(/http:\/\/localhost:3000\/confirm-account#token=\S+/.exec(sent[0].body)![0]).hash.slice("#token=".length);
+  const response = await GET(new Request(`${origin}/api/auth/verify-email?token=${token}&callbackURL=%2Flogin%3Fverified%3D1`, { headers: { "cf-connecting-ip": "198.51.100.200" } }));
   expect(response.status).toBe(302);
-  // ENG-341: the owner lands on the sign-in page, which says the address is confirmed (and sends a signed-in owner on).
+  // ENG-341: the owner lands on the sign-in page, which says the address is confirmed.
   expect(response.headers.get("location")).toBe("/login?verified=1");
   expect(await verified(email)).toBe(true);
-  const broken = await GET(new Request(link!.replace(/token=[^&]+/, "token=broken"), { headers: { "cf-connecting-ip": "198.51.100.201" } }));
+  const broken = await GET(new Request(`${origin}/api/auth/verify-email?token=broken&callbackURL=%2Flogin%3Fverified%3D1`, { headers: { "cf-connecting-ip": "198.51.100.201" } }));
   expect(broken.headers.get("location")).toBe("/login?verified=1&error=INVALID_TOKEN");
 });
 

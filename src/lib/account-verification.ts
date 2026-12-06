@@ -74,7 +74,7 @@ export function sendAccountVerification(email: string, token: string) {
   const { body, html } = parts({
     lead: "bitte bestätige, dass diese E-Mail-Adresse zu deinem Loynara-Konto gehört.",
     button: "E-Mail-Adresse bestätigen",
-    href: appLink("/api/auth/verify-email", { token, callbackURL: "/login?verified=1" }),
+    href: appLink("/confirm-account", {}, { token }),
     notes: ["Der Link gilt eine Stunde. Erst nach der Bestätigung schicken wir dir E-Mails zu deinem Geschäft, zum Beispiel den Wochenbericht.",
       "Hast du kein Konto bei Loynara angelegt? Dann ignoriere diese E-Mail einfach. Ohne Klick passiert nichts."],
   });
