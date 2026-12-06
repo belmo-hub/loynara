@@ -608,7 +608,7 @@ test.describe("cashier on phones", () => {
     await page.getByLabel("Kartennummer oder Kartencode").fill("K-AAAAAA");
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     const status = page.locator(".cashier-status");
-    await expect(status).toContainText("Die Karte wurde nicht geprüft. Scanne sie noch einmal, sobald die Verbindung zurück ist.");
+    await expect(status).toContainText("Die Karte wurde nicht geprüft. Prüfe sie noch einmal, sobald die Verbindung zurück ist.");
     await expect(page.getByRole("region", { name: "Offline-Vergaben" })).toHaveCount(0);
   });
 

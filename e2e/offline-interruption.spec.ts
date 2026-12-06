@@ -245,9 +245,23 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     const queue = f.page.getByRole("region", { name: "Offline-Vergaben" });
     await expect(queue).toContainText("Zählt nicht.");
     await f.page.getByRole("button", { name: "Andere Karte", exact: true }).first().click();
-    await queue.getByRole("button", { name: "Karte öffnen" }).click();
+    // Its two actions: the outlined one on the row's text edge, 12 under the text, and the targets do not overlap (Design, #451).
+    const row = await queue.getByRole("listitem").first().evaluate(item => {
+      const [open, quiet] = [...item.querySelectorAll("button")].map(button => button.getBoundingClientRect()), text = item.querySelector("span")!.getBoundingClientRect();
+      return { edge: Math.round(open.left - text.left), above: Math.round(open.top - text.bottom), apart: Math.round(open.bottom - quiet.top) <= 0, described: item.querySelector("button")!.getAttribute("aria-describedby") === item.querySelector("small")!.id };
+    });
+    expect(row).toEqual({ edge: 0, above: 12, apart: true, described: true });
+    // From the keyboard: the card opens at the top, focus leaves the panel under the dock.
+    await queue.getByRole("button", { name: "Karte öffnen" }).focus();
+    await f.page.keyboard.press("Enter");
     await expect(f.page.locator(".cashier-award-now")).toBeVisible();
     await expect(f.page.getByRole("note")).toContainText("Ohne Scan geöffnet");
+    expect(await f.page.evaluate(() => scrollY)).toBe(0);
+    // Given again online, the refused row is checked off: it no longer says „Zählt nicht.“ beside „Karte öffnen“.
+    await f.page.locator(".cashier-award-now").click();
+    await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
+    await expect(f.page.locator(".cashier-booked")).toContainText("Gebucht");
+    await expect(f.page.getByText("Zählt nicht.", { exact: false })).toHaveCount(0);
   } finally { await f.close(); }
 });
 

@@ -7,7 +7,12 @@
 .list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .item { display: grid; min-width: 0; overflow-wrap: anywhere; gap: var(--space-1); padding: var(--space-3) var(--space-4); border: 1.5px solid var(--color-line); border-radius: var(--radius-md); font-size: var(--text-16); line-height: 1.4; }
 .item small { color: var(--color-ink-muted); font-size: var(--text-14); }
-.item button { justify-self: start; margin-left: calc(-1 * var(--space-3)); }
+.item button { justify-self: start; }
+/* The outlined button stands on the row's text edge, 12 under the text; only the quiet text action bleeds into the
+   padding, and its 56 target starts where the button's ends instead of reaching over it (Design, #451). */
+.item .open { margin-top: calc(var(--space-3) - var(--space-1)); }
+.item .quiet { margin-left: calc(-1 * var(--space-3)); }
+.item > .open + button.quiet { margin-top: calc(-1 * var(--space-1)); } /* outranks .button.quiet.lg */
 .state { color: var(--color-success); font-weight: var(--weight-label); }
 .rejected { color: var(--color-danger); font-weight: var(--weight-label); }
 /* Arrive: the panel shows when the connection drops; queued bookings come in in order, an error fades in. */
