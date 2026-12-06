@@ -78,6 +78,8 @@ export type CashierViewProps = {
   resetToken?: number;
   onStartCamera?: () => void;
   onAward: (card: CashierCard, award: CashierAward) => void | Promise<void>;
+  /** This award repeats the unclear one still pending: same key, cannot double-book, so a recent booking does not ask again (C-M1). */
+  isRetry?: (card: CashierCard, award: CashierAward) => boolean;
   onRedeem: (card: CashierCard, reward: CashierReward) => void | Promise<void>;
   onQueueOffline?: (card: CashierCard, award: CashierAward) => void | Promise<void>;
   offlineLeaseExpiresAt?: string;
@@ -157,7 +159,7 @@ function previewMonth(isoMonth: string, locale: UiLocale) {
   return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(locale === "fr" ? "fr-FR" : "de-DE", { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
-export function CashierView({ locationName, businessName = "", brandColor, card, preview, booked, onUndo, onConfirmPreview, onCancelPreview, busy = false, status = "idle", message, rejectedTitle, pendingTitle, onLookup, codeRejected = false, onCodeEdit, focusCodeInput = false, camera, nfcPanel, resetToken = 0, onStartCamera, onAward, onRedeem, onQueueOffline, offlineLeaseExpiresAt, offlinePanel, onClear, locale = "de", showOverview = true, role, logoutControl }: CashierViewProps) {
+export function CashierView({ locationName, businessName = "", brandColor, card, preview, booked, onUndo, onConfirmPreview, onCancelPreview, busy = false, status = "idle", message, rejectedTitle, pendingTitle, onLookup, codeRejected = false, onCodeEdit, focusCodeInput = false, camera, nfcPanel, resetToken = 0, onStartCamera, onAward, isRetry, onRedeem, onQueueOffline, offlineLeaseExpiresAt, offlinePanel, onClear, locale = "de", showOverview = true, role, logoutControl }: CashierViewProps) {
   const [code, setCode] = useState("");
   // The access check answered: the next visit's wait starts its own clock (the waiting frame unmounts, it does not re-render).
   useEffect(() => { waitingSince = 0; }, []);
@@ -242,9 +244,11 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   // A visit the owner already finished (Design, 22 Nov) or a booking on the card moments ago (C-M1): even one stamp goes
   // through „Trotzdem vergeben?“.
   const appointmentDone = Boolean(card?.appointment?.done);
-  const again = appointmentDone || Boolean(card?.rebook);
+  const rebookFor = (selected: CashierCard, what: CashierAward) => Boolean(selected.rebook) && !isRetry?.(selected, what);
+  const rebookAsk = Boolean(confirm?.kind === "award" && card && rebookFor(card, confirm.award));
+  const again = appointmentDone || rebookAsk;
   function awardQuantity(selected: CashierCard) {
-    if (awardCount === 1 && !offlineChoice && !selected.appointment?.done && !selected.rebook) award(selected, { quantity: awardCount });
+    if (awardCount === 1 && !offlineChoice && !selected.appointment?.done && !rebookFor(selected, { quantity: awardCount })) award(selected, { quantity: awardCount });
     else setConfirm({ kind: "award", award: { quantity: awardCount } });
   }
   const purchaseAward = purchaseMode && purchasePreview ? { purchaseAmountMinor: purchasePreview.amountMinor, ruleVersionId: card.ruleVersionId } : null;
@@ -499,7 +503,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       {card && offlineLeaseExpiresAt && <p className={styles.footnote} role="status">{locale === "fr" ? "Tampon hors ligne préparé jusqu’à" : "Offline-Puffer bereit bis"} {new Date(offlineLeaseExpiresAt).toLocaleTimeString(locale === "fr" ? "fr-FR" : "de-DE", { hour: "2-digit", minute: "2-digit", timeZone: BERLIN })}. {locale === "fr" ? "En attente ne change pas le solde." : "Vorgemerktes ändert den Kontostand nicht."}</p>}
       {offlinePanel}
     {confirm && card && <Dialog open onClose={cancelConfirm} title={confirm.kind === "award" ? (again && locale !== "fr" ? "Trotzdem vergeben?" : t.confirmAward) : t.confirmRedeem}
-      description={<>{confirm.kind === "award" && appointmentDone ? "Termin schon gutgeschrieben. " : null}{confirm.kind === "award" && card.rebook ? `${card.rebook} ${locale === "fr" ? "" : "Jetzt "}` : null}{confirm.kind === "award" ? <>{"quantity" in confirm.award ? (card.rebook && locale !== "fr" ? withUnit(confirm.award.quantity, card.programType, locale).replace("\u00a0", confirm.award.quantity === 1 ? "\u00a0weiterer " : "\u00a0weitere ") : withUnit(confirm.award.quantity, card.programType, locale)) : <><strong className={styles.figure}>{number.format(purchasePoints(confirm.award.purchaseAmountMinor, card.pointsPerCurrencyUnit))}{"\u00a0"}{unit}</strong> {locale === "fr" ? "pour un achat de" : "für einen Kauf über"} <strong className={styles.figure}>{formatMinor(confirm.award.purchaseAmountMinor, card.currency)}</strong></>} {t.bookFor}</> : `${confirm.reward.name} (${withUnit(confirm.reward.cost, card.programType, locale)}) ${t.redeemFor}`} <span className={styles.nowrap}>{card.cardLocator}</span>.</>}
+      description={<>{confirm.kind === "award" && appointmentDone ? "Termin schon gutgeschrieben. " : null}{rebookAsk ? `${card.rebook} ${locale === "fr" ? "" : "Jetzt "}` : null}{confirm.kind === "award" ? <>{"quantity" in confirm.award ? (rebookAsk && locale !== "fr" ? withUnit(confirm.award.quantity, card.programType, locale).replace("\u00a0", confirm.award.quantity === 1 ? "\u00a0weiterer " : "\u00a0weitere ") : withUnit(confirm.award.quantity, card.programType, locale)) : <><strong className={styles.figure}>{number.format(purchasePoints(confirm.award.purchaseAmountMinor, card.pointsPerCurrencyUnit))}{"\u00a0"}{unit}</strong> {locale === "fr" ? "pour un achat de" : "für einen Kauf über"} <strong className={styles.figure}>{formatMinor(confirm.award.purchaseAmountMinor, card.currency)}</strong></>} {t.bookFor}</> : `${confirm.reward.name} (${withUnit(confirm.reward.cost, card.programType, locale)}) ${t.redeemFor}`} <span className={styles.nowrap}>{card.cardLocator}</span>.</>}
       actions={<>
         <Button variant="secondary" onClick={cancelConfirm}>{t.cancel}</Button>
         {confirm.kind === "award" && onQueueOffline && offlineLeaseExpiresAt && <Button variant="secondary" onClick={() => { holdDock(); onQueueOffline(card, confirm.award); setConfirm(null); }} disabled={busy}>{locale === "fr" ? "Mettre l’ajout hors ligne en attente" : "Offline-Vergabe vormerken"}</Button>}

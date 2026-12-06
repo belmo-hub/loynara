@@ -251,3 +251,69 @@ test("scan path, two rewards and none ready: the open dock holds the booked stac
     expect(badge).toBeGreaterThanOrEqual(16);
   } finally { await counter.close(); await shop.owner.dispose(); }
 });
+
+test("a card booked moments ago asks before every new award; only the retry of the unclear award itself is one tap (C-M1, Design #447)", async ({ baseURL, browser }) => {
+  const url = baseURL ?? "http://localhost:3000";
+  const shop = await merchant(url, "Synthetic Retry Pizzeria");
+  const counter = await browser.newContext({ baseURL: url, storageState: await shop.owner.storageState(), viewport: { width: 390, height: 844 } });
+  const page = await counter.newPage();
+  const ask = page.getByRole("dialog", { name: "Trotzdem vergeben?" }), booked = page.locator(".cashier-booked");
+  /** A card with `seed` stamps that was booked online a moment ago, open at the till. */
+  const openRecent = async (seed: number) => {
+    const card = await guestCard(url, shop.programSlug);
+    const { membershipId } = await (await shop.owner.get(`/api/cashier/lookup?code=${encodeURIComponent(card.scanCode)}`)).json() as { membershipId: string };
+    if (seed) await seedBalance(membershipId, seed);
+    expect((await shop.owner.post("/api/cashier/award", { data: { membershipId, quantity: 1, idempotencyKey: randomUUID(), requestId: randomUUID() } })).status()).toBe(200);
+    await page.goto("/cashier");
+    await page.getByLabel("Kartennummer oder Kartencode").fill(card.scanCode);
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
+    return card;
+  };
+  /** The server books it, the answer is lost. */
+  const dropOnce = async (path: string) => {
+    let dropped = false;
+    await page.route(`**${path}`, async route => { if (dropped) return route.continue(); dropped = true; await route.fetch(); await route.abort("internetdisconnected"); });
+  };
+  try {
+    // The retry of the unclear award keeps its key: one tap, booked once.
+    const first = await openRecent(0);
+    await dropOnce("/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await ask.getByRole("button", { name: "Ja, vergeben" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.locator(".cashier-award-now").click();
+    await expect(booked).toContainText(`Dieser Vorgang für ${first.cardLocator} war bereits gebucht.`);
+    await expect(ask).toHaveCount(0);
+    await page.unroute("**/api/cashier/award");
+    expect(await balanceOf(url, first.cardToken)).toBe(2);
+
+    // A refused retry ends the unclear booking: the next award asks again.
+    const second = await openRecent(0);
+    await dropOnce("/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await ask.getByRole("button", { name: "Ja, vergeben" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/award");
+    await page.route("**/api/cashier/award", route => route.fulfill({ status: 409, contentType: "application/json", body: JSON.stringify({ error: "Synthetic refusal", code: "CONFLICT" }) }));
+    await page.locator(".cashier-award-now").click();
+    await expect(page.locator(".cashier-status")).not.toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/award");
+    await page.locator(".cashier-award-now").click();
+    await expect(ask).toBeVisible();
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    expect(await balanceOf(url, second.cardToken)).toBe(2);
+
+    // An unclear redemption is no award: the award after it still asks.
+    const third = await openRecent(9);
+    await dropOnce("/api/cashier/redeem");
+    await page.locator(".cashier-redeem-now").click();
+    await page.getByRole("dialog", { name: "Einlösung bestätigen?" }).getByRole("button", { name: "Ja, einlösen" }).click();
+    await expect(page.locator(".cashier-status")).toContainText("Ergebnis unklar");
+    await page.unroute("**/api/cashier/redeem");
+    await page.locator(".cashier-award-now").click();
+    await expect(ask).toBeVisible();
+    await page.getByRole("button", { name: "Abbrechen" }).click();
+    expect(await balanceOf(url, third.cardToken)).toBe(0);
+  } finally { await counter.close(); await shop.owner.dispose(); }
+});
