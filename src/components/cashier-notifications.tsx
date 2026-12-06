@@ -18,6 +18,9 @@ import {
 type Copy = {
   /** Short accessible name of the card; the explanations below are too long for a label. */
   label: string;
+  /** One line each on the ready screen; the explanation opens under „Mehr“ (audit C-M3). */
+  short: { off: string; blocked: string; needs_install: string; unavailable: string };
+  more: string;
   on: string;
   off: string;
   enable: string;
@@ -32,6 +35,8 @@ type Copy = {
 const COPY: Record<CashierLocale, Copy> = {
   de: {
     label: "Benachrichtigungen",
+    short: { off: "Benachrichtigungen aus", blocked: "Benachrichtigungen blockiert", needs_install: "Benachrichtigungen nur vom Home-Bildschirm", unavailable: "Keine Benachrichtigungen auf diesem Gerät" },
+    more: "Mehr",
     on: "Benachrichtigungen an",
     off: "Bei neuen NFC-Anfragen kann sich dieses Handy auch bei gesperrtem Bildschirm melden. Je nach Einstellung (z. B. Fokus-Modus) kommt keine Meldung. Die Meldung zeigt keine Kundendaten. Bestätigt wird nur in der geöffneten Kasse.",
     enable: "Benachrichtigungen einschalten",
@@ -44,6 +49,8 @@ const COPY: Record<CashierLocale, Copy> = {
   },
   fr: {
     label: "Notifications",
+    short: { off: "Notifications désactivées", blocked: "Notifications bloquées", needs_install: "Notifications depuis l’écran d’accueil uniquement", unavailable: "Pas de notifications sur cet appareil" },
+    more: "Plus",
     on: "Notifications activées",
     off: "Pour les nouvelles demandes NFC, ce téléphone peut vous alerter même à écran verrouillé. Selon les réglages (par ex. le mode concentration), aucune alerte n’arrive. La notification n’affiche aucune donnée client. La confirmation se fait uniquement dans la caisse ouverte.",
     enable: "Activer les notifications",
@@ -56,7 +63,8 @@ const COPY: Record<CashierLocale, Copy> = {
   },
 };
 
-export function CashierNotifications({ locale }: { locale: CashierLocale }) {
+/** `hidden`: a card is open at the counter, so the box steps aside (audit C-H1); it stays mounted to keep listening for taps. */
+export function CashierNotifications({ locale, hidden = false }: { locale: CashierLocale; hidden?: boolean }) {
   const copy = COPY[locale];
   const [state, setState] = useState<CashierPushState | "checking">("checking");
   const [busy, setBusy] = useState(false);
@@ -104,7 +112,7 @@ export function CashierNotifications({ locale }: { locale: CashierLocale }) {
     }
   }
 
-  if (state === "checking") return null;
+  if (state === "checking" || hidden) return null;
 
   if (state === "on") {
     return (
@@ -120,8 +128,10 @@ export function CashierNotifications({ locale }: { locale: CashierLocale }) {
     );
   }
 
+  const short = copy.short[state === "unsupported" ? "unavailable" : state];
   return (
-    <section className={styles.card} aria-label={copy.label}>
+    <section className={styles.card} aria-label={copy.label}><details className={styles.more} open={failed || undefined}>
+      <summary className={styles.summary}><span className={styles.title}>{short}</span><span className={styles.moreLabel}>{copy.more}</span></summary>
       {state === "off" ? (
         <div className={styles.row}>
           <p className={styles.text}>{copy.off}</p>
@@ -141,6 +151,6 @@ export function CashierNotifications({ locale }: { locale: CashierLocale }) {
       ) : null}
       {state === "unavailable" || state === "unsupported" ? <p className={styles.text}>{copy.fallback}</p> : null}
       {failed ? <p role="alert" className={styles.error}>{copy.failed}</p> : null}
-    </section>
+    </details></section>
   );
 }

@@ -267,6 +267,10 @@ test("g1: without PushManager the notification card says notifications are unava
     const page = await cashier.newPage();
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(false);
+    // One line on the ready screen; the explanation opens under „Mehr“ (audit C-M3).
+    await expect(notifications(page).getByText("Keine Benachrichtigungen auf diesem Gerät")).toBeVisible();
+    await expect(notifications(page).getByText("Benachrichtigungen sind auf diesem Gerät nicht verfügbar", { exact: false })).toBeHidden();
+    await notifications(page).getByText("Mehr").click();
     await expect(notifications(page)).toContainText("Benachrichtigungen sind auf diesem Gerät nicht verfügbar");
     await expect(notifications(page).getByRole("button")).toHaveCount(0);
 
@@ -291,6 +295,8 @@ test("g2: with PushManager the card offers to turn notifications on (not clicked
     const page = await cashier.newPage();
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(true);
+    await expect(notifications(page).getByText("Benachrichtigungen aus")).toBeVisible();
+    await notifications(page).getByText("Mehr").click();
     await expect(notifications(page).getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
     await expect(notifications(page)).not.toContainText("nicht verfügbar");
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/cashier.webmanifest");
@@ -333,6 +339,35 @@ test("h: the QR fallback books one stamp on the same cashier page where the NFC 
     expect(await balanceOf(url, card.cardToken)).toBe(1);
     expect(await ledgerRowsFor(card.cardToken)).toBe(1);
     expect(await m.requests()).toEqual([]);
+  } finally {
+    await cashier.close(); await card.context.close(); await m.close();
+  }
+});
+
+test("h1: with a card open on a phone, the notification card steps aside and the empty request list takes no room, so the card clears the dock (audit C-H1)", async ({ baseURL, browser }) => {
+  const url = baseURL ?? BASE_FALLBACK;
+  const m = await merchantWithTag(url);
+  const card = await customerWithCard(browser, url, m.me.programSlug);
+  const cashier = await staffContext(browser, url, m.cashier);
+  try {
+    const page = await cashier.newPage();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/cashier");
+    await expect(panel(page)).toContainText(EMPTY);
+    await expect(notifications(page)).toBeVisible();
+    await page.getByLabel("Kartennummer oder Kartencode").fill(card.scanCode);
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(page.locator(".cashier-award-now")).toBeVisible();
+    await expect(notifications(page)).toHaveCount(0);
+    const fits = () => page.evaluate(() => {
+      const head = document.querySelector(".card-result-head")!.getBoundingClientRect(), dock = document.querySelector("[data-dock]")!.getBoundingClientRect();
+      return head.bottom <= dock.top;
+    });
+    await expect.poll(fits).toBe(true);
+    // Back on the ready screen both return.
+    await page.getByRole("button", { name: "Andere Karte", exact: true }).click();
+    await expect(notifications(page)).toBeVisible();
+    await expect(panel(page)).toContainText(EMPTY);
   } finally {
     await cashier.close(); await card.context.close(); await m.close();
   }
