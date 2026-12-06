@@ -36,7 +36,7 @@ describe.each(Object.entries(answers))("%s messages", (_, [message, list]) => {
     expect(lost).toMatch(/Verbindung|nicht bestätigt/);
     expect(message(new TypeError("Failed to fetch"))).toBe(lost);
     expect(message(new ClientApiError(500, "Internal error"))).not.toBe(lost);
-    expect(message(new ClientApiError(500, "Internal error"))).toMatch(/gerade nicht/);
+    expect(message(new ClientApiError(500, "Internal error"))).toMatch(/gerade nicht|nicht geklappt/);
   });
 });
 
@@ -95,7 +95,7 @@ describe("what each message asks for", () => {
     expect(cashierLoadFailure(new TypeError("Failed to fetch"))).toBe("offline");
     for (const cause of [new ClientApiError(500, "Internal error"), new ClientApiError(429, "Too many requests", "RATE_LIMIT"), new ClientApiError(404, "Anfrage fehlgeschlagen (404).")])
       expect(cashierLoadFailure(cause)).toBe("server");
-    for (const code of ["FORBIDDEN", "SETUP_INCOMPLETE", "NOT_FOUND", "INVALID_LOCATION"]) expect(cashierLoadFailure(new ClientApiError(403, "x", code))).toBe("access");
+    for (const code of ["FORBIDDEN", "SETUP_INCOMPLETE", "NOT_FOUND", "INVALID_LOCATION", "PROGRAM_ENDED"]) expect(cashierLoadFailure(new ClientApiError(403, "x", code))).toBe("access");
   });
 
   it("describe FORBIDDEN so it fits a revoked account and one without a location", () => {

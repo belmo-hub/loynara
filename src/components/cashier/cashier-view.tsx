@@ -539,16 +539,17 @@ export function CashierAccessState({ state, message, logoutControl, failure = "a
   if (failure !== "access") return <CashierShell lang="de" live={false} location={<span className="cashier-location">{location}</span>} state="error" stateLabel={failure === "offline" ? "Keine Verbindung" : "Störung"}>
     <section className={cx("app-state-card", styles.access)}>
       <h1>Kasse nicht geladen</h1>
-      <p>{message}</p>
+      {/* The strip is not live and focus stays on the page, so the reason announces itself. */}
+      <p role="alert">{message}</p>
       <div className={styles.stack}>
-        <Button variant="primary" size="lg" block onClick={() => window.location.reload()}>Neu laden</Button>
+        <Button variant="primary" size="lg" block onClick={() => window.location.reload()}>Noch mal laden</Button>
       </div>
     </section>
   </CashierShell>;
   return <CashierShell lang="de" live={false} location={<span className="cashier-location">Kasse</span>} state="error" stateLabel="Kein Zugang">
     <section className={cx("app-state-card", styles.access)}>
       <h1>Zugang gesperrt oder nicht eingerichtet</h1>
-      <p>{message}</p>
+      <p role="alert">{message}</p>
       <div className={styles.stack}>
         <a href="/login" className={buttonClassName({ variant: "primary", size: "lg", block: true })}>Zur Anmeldung</a>
         {logoutControl}
