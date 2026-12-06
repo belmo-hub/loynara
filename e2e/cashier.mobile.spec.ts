@@ -5,18 +5,12 @@ import { smallTargets } from "./support/targets";
 import { pool } from "../src/db";
 import { signUp } from "./support/sign-up";
 import { dockSettled } from "./support/dock";
+import { seedBalance } from "./support/seed-balance";
 
 // The counter on phones: dark whatever the system setting, nothing sideways, text at least 14 px, every control at
 // least 44 px, the booking button 64 px in the dock, and "Gebucht" there at once, without movement, its badge popping in.
 const demo = JSON.parse(readFileSync(resolve("var/demo-access.json"), "utf8")) as { cashierEmail: string; cashierPassword: string; ownerEmail: string; ownerPassword: string; programSlug: string };
 test.afterAll(async () => { await pool.end(); });
-
-async function scanCode() {
-  const { rows } = await pool.query<{ scan_code: string }>(
-    "select m.scan_code from memberships m join programs p on p.id = m.program_id where p.slug = $1 and m.closed_at is null order by m.created_at desc limit 1",
-    [demo.programSlug]);
-  return rows[0].scan_code;
-}
 
 async function signIn(page: Page) {
   const origin = new URL(test.info().project.use.baseURL!).origin;
@@ -68,7 +62,7 @@ async function ownShop(page: Page, goals: number[]) {
     const found = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string; cardLocator: string };
     await guest.dispose();
     const { membershipId } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(found.scanCode)}`)).json() as { membershipId: string };
-    if (balance) expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: balance, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    if (balance) await seedBalance(membershipId, balance);
     return found;
   };
 }
@@ -129,8 +123,7 @@ test.describe("cashier on phones", () => {
     const { cardToken } = await joined.json() as { cardToken: string };
     const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     const { membershipId, rewards } = await (await page.request.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
-    const award = await page.request.post("/api/cashier/award", { data: { membershipId, quantity: Math.min(...rewards.map(reward => reward.cost)), idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } });
-    expect(award.ok()).toBe(true);
+    await seedBalance(membershipId, Math.min(...rewards.map(reward => reward.cost)));
 
     await page.goto("/cashier");
     // C4: on a phone the dot sits on the label's line, not on a line of its own.
@@ -275,7 +268,7 @@ test.describe("cashier on phones", () => {
     const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     const { membershipId, rewards } = await (await page.request.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
     expect(rewards).toHaveLength(1);
-    expect((await page.request.post("/api/cashier/award", { data: { membershipId, quantity: rewards[0].cost - 1, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    await seedBalance(membershipId, rewards[0].cost - 1);
     await page.goto("/cashier");
     await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -309,7 +302,7 @@ test.describe("cashier on phones", () => {
     await guest.dispose();
     const { membershipId, rewards } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
     expect(rewards).toHaveLength(2);
-    expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: 4, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    await seedBalance(membershipId, 4);
     await page.goto("/cashier");
     await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -385,7 +378,7 @@ test.describe("cashier on phones", () => {
       const { cardToken } = await (await guest.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true } })).json() as { cardToken: string };
       const { scanCode, cardLocator } = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string; cardLocator: string };
       const { membershipId } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(scanCode)}`)).json() as { membershipId: string };
-      expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: balance, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+      await seedBalance(membershipId, balance);
       await page.goto("/cashier");
       await page.getByLabel("Kartennummer oder Kartencode").fill(cardLocator);
       await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -556,6 +549,7 @@ test.describe("cashier on phones", () => {
       // A tap, not Playwright's click: that first scrolls the sticky dock's button to its place in the page flow, which
       // a finger never does, and would move the card itself.
       await page.locator(".cashier-award-now").dispatchEvent("click");
+      await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
       await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
       await expect(page.locator(".cashier-notice-kept")).toContainText("Auf dieser Karte wurde vor");
       await dockSettled(page);
@@ -594,6 +588,7 @@ test.describe("cashier on phones", () => {
     expect(open.last, JSON.stringify(open)).toBeLessThanOrEqual(open.dock);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.locator(".cashier-award-now").dispatchEvent("click");
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
     await expect(page.locator(".cashier-notice-kept")).toContainText("Auf dieser Karte wurde vor");
     const booked = await atEnd();
@@ -604,8 +599,12 @@ test.describe("cashier on phones", () => {
   test("with reduced motion the booking confirmation does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
+    // A card of its own: the newest demo card was just booked by the specs above, so it would open with „Schon gebucht“ (C-M1).
+    const origin = new URL(test.info().project.use.baseURL!).origin;
+    const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
+    const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     await page.goto("/cashier");
-    await page.getByLabel("Kartennummer oder Kartencode").fill(await scanCode());
+    await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     await page.locator(".cashier-award-now").click();
     const booked = page.locator(".cashier-booked");
