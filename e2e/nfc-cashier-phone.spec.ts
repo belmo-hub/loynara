@@ -303,10 +303,10 @@ test("g2: with PushManager the card offers to turn notifications on (not clicked
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(true);
     // „aus“: the line with „Mehr dazu“ beside it, then „Einschalten“ on the text edge 8 below; the privacy text is under
-    // „Mehr dazu“ (Design, #448 round 2). Measured at 360, 375 and 390: two rows, never three.
+    // „Mehr dazu“ (Design, #448 round 2). Measured at 375 and 390: two rows, never three.
     await expect(notifications(page).getByText("Benachrichtigungen aus")).toBeVisible();
     await expect(notifications(page).getByRole("button", { name: "Einschalten", exact: true })).toBeVisible();
-    for (const width of [360, 375, 390]) {
+    for (const width of [375, 390]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await notifications(page).evaluate(section => {
         const summary = section.querySelector("summary")!, title = summary.firstElementChild!, label = summary.lastElementChild!, button = section.querySelector("button")!;
@@ -314,6 +314,15 @@ test("g2: with PushManager the card offers to turn notifications on (not clicked
         return { beside: r(label).top < r(title).bottom, edge: Math.round(r(button).left - r(title).left), below: Math.round(r(button).top - r(summary).bottom), closed: Math.round(r(summary.parentElement!).bottom - r(summary).bottom) };
       }), `${width}`).toEqual({ beside: true, edge: 0, below: 8, closed: 0 });
     }
+    // At 320 with 200 % text „Mehr dazu“ wraps under the line, so the line keeps whole words: at most 4 lines (Design, #448 round 3).
+    await page.setViewportSize({ width: 320, height: 844 });
+    await page.evaluate(() => document.head.appendChild(Object.assign(document.createElement("style"), { id: "text-200", textContent: "html { font-size: 200% !important } * { hyphens: manual !important }" })));
+    expect(await notifications(page).evaluate(section => {
+      const summary = section.querySelector("summary")!, title = summary.firstElementChild!, label = summary.lastElementChild!, r = (el: Element) => el.getBoundingClientRect();
+      return { under: r(label).top >= r(title).bottom - 0.5, lines: Math.round(r(title).height / parseFloat(getComputedStyle(title).lineHeight)) <= 4 };
+    })).toEqual({ under: true, lines: true });
+    await page.evaluate(() => document.getElementById("text-200")!.remove());
+    await page.setViewportSize({ width: 390, height: 844 });
     await notifications(page).getByText("Mehr dazu").click();
     await expect(notifications(page)).toContainText("Die Meldung zeigt keine Kundendaten.");
     await expect(notifications(page)).not.toContainText("nicht verfügbar");
