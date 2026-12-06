@@ -445,6 +445,11 @@ describe("wieder da oder neu auf Empfehlung (ENG-095)", () => {
     off();
     state.me = me({ role: "manager" });
     expect(either(showing([row("loc-1", stamps)]))).toBe(false);
+    // A-M6: an ending programme is not asked to grow; the band is left out like „Als Nächstes“.
+    state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2, rewardReady: 1 });
+    state.me = me({ cancellationEndDate: "2026-12-31" });
+    expect(showing([row("loc-1", null)])).not.toContain("Vorschlag");
+    state.loads["/api/merchant/retention"] = ok(retention);
     state.me = me();
     state.loads["/api/merchant/retention"] = { state: "error", message: "x" };
     expect(either(showing([row("loc-1", stamps)]))).toBe(false);

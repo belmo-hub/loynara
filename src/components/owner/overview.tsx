@@ -160,7 +160,9 @@ function ActiveBusiness({ me }: { me: MeResponse }) {
     openCounterSign(me).then(setSigned, cause => { setSigned(null); setSignError(cause instanceof Error ? cause.message : SIGN_FAILED); });
   };
   const next = failed || !answered ? null : nextStep({ me, retention, referrals: referrals.state === "ok" ? referrals.data.referrals : null, readiness, winback: a?.winback ?? null, quiet, sign });
-  const milestone = useMilestone(me.locationId, me.stats?.members ?? 0);
+  // A-M6: an ending programme is not asked to grow; like „Als Nächstes“, no milestone sign and no bonus suggestion.
+  const ending = !!me.cancellationEndDate;
+  const milestone = useMilestone(me.locationId, ending ? 0 : me.stats?.members ?? 0);
   // ENG-095, owner only (the spend read): the block once this location had a brought customer in 90 days, a true 0
   // included; before that the bonus band while the bonus is off, else nothing. A failed read shows neither. The all-card
   // bookings are the board's and the Buchungen tile's number, so the screen shows one figure for one fact. Euros only while
@@ -172,7 +174,7 @@ function ActiveBusiness({ me }: { me: MeResponse }) {
       // The suggestion stands once (Design): when „Als Nächstes“ already offers the bonus, „Vorschlag“ is left out.
       // F1 (Design, decision 36): only while a card is 30+ days gone; with nobody to win back it would be a standing ask.
       // Only once „Als Nächstes“ is chosen (answered): before that it cannot yet say it offers the bonus, and the band would flash.
-      : answered && a.winbackSetting?.enabled === false && (r?.drifting ?? 0) > 0 && !offersBonus(next?.action) ? <BonusOffBand href={WINBACK_HREF} /> : null;
+      : answered && !ending && a.winbackSetting?.enabled === false && (r?.drifting ?? 0) > 0 && !offersBonus(next?.action) ? <BonusOffBand href={WINBACK_HREF} /> : null;
 
   const signFailed = signError && <p className={cx("ow-error ow-qerror", s.signError)} role="alert"><OwnerIcon name="alert" size={20} />{signError}</p>;
   // „Als Nächstes“ shows once the reads it is chosen from answered (its slot holds the place until then).
