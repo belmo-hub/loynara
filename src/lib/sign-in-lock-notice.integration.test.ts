@@ -1,5 +1,5 @@
 import { createHmac, randomUUID } from "node:crypto";
-import { afterAll, beforeEach, expect, it, vi } from "vitest";
+import { afterAll, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "@/db";
 import { outboxJobs } from "@/db/schema";
@@ -74,6 +74,8 @@ it("writes to no address that is not confirmed (ENG-278)", async () => {
 });
 
 it("tells an owner whose own account was locked, without putting the address into the queued job", async () => {
+  // C-M6 (Legal Q-93): the operator line ends every owner mail.
+  vi.stubEnv("OPERATOR_NAME", "Synthetic Betreiber"); vi.stubEnv("OPERATOR_ADDRESS", "Teststraße 1\n34117 Kassel"); onTestFinished(() => { vi.unstubAllEnvs(); });
   const { owner } = await merchant();
   await lockOut(owner.email);
   const jobs = await notices();
@@ -84,6 +86,7 @@ it("tells an owner whose own account was locked, without putting the address int
   expect(sent[0].subject).toContain("gesperrt");
   expect(sent[0].body).toContain("15 Minuten");
   expect(sent[0].body).not.toContain("wrong-guess");
+  expect(sent[0].body).toMatch(/\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
 });
 
 // ENG-379: wrong current passwords on „Passwort ändern“ share the sign-in budget; a lock reached there implies a stolen
