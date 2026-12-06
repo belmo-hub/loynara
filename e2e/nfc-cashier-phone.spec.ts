@@ -267,11 +267,18 @@ test("g1: without PushManager the notification card says notifications are unava
     const page = await cashier.newPage();
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(false);
-    // One line on the ready screen; the explanation opens under „Mehr“ (audit C-M3).
+    // One line on the ready screen; the explanation opens under „Mehr dazu“ (audit C-M3).
     await expect(notifications(page).getByText("Keine Benachrichtigungen auf diesem Gerät")).toBeVisible();
     await expect(notifications(page).getByText("Benachrichtigungen sind auf diesem Gerät nicht verfügbar", { exact: false })).toBeHidden();
-    await notifications(page).getByText("Mehr").click();
+    await notifications(page).getByText("Mehr dazu").click();
     await expect(notifications(page)).toContainText("Benachrichtigungen sind auf diesem Gerät nicht verfügbar");
+    // Design #448: the Kasse text action (ink, 16/720, 56 target, label kept, chevron turned) and 8 from the line to the explanation.
+    expect(await notifications(page).evaluate(section => {
+      const summary = section.querySelector("summary")!, label = summary.lastElementChild!, text = summary.nextElementSibling!, style = getComputedStyle(label);
+      const ink = getComputedStyle(section).color, card = getComputedStyle(section);
+      return { height: summary.getBoundingClientRect().height >= 56, weight: style.fontWeight, size: style.fontSize, ink: style.color === ink, label: (label as HTMLElement).innerText, turned: getComputedStyle(label.querySelector("svg")!).transform !== "none",
+        gap: Math.round(text.getBoundingClientRect().top - summary.getBoundingClientRect().bottom), even: card.paddingTop === card.paddingBottom };
+    })).toEqual({ height: true, weight: "720", size: "16px", ink: true, label: "Mehr dazu", turned: true, gap: 8, even: true });
     await expect(notifications(page).getByRole("button")).toHaveCount(0);
 
     const customerPage = await card.context.newPage();
@@ -295,9 +302,11 @@ test("g2: with PushManager the card offers to turn notifications on (not clicked
     const page = await cashier.newPage();
     await page.goto("/cashier");
     expect(await page.evaluate(() => "PushManager" in window)).toBe(true);
+    // „aus“ keeps its action on the line, like „an“; the privacy text is under „Mehr dazu“ (Design, #448).
     await expect(notifications(page).getByText("Benachrichtigungen aus")).toBeVisible();
-    await notifications(page).getByText("Mehr").click();
-    await expect(notifications(page).getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
+    await expect(notifications(page).getByRole("button", { name: "Einschalten", exact: true })).toBeVisible();
+    await notifications(page).getByText("Mehr dazu").click();
+    await expect(notifications(page)).toContainText("Die Meldung zeigt keine Kundendaten.");
     await expect(notifications(page)).not.toContainText("nicht verfügbar");
     await expect(page.locator('link[rel="manifest"]')).toHaveAttribute("href", "/cashier.webmanifest");
 
@@ -351,23 +360,34 @@ test("h1: with a card open on a phone, the notification card steps aside and the
   const cashier = await staffContext(browser, url, m.cashier);
   try {
     const page = await cashier.newPage();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/cashier");
-    await expect(panel(page)).toContainText(EMPTY);
-    await expect(notifications(page)).toBeVisible();
+    // 375x667 too: the head clears the dock and the rest scrolls, as with NFC off (Design, #448).
+    for (const size of [{ width: 390, height: 844 }, { width: 375, height: 667 }]) {
+      await page.setViewportSize(size);
+      await page.goto("/cashier");
+      await expect(panel(page)).toContainText(EMPTY);
+      await expect(notifications(page)).toBeVisible();
+      await page.getByLabel("Kartennummer oder Kartencode").fill(card.scanCode);
+      await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+      await expect(page.locator(".cashier-award-now")).toBeVisible();
+      await expect(notifications(page)).toHaveCount(0);
+      const fits = () => page.evaluate(() => {
+        const head = document.querySelector(".card-result-head")!.getBoundingClientRect(), dock = document.querySelector("[data-dock]")!.getBoundingClientRect();
+        return head.bottom <= dock.top;
+      });
+      await expect.poll(fits, `${size.width}x${size.height}`).toBe(true);
+      // Back on the ready screen both return.
+      await page.getByRole("button", { name: "Andere Karte", exact: true }).click();
+      await expect(notifications(page)).toBeVisible();
+      await expect(panel(page)).toContainText(EMPTY);
+    }
+    // A new request while a card is open still brings the request list back.
     await page.getByLabel("Kartennummer oder Kartencode").fill(card.scanCode);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     await expect(page.locator(".cashier-award-now")).toBeVisible();
-    await expect(notifications(page)).toHaveCount(0);
-    const fits = () => page.evaluate(() => {
-      const head = document.querySelector(".card-result-head")!.getBoundingClientRect(), dock = document.querySelector("[data-dock]")!.getBoundingClientRect();
-      return head.bottom <= dock.top;
-    });
-    await expect.poll(fits).toBe(true);
-    // Back on the ready screen both return.
-    await page.getByRole("button", { name: "Andere Karte", exact: true }).click();
-    await expect(notifications(page)).toBeVisible();
-    await expect(panel(page)).toContainText(EMPTY);
+    const customerPage = await card.context.newPage();
+    await customerPage.goto(pathOf(m.nextUrl()));
+    await expect(customerPage.getByRole("heading", { name: "Warte auf das Team" })).toBeVisible();
+    await expect(panel(page).getByText(await customerCardNumber(customerPage), { exact: true })).toBeVisible({ timeout: 3_000 });
   } finally {
     await cashier.close(); await card.context.close(); await m.close();
   }

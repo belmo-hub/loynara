@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "@/components/cashier-notifications.module.css";
 import {
@@ -18,9 +19,9 @@ import {
 type Copy = {
   /** Short accessible name of the card; the explanations below are too long for a label. */
   label: string;
-  /** One line each on the ready screen; the explanation opens under „Mehr“ (audit C-M3). */
-  short: { off: string; blocked: string; needs_install: string; unavailable: string };
-  more: string;
+  /** One line each on the ready screen; the explanation opens under „Mehr dazu“ (audit C-M3). French has none yet (no new
+   *  French copy for now) and keeps the full card. */
+  short?: { off: string; blocked: string; needs_install: string; unavailable: string; more: string; enable: string };
   on: string;
   off: string;
   enable: string;
@@ -35,8 +36,7 @@ type Copy = {
 const COPY: Record<CashierLocale, Copy> = {
   de: {
     label: "Benachrichtigungen",
-    short: { off: "Benachrichtigungen aus", blocked: "Benachrichtigungen blockiert", needs_install: "Benachrichtigungen nur vom Home-Bildschirm", unavailable: "Keine Benachrichtigungen auf diesem Gerät" },
-    more: "Mehr",
+    short: { off: "Benachrichtigungen aus", blocked: "Benachrichtigungen blockiert", needs_install: "Benachrichtigungen nur vom Home-Bildschirm", unavailable: "Keine Benachrichtigungen auf diesem Gerät", more: "Mehr dazu", enable: "Einschalten" },
     on: "Benachrichtigungen an",
     off: "Bei neuen NFC-Anfragen kann sich dieses Handy auch bei gesperrtem Bildschirm melden. Je nach Einstellung (z. B. Fokus-Modus) kommt keine Meldung. Die Meldung zeigt keine Kundendaten. Bestätigt wird nur in der geöffneten Kasse.",
     enable: "Benachrichtigungen einschalten",
@@ -49,8 +49,6 @@ const COPY: Record<CashierLocale, Copy> = {
   },
   fr: {
     label: "Notifications",
-    short: { off: "Notifications désactivées", blocked: "Notifications bloquées", needs_install: "Notifications depuis l’écran d’accueil uniquement", unavailable: "Pas de notifications sur cet appareil" },
-    more: "Plus",
     on: "Notifications activées",
     off: "Pour les nouvelles demandes NFC, ce téléphone peut vous alerter même à écran verrouillé. Selon les réglages (par ex. le mode concentration), aucune alerte n’arrive. La notification n’affiche aucune donnée client. La confirmation se fait uniquement dans la caisse ouverte.",
     enable: "Activer les notifications",
@@ -128,29 +126,34 @@ export function CashierNotifications({ locale, hidden = false }: { locale: Cashi
     );
   }
 
-  const short = copy.short[state === "unsupported" ? "unavailable" : state];
+  const explanation = state === "off" ? <p className={styles.text}>{copy.off}</p>
+    : state === "blocked" ? <p className={styles.text}>{copy.blocked}</p>
+    : state === "needs_install" ? (
+      <div className={styles.text}>
+        <p className={styles.text}>{copy.installIntro}</p>
+        <ol className={styles.steps}>{copy.installSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+      </div>
+    ) : <p className={styles.text}>{copy.fallback}</p>;
+  const enable = (label: string, secondary: boolean) => (
+    <button type="button" className={secondary ? `${styles.button} ${styles.secondary}` : styles.button} disabled={busy} onClick={() => void run(() => enableCashierPush(locale))}>{label}</button>
+  );
+  const error = failed ? <p role="alert" className={styles.error}>{copy.failed}</p> : null;
+  if (!copy.short) {
+    return <section className={styles.card} aria-label={copy.label}>{state === "off" ? <div className={styles.row}>{explanation}{enable(copy.enable, false)}</div> : explanation}{error}</section>;
+  }
+
+  // „aus“ keeps its action on the line, as „an“ does; the other states have none, so their line is the reveal (Design, #448).
+  const short = copy.short;
+  const more = (title?: string) => (
+    <details className={styles.more} open={failed || undefined}>
+      <summary className={styles.summary}>{title ? <span className={styles.title}>{title}</span> : null}<span className={styles.moreLabel}>{short.more}<ChevronDown className={styles.chev} size={20} aria-hidden="true" /></span></summary>
+      {explanation}
+    </details>
+  );
   return (
-    <section className={styles.card} aria-label={copy.label}><details className={styles.more} open={failed || undefined}>
-      <summary className={styles.summary}><span className={styles.title}>{short}</span><span className={styles.moreLabel}>{copy.more}</span></summary>
-      {state === "off" ? (
-        <div className={styles.row}>
-          <p className={styles.text}>{copy.off}</p>
-          <button type="button" className={styles.button} disabled={busy} onClick={() => void run(() => enableCashierPush(locale))}>
-            {copy.enable}
-          </button>
-        </div>
-      ) : null}
-      {state === "blocked" ? <p className={styles.text}>{copy.blocked}</p> : null}
-      {state === "needs_install" ? (
-        <div className={styles.text}>
-          <p className={styles.text}>{copy.installIntro}</p>
-          <ol className={styles.steps}>
-            {copy.installSteps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-        </div>
-      ) : null}
-      {state === "unavailable" || state === "unsupported" ? <p className={styles.text}>{copy.fallback}</p> : null}
-      {failed ? <p role="alert" className={styles.error}>{copy.failed}</p> : null}
-    </details></section>
+    <section className={styles.card} aria-label={copy.label}>
+      {state === "off" ? <><div className={styles.row}><p className={styles.title}>{short.off}</p>{enable(short.enable, true)}</div>{more()}</> : more(short[state === "unsupported" ? "unavailable" : state])}
+      {error}
+    </section>
   );
 }
