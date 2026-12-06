@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
-import { pool } from "../src/db";
+import { Pool } from "pg";
 import { rateKey } from "./nfc-support";
 
 // A-M4 (audit 5 Dec): a failed or suspended payment shows on Übersicht and Abrechnung, in the same words (decisions 39,
@@ -10,6 +10,10 @@ import { rateKey } from "./nfc-support";
 const access = JSON.parse(readFileSync(resolve("var/demo-access.json"), "utf8")) as { ownerEmail: string; ownerPassword: string };
 const FAILED = "Die letzte Zahlung ist fehlgeschlagen. Bitte prüfe deine Zahlungsdaten.";
 const RUNS = "Dein Programm läuft normal weiter. Bevor wir wegen offener Beiträge etwas sperren, sagen wir dir das 14 Tage vorher.";
+
+// Its own pool: an earlier spec in the same worker ends the shared one from ../src/db.
+const pool = new Pool({ connectionString: process.env.DATABASE_URL });
+test.afterAll(async () => { await pool.end(); });
 
 test.describe.configure({ mode: "serial" });
 // The owner job's earlier specs open Abrechnung and Mehr as this owner: start on a fresh billing read budget.
