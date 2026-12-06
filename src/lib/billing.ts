@@ -100,10 +100,6 @@ export async function checkoutFirst(tx: Transaction | typeof db, tenantId: strin
 }
 
 /**
- * Founder, 2 Dec („block until paid“): a shop on the Fassung without the free month takes no new cards until its first
- * checkout is done; an older Fassung is unchanged. Only with live billing: without it nobody can pay (development, preview, demo).
- */
-/**
  * A-M4 (CTO, 6 Dec): whether Übersicht's payment notice shows, carried on /api/me so Übersicht spends none of Abrechnung's
  * read budget. One indexed read, no Stripe call, by Abrechnung's own rule: reconciling only moves the local test states,
  * so the stored status is the one Abrechnung shows.
@@ -113,6 +109,10 @@ export async function paymentIssue(tx: Transaction | typeof db, tenantId: string
   return row ? paymentOpen({ liveBilling: stripeEnabled(), status: row.status }) : false;
 }
 
+/**
+ * Founder, 2 Dec („block until paid“): a shop on the Fassung without the free month takes no new cards until its first
+ * checkout is done; an older Fassung is unchanged. Only with live billing: without it nobody can pay (development, preview, demo).
+ */
 export async function awaitsAbo(tx: Transaction | typeof db, tenantId: string) {
   if (!stripeEnabled()) return false;
   const { rows: [row] } = await tx.execute<{ waiting: boolean }>(sql`select ${checkoutFirstSql(tenantId)}
