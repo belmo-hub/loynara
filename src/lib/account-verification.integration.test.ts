@@ -67,7 +67,7 @@ it("sends one link in fixed words on sign-up, and the link confirms the address"
   // Nothing loads from anywhere: a remote image or font would report the opening (Design, 3 Dec).
   expect(mail.html).not.toMatch(/<img|\ssrc=|url\(|@import|<link/i);
   expect(mail.body).toMatch(/Viele Grüße\nLoynara\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
-  expect(mail.html).toContain(">Synthetic Betreiber · Teststraße 1, 34117 Kassel</p>");
+  expect(mail.html).toContain(">Synthetic Betreiber · Teststraße 1, 34117&nbsp;Kassel</p>");
   expect(await verified(email)).toBe(false);
   const response = await GET(new Request(link!, { headers: { "cf-connecting-ip": "198.51.100.200" } }));
   expect(response.status).toBe(302);

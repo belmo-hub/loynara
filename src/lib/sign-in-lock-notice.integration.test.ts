@@ -86,7 +86,7 @@ it("tells an owner whose own account was locked, without putting the address int
   expect(sent[0].subject).toContain("gesperrt");
   expect(sent[0].body).toContain("15 Minuten");
   expect(sent[0].body).not.toContain("wrong-guess");
-  expect(sent[0].body).toMatch(/\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
+  expect(sent[0].body).toMatch(/\n\nViele Grüße\nLoynara\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
 });
 
 // ENG-379: wrong current passwords on „Passwort ändern“ share the sign-in budget; a lock reached there implies a stolen
@@ -109,6 +109,8 @@ it("tells both the cashier and the merchant's owner when a cashier account is lo
   const sent = await deliverAll();
   expect(sent.map(message => message.to).sort()).toEqual([cashier.email, owner.email].sort());
   expect(sent.find(message => message.to === owner.email)!.body).toContain(cashier.email);
+  // C-M6: the team-account notice ends like the others (no operator set here, so on the sign-off).
+  expect(sent.find(message => message.to === owner.email)!.body).toMatch(/\n\nViele Grüße\nLoynara$/);
 });
 
 it("sends at most one round of notices per account per day, however often the lock is triggered", async () => {

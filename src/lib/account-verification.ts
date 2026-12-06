@@ -62,7 +62,7 @@ function accountMailHtml(mail: AccountMail) {
 ${mail.notes.map(text => `<p style="${small}">${escapeHtml(text)}</p>`).join("\n")}
 <p style="${small}">${escapeHtml(SUPPORT_LINE).replace(SUPPORT, link(`mailto:${SUPPORT}`, SUPPORT))}</p>
 <p style="margin:24px 0 0">Viele Grüße<br>Loynara</p>
-${operatorLines().map(line => `<p style="margin:24px 0 0;font-size:14px;line-height:20px;color:#58645C">${escapeHtml(line)}</p>`).join("\n")}
+${operatorLines().map(line => `<p style="margin:24px 0 0;font-size:14px;line-height:20px;color:#58645C">${escapeHtml(line).replace(/(\d{5}) /g, "$1&nbsp;")}</p>`).join("\n")}
 </td></tr></table></td></tr></table></body></html>`;
 }
 

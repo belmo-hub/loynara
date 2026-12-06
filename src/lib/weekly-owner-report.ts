@@ -85,6 +85,9 @@ export function weeklyReportText(shop: string, from: Date, to: Date, figures: Fi
       `Mehr Zahlen im Dashboard: ${new URL("/merchant", base)}`,
       "",
       `Diese Übersicht kommt jeden Montag. Abschalten kannst du sie in den Einstellungen: ${new URL("/merchant/settings", base)}`,
+      "",
+      "Viele Grüße",
+      "Loynara",
       ...operatorLines().flatMap(line => ["", line]),
     ].join("\n"),
   };

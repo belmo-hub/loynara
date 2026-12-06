@@ -51,12 +51,12 @@ export async function deliverSignInLockNotice(job: { id: string; tenantId: strin
   const message = recipientUserId === userId ? {
     to: recipient.email,
     subject: "Anmeldung bei Loynara vorübergehend gesperrt",
-    body: `Für dein Loynara-Konto wurde am ${at} UTC zu oft ein falsches Passwort eingegeben. Die Anmeldung ist deshalb für bis zu 15 Minuten gesperrt. Geräte, die schon angemeldet sind, bleiben angemeldet.\n\nWarst du das nicht, hat jemand versucht, dein Passwort zu erraten. Verwende ein langes Passwort, das du nirgends sonst nutzt, und schreib an support@getloynara.com, wenn das wieder passiert.${operatorLines().map(line => `\n\n${line}`).join("")}`,
+    body: `Für dein Loynara-Konto wurde am ${at} UTC zu oft ein falsches Passwort eingegeben. Die Anmeldung ist deshalb für bis zu 15 Minuten gesperrt. Geräte, die schon angemeldet sind, bleiben angemeldet.\n\nWarst du das nicht, hat jemand versucht, dein Passwort zu erraten. Verwende ein langes Passwort, das du nirgends sonst nutzt, und schreib an support@getloynara.com, wenn das wieder passiert.\n\nViele Grüße\nLoynara${operatorLines().map(line => `\n\n${line}`).join("")}`,
     jobId: job.id,
   } : {
     to: recipient.email,
     subject: "Anmeldung eines Teamzugangs vorübergehend gesperrt",
-    body: `Für den Teamzugang ${account.email} wurde am ${at} UTC zu oft ein falsches Passwort eingegeben. Die Anmeldung für diesen Zugang ist für bis zu 15 Minuten gesperrt. Geräte, die schon angemeldet sind, bleiben angemeldet.\n\nWar das nicht deine Mitarbeiterin oder dein Mitarbeiter, kannst du den Zugang im Bereich Team entziehen. Bei Fragen schreib an support@getloynara.com.${operatorLines().map(line => `\n\n${line}`).join("")}`,
+    body: `Für den Teamzugang ${account.email} wurde am ${at} UTC zu oft ein falsches Passwort eingegeben. Die Anmeldung für diesen Zugang ist für bis zu 15 Minuten gesperrt. Geräte, die schon angemeldet sind, bleiben angemeldet.\n\nWar das nicht deine Mitarbeiterin oder dein Mitarbeiter, kannst du den Zugang im Bereich Team entziehen. Bei Fragen schreib an support@getloynara.com.\n\nViele Grüße\nLoynara${operatorLines().map(line => `\n\n${line}`).join("")}`,
     jobId: job.id,
   };
   if (send) await send(message);
