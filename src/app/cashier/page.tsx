@@ -16,7 +16,7 @@ import { cashierAccessMessage } from "@/components/owner/owner-errors";
 import { buttonClassName } from "@/components/ui/button";
 import { CashierTapPanel } from "@/components/cashier-tap-panel";
 import { CashierNotifications } from "@/components/cashier-notifications";
-import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, resolveOfflineEvent, type OfflineQueuedEvent } from "@/lib/offline-queue";
+import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, refusedRowFor, resolveOfflineEvent, type OfflineQueuedEvent } from "@/lib/offline-queue";
 import { formatMinor } from "@/lib/spend-copy";
 
 type LookupPreview = { stage: "preview"; cardLocator: string; programName: string; issuedAt: string };
@@ -442,8 +442,9 @@ export default function CashierPage() {
       setNetworkTrouble(false);
       settle(false);
       rememberBooking(selectedCard.id, label);
-      // The stamp is given again online, so a refused offline row of this card no longer invites it (Design, #451).
-      if (operation.kind === "award" && actorUserId) for (const event of readOfflineEvents(localStorage, actorUserId)) if (event.state === "rejected" && event.membershipId === selectedCard.id) acknowledgeOffline(event.eventId);
+      // The stamp is given again online, so one refused offline row of this card no longer invites it (Design, #451).
+      const madeUp = operation.kind === "award" && actorUserId ? refusedRowFor(readOfflineEvents(localStorage, actorUserId), selectedCard.id, operation.award) : undefined;
+      if (madeUp) acknowledgeOffline(madeUp.eventId);
       const summary = bookingSummary(selectedCard, operation, result, fr);
       if (activeCardId.current !== selectedCard.id) {
         // The cashier already moved on; never close or change another card. Report the result only on an empty counter.

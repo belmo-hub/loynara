@@ -256,7 +256,8 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     await f.page.keyboard.press("Enter");
     await expect(f.page.locator(".cashier-award-now")).toBeVisible();
     await expect(f.page.getByRole("note")).toContainText("Ohne Scan geöffnet");
-    expect(await f.page.evaluate(() => scrollY)).toBe(0);
+    // The card head is in view (Design measured scrollY 4 at 390 x 844: the page settles a few px after the jump).
+    expect(await f.page.evaluate(() => scrollY)).toBeLessThanOrEqual(8);
     // Given again online, the refused row is checked off: it no longer says „Zählt nicht.“ beside „Karte öffnen“.
     await f.page.locator(".cashier-award-now").click();
     await f.page.getByRole("button", { name: "Ja, vergeben", exact: true }).click({ timeout: 2_000 }).catch(() => {});
