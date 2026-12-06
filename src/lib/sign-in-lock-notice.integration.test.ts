@@ -104,13 +104,14 @@ it("tells the owner when the lock is reached through the change-password form", 
 });
 
 it("tells both the cashier and the merchant's owner when a cashier account is locked", async () => {
+  vi.stubEnv("OPERATOR_NAME", "Synthetic Betreiber"); vi.stubEnv("OPERATOR_ADDRESS", "Teststraße 1\n34117 Kassel"); onTestFinished(() => { vi.unstubAllEnvs(); });
   const { owner, cashier } = await merchant();
   await lockOut(cashier.email);
   const sent = await deliverAll();
   expect(sent.map(message => message.to).sort()).toEqual([cashier.email, owner.email].sort());
   expect(sent.find(message => message.to === owner.email)!.body).toContain(cashier.email);
-  // C-M6: the team-account notice ends like the others (no operator set here, so on the sign-off).
-  expect(sent.find(message => message.to === owner.email)!.body).toMatch(/\n\nViele Grüße\nLoynara$/);
+  // C-M6: the team-account notice ends like the others: the sign-off, then the operator line.
+  expect(sent.find(message => message.to === owner.email)!.body).toMatch(/\n\nViele Grüße\nLoynara\n\nSynthetic Betreiber · Teststraße 1, 34117 Kassel$/);
 });
 
 it("sends at most one round of notices per account per day, however often the lock is triggered", async () => {
