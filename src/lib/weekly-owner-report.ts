@@ -4,6 +4,7 @@ import { pool } from "@/db";
 import { DomainError } from "./loyalty";
 import { getTenantWindowAnalytics } from "./merchant-analytics";
 import { emailTransportMode, sendTransactional, type TransactionalEmailProvider } from "./transactional-email";
+import { operatorLines } from "./operator-footer";
 
 export const WEEKLY_OWNER_REPORT = "email.weekly_report";
 const payload = z.object({ weekStart: z.iso.date(), recipientUserId: z.string().min(1).max(64) }).strict();
@@ -84,6 +85,10 @@ export function weeklyReportText(shop: string, from: Date, to: Date, figures: Fi
       `Mehr Zahlen im Dashboard: ${new URL("/merchant", base)}`,
       "",
       `Diese Übersicht kommt jeden Montag. Abschalten kannst du sie in den Einstellungen: ${new URL("/merchant/settings", base)}`,
+      "",
+      "Viele Grüße",
+      "Loynara",
+      ...operatorLines().flatMap(line => ["", line]),
     ].join("\n"),
   };
 }
