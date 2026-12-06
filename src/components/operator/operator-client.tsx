@@ -21,8 +21,9 @@ import { germanDate } from "@/lib/programme-end-date";
 import { PLANS } from "@/lib/stripe-config";
 import { money } from "@/components/owner/billing-copy";
 import { plateLabelFromScan } from "./plate-scan";
+import { bookingSwitch } from "./booking-switch";
 import { copyText } from "@/components/copy-text";
-import { OwnerIcon, nf } from "@/components/owner/owner-ui";
+import { OwnerDialog, OwnerIcon, nf } from "@/components/owner/owner-ui";
 import { NumberCard } from "@/components/owner/owner-rows";
 import { handTypedPoint, pickedPoint, pointRequest, ShopSearch, type ShopPlace } from "@/components/owner/shop-search";
 import fieldStyles from "@/components/ui/field.module.css";
@@ -166,8 +167,10 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     finally { setBusy(false); }
   }
   const [bookingError, setBookingError] = useState<{ locationId: string; text: string } | null>(null);
+  // A-H1: the box only asks; nothing changes until the dialog's „Einschalten“ or „Ausschalten“.
+  const [bookingAsk, setBookingAsk] = useState<{ row: Row; enabled: boolean } | null>(null);
   async function setBooking(row: Row, enabled: boolean) {
-    setBusy(true); setError(""); setBookingError(null);
+    setBusy(true); setError(""); setBookingError(null); setBookingAsk(null);
     try {
       const { stripeSynced } = await postJson<{ stripeSynced: boolean }>("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled });
       // CTO, 3 Dec: the switch stands, but the price change did not reach Stripe yet; the daily job retries.
@@ -355,7 +358,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {r.cancellationHistory.length ? <details><summary className="ow-muted">Kündigungsverlauf ({r.cancellationHistory.length})</summary>
             <ol className="ow-muted">{r.cancellationHistory.map((e, i) => <li key={i}>{when(e.at)} · {e.by}: {STEP[e.action] ?? e.action} · {e.oldEndDate ? germanDate(e.oldEndDate) : "kein Datum"} → {e.newEndDate ? germanDate(e.newEndDate) : "kein Datum"}</li>)}</ol>
           </details> : null}
-          <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => void setBooking(r, event.target.checked)}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
+          <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => setBookingAsk({ row: r, enabled: event.target.checked })}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
           {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. */}
           {r.bookingEnabled && <p className="ow-muted">Zurück zu 49 €: erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
           {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
@@ -371,6 +374,11 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
         </li>)}
       </ul>
     </Card>
+
+    {bookingAsk ? (() => { const ask = bookingSwitch(bookingAsk.row, bookingAsk.enabled); return <OwnerDialog title={ask.title} onClose={() => setBookingAsk(null)} tone={bookingAsk.enabled ? "default" : "danger"}
+      actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={() => setBookingAsk(null)} disabled={busy} data-autofocus>Abbrechen</button><button type="button" className={`ow-btn ow-btn--${bookingAsk.enabled ? "primary" : "danger"}`} onClick={() => void setBooking(bookingAsk.row, bookingAsk.enabled)} disabled={busy} aria-busy={busy}>{ask.confirm}</button></>}>
+      {ask.lines.map(line => <p key={line}>{line}</p>)}
+    </OwnerDialog>; })() : null}
 
     <Sheet open={!!revoking} onClose={() => setRevoking(null)} title="Einladung widerrufen?"
       footer={revoking ? <><Button variant="secondary" onClick={() => setRevoking(null)}>Abbrechen</Button><Button variant="danger" loading={busy} onClick={() => void shop({ action: "revoke", inviteId: revoking.inviteId }, revoking.tenant).then(() => setRevoking(null))}>Widerrufen</Button></> : null}>

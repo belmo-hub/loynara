@@ -36,3 +36,24 @@ test("the operator page fits a 375 px phone", async ({ page }) => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
+
+// A-H1 (audit 5 Dec): the „Termin + Treue“ box asks first, naming shop, location and price; „Abbrechen“ changes nothing.
+test("the booking box asks before it switches a shop's booking and price", async ({ page }) => {
+  const email = process.env.OPERATOR_E2E_EMAIL, password = process.env.OPERATOR_E2E_PASSWORD;
+  test.skip(!email || !password, "needs an operator account on a server that lists it");
+  const origin = new URL(test.info().project.use.baseURL!).origin;
+  expect((await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { Origin: origin } })).ok()).toBe(true);
+  await page.goto("/operator");
+  const box = page.getByRole("checkbox", { name: /^Termin \+ Treue/ }).first();
+  const before = await box.isChecked();
+  let switched = false;
+  page.on("request", request => { if (request.url().endsWith("/api/operator/booking")) switched = true; });
+  await box.click();
+  const dialog = page.getByRole(before ? "alertdialog" : "dialog", { name: /^Termin \+ Treue für .+ (aus|ein)schalten\?$/ });
+  await expect(dialog).toContainText(before ? "zahlt dann 49 € statt 69 € im Monat." : "zahlt dann 69 € statt 49 € im Monat.");
+  if (before) await expect(dialog).toContainText("Erst am letzten Tag des Abrechnungsmonats ausschalten");
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(box).toBeChecked({ checked: before });
+  expect(switched).toBe(false);
+});
