@@ -53,6 +53,11 @@
 .kasse .stamp { --st: 76%; }
 .kasse .id b { font-size: var(--text-18); line-height: 1.625rem; font-weight: var(--weight-heavy); hyphens: manual; overflow-wrap: break-word; } /* a card number never hyphenates, nor breaks inside while it fits a line */
 .kasse .n b { font-size: var(--display-tile); line-height: 2.75rem; }
+/* Narrow phones (320, 344): the balance gives way first, its label wrapping under the figure, so the card number and the
+   line under it keep one line each beside it (audit C-M4; Design keeps the balance beside the number at 100 %). */
+.kasse .id { min-width: min-content; }
+.kasse .id b { white-space: nowrap; }
+.kasse .n { flex-shrink: 4; min-width: min-content; }
 .kasse .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* Under large text only (the card is narrower than 15 of its own em; at 100 % even a 320 phone is wider): the balance goes
    under the number, still on the right, and may shrink to the card; the note goes under „Andere Karte“, starting at the

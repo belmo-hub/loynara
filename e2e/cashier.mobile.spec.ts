@@ -601,6 +601,25 @@ test.describe("cashier on phones", () => {
     expect(booked.last, JSON.stringify(booked)).toBeLessThanOrEqual(booked.dock);
   });
 
+  test("at 320 px the card number keeps one line beside the balance, the two apart and inside the card (C-M4)", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signIn(page);
+    const origin = new URL(test.info().project.use.baseURL!).origin;
+    const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
+    const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
+    await page.goto("/cashier");
+    await page.getByLabel("Kartennummer oder Kartencode").fill(code);
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(page.locator(".cashier-award-now")).toBeVisible();
+    const head = await page.locator(".card-result-head").first().evaluate(card => {
+      const top = card.querySelector("[class*=top]")!, [, id, balance] = top.children;
+      const name = id.querySelector("b")!, r = (el: Element) => el.getBoundingClientRect();
+      return { nameLines: Math.round(r(name).height / parseFloat(getComputedStyle(name).lineHeight)), apart: r(id).right <= r(balance).left,
+        beside: r(balance).top < r(id).bottom, inside: r(balance).right <= r(top).right + 0.5 };
+    });
+    expect(head).toEqual({ nameLines: 1, apart: true, beside: true, inside: true });
+  });
+
   test("with reduced motion the booking confirmation does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
