@@ -320,8 +320,9 @@ test("the offline fallback appears only with real connection trouble and still q
     await page.getByRole("button", { name: "Ausstehende Vergaben synchronisieren" }).click();
     await expect(queue).toContainText("Vom Server angenommen");
     expect(await balanceOf(url, card.cardToken)).toBe(1);
-    await page.getByRole("button", { name: "Geprüft, aus Liste entfernen" }).click();
-    // With nothing left to review and the connection back, the panel leaves the normal counter again after a successful request.
+    // An accepted row has nothing to check and leaves by itself at the next screen change (C-M5); so does the panel.
+    await expect(queue.getByRole("button", { name: "Geprüft, aus Liste entfernen" })).toHaveCount(0);
+    await expect(queue).not.toContainText("ausstehend");
     await openCard(page, card.scanCode);
     await expect(page.getByRole("region", { name: "Offline-Vergaben" })).toHaveCount(0);
   } finally { await counter.close(); await shop.owner.dispose(); }

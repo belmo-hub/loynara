@@ -601,6 +601,17 @@ test.describe("cashier on phones", () => {
     expect(booked.last, JSON.stringify(booked)).toBeLessThanOrEqual(booked.dock);
   });
 
+  test("a card check lost on the network says so once and shows no empty offline panel (C-M5)", async ({ page }) => {
+    await signIn(page);
+    await page.goto("/cashier");
+    await page.route("**/api/cashier/lookup**", route => route.abort("internetdisconnected"));
+    await page.getByLabel("Kartennummer oder Kartencode").fill("K-AAAAAA");
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    const status = page.locator(".cashier-status");
+    await expect(status).toContainText("Die Karte wurde nicht geprüft. Scanne sie noch einmal, sobald die Verbindung zurück ist.");
+    await expect(page.getByRole("region", { name: "Offline-Vergaben" })).toHaveCount(0);
+  });
+
   test("with reduced motion the booking confirmation does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);

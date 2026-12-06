@@ -49,7 +49,9 @@ test("cashier queues an explicit offline award without credit, and it syncs by i
       await context.setOffline(false);
       await page.evaluate(() => { window.dispatchEvent(new Event("online")); window.dispatchEvent(new Event("online")); });
       await expect(page.getByText("Vom Server angenommen", { exact: false })).toBeVisible();
-      await expect(page.getByText("0 ausstehend", { exact: false })).toBeVisible();
+      // Nothing waits any more: no „0 ausstehend“ above the accepted row, and nothing to remove by hand (C-M5).
+      await expect(page.getByRole("region", { name: "Offline-Vergaben" })).not.toContainText("ausstehend");
+      await expect(page.getByRole("button", { name: "Geprüft, aus Liste entfernen" })).toHaveCount(0);
       expect(syncs).toBe(1);
       await page.screenshot({ path: "screenshots/platform-after-offline-accepted.png", fullPage: true });
       await page.setViewportSize({ width: 390, height: 844 });

@@ -241,6 +241,13 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     await expect(f.page.getByText("Abgelehnt:", { exact: false })).toBeVisible(); // the refusal shows in the panel
     await expect(f.page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(f.page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
+    // The refused row says it does not count and opens its card for an online booking (C-M5).
+    const queue = f.page.getByRole("region", { name: "Offline-Vergaben" });
+    await expect(queue).toContainText("Zählt nicht.");
+    await f.page.getByRole("button", { name: "Andere Karte", exact: true }).first().click();
+    await queue.getByRole("button", { name: "Karte öffnen und online vergeben" }).click();
+    await expect(f.page.locator(".cashier-award-now")).toBeVisible();
+    await expect(f.page.getByRole("note")).toContainText("Ohne Scan geöffnet");
   } finally { await f.close(); }
 });
 
