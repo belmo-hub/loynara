@@ -16,10 +16,11 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 test.afterAll(async () => { await pool.end(); });
 
 test.describe.configure({ mode: "serial" });
-// The owner job's earlier specs open Abrechnung and Mehr as this owner: start on a fresh billing read budget.
+// The owner job's earlier specs open Abrechnung and Mehr as this owner, all from one peer on a test stack: start on fresh
+// billing read budgets, the owner's and the peer's.
 test.beforeAll(async () => {
   const { rows: [owner] } = await pool.query<{ id: string }>('select id from "user" where email = $1', [access.ownerEmail]);
-  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [[rateKey("merchant_billing_read_user", owner.id)]]);
+  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [[rateKey("merchant_billing_read_user", owner.id), rateKey("merchant_billing_read_peer", "untrusted-peer")]]);
 });
 test.afterEach(async ({ page }) => { await page.unrouteAll({ behavior: "ignoreErrors" }); });
 
