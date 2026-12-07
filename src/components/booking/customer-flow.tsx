@@ -343,7 +343,8 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
           {/* Design r3: the house Disclosure (Reveal: rows 0fr → 1fr), with a real button that says whether it is open. */}
           <button type="button" className={styles.rulesToggle} aria-expanded={rulesOpen} aria-controls="booking-rules" onClick={() => setRulesOpen(open => !open)}>Regeln des Geschäfts<ChevronDown size={20} aria-hidden="true" /></button>
           <Reveal open={rulesOpen} gap="var(--space-2)"><div id="booking-rules" className={styles.rulesBody}>
-            {ownTerms ? <p className={card.rules}><Call text={view.shop.termsText} phone={view.shop.phone} /></p> : null}
+            {/* The owner's own words change only to add the shop's number, never to reword them. */}
+            {ownTerms ? <p className={card.rules}>{view.shop.phone ? <Call text={view.shop.termsText} phone={view.shop.phone} /> : view.shop.termsText}</p> : null}
             <p className={card.rules}>{view.shop.maxReschedulesPerMonth > 0 ? `Verschieben: bis zu ${view.shop.maxReschedulesPerMonth}-mal im Monat, bis zur Absagefrist.` : "Verschieben geht online nicht; sag ab und buch neu."}</p>
             {view.shop.autoConfirm ? null : <p className={card.rules}>Das Geschäft bestätigt deinen Termin, dann ist er fix.</p>}
             {view.shop.noShowBlockAfter > 0 ? <p className={card.rules}>Nach {missedPhrase(view.shop.noShowBlockAfter)} ohne Absage in 12 Monaten sind die Online-Termine für deine Karte pausiert.</p> : null}

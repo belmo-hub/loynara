@@ -38,6 +38,10 @@ describe("booking display helpers", () => {
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", "030 1234")[1]).toBe("030 1234");
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", null)[0]).toBe("Das Geschäft hat noch keine Leistungen online. Frag dort nach.");
     expect(callParts("Kostenlos absagen bis morgen.", "030 1234")).toEqual(["Kostenlos absagen bis morgen.", null, ""]);
+    // An owner's own number after the phrase stays as written, with or without a Kontakt number.
+    expect(callParts("Bei Verspätung ruf kurz an: 0171 1234567.", "0561 739 2214")).toEqual(["Bei Verspätung ruf kurz an: 0171 1234567.", null, ""]);
+    expect(callParts("Bei Verspätung ruf kurz an unter +49 171 1234567.", null)).toEqual(["Bei Verspätung ruf kurz an unter +49 171 1234567.", null, ""]);
+    expect(callParts("Ruf kurz an (0561) 739 2214.", null)).toEqual(["Ruf kurz an (0561) 739 2214.", null, ""]);
     // The default terms' sentence, kept in an owner's own terms.
     expect(callParts("Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an.", "030 1234")).toEqual(["Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an: ", "030 1234", "."]);
   });
