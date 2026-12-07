@@ -19,7 +19,7 @@ if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
 
 const ADDENDUM = "Mit „Annehmen“ ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
 /** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
-const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten § 1 Abs. 6 und § 3 Abs. 1 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; § 0 Abs. 2 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
+const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten §\u00a01 Abs.\u00a06 und §\u00a03 Abs.\u00a01 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; §\u00a00 Abs.\u00a02 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
   + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
   + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}, ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
 
