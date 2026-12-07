@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, request as apiRequest, test } from "@playwright/test";
 import { Pool } from "pg";
+import { formatCardLocator } from "../src/lib/card-locator";
 import { resetPeerLimitsWith } from "./nfc-support";
 import { signUp } from "./support/sign-up";
 
@@ -45,6 +46,20 @@ test("a paused guest gets the shop's number to tap, or is sent to ask in the sho
   await expect(call).toHaveAttribute("href", "tel:05617392214");
   // A target a thumb can hit (WCAG 2.5.8: 24 px).
   expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+
+  // A cancel refused as too late, in „Deine Termine“: the moment the guest most needs the number (Design, #454).
+  const card = formatCardLocator((await pool.query("SELECT card_locator FROM memberships WHERE card_token = $1", [cardToken])).rows[0].card_locator);
+  const [{ serviceId, staffId }] = (await pool.query('SELECT sv.id AS "serviceId", st.id AS "staffId" FROM booking_services sv JOIN booking_staff st ON st.tenant_id = sv.tenant_id JOIN programs p ON p.tenant_id = sv.tenant_id WHERE p.slug = $1', [programSlug])).rows;
+  const day = new Date(Date.now() + 2 * 86_400_000).toISOString().slice(0, 10);
+  expect((await owner.post("/api/merchant/booking/caller", { data: { card, serviceId, staffId, start: `${day}T08:00:00.000Z`, customerName: "Gast", idempotencyKey: randomUUID() } })).status()).toBe(201);
+  await page.route("**/appointments/*/cancel", route => route.fulfill({ status: 409, json: { error: "Dafür ist es jetzt zu spät.", code: "TOO_LATE" } }));
+  await page.reload();
+  await page.getByRole("button", { name: "Absagen" }).first().click();
+  await page.getByRole("button", { name: "Ja, absagen" }).click();
+  const late = page.getByRole("alert").filter({ hasText: "Dafür ist es jetzt zu spät." });
+  await expect(late).toHaveText("Dafür ist es jetzt zu spät. Ruf kurz an: 0561 739 2214.");
+  await expect(late.getByRole("link", { name: "0561 739 2214" })).toHaveAttribute("href", "tel:05617392214");
+  await page.unrouteAll();
 
   // The longest number the Kontakt field takes, at 200 % text on 320 px: it wraps inside the notice, its stop stays with it.
   await pool.query("UPDATE locations SET contact_phone = '+49 (0) 561 / 739 22 14-0' WHERE id = (SELECT location_id FROM programs WHERE slug = $1)", [programSlug]);

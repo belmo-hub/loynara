@@ -408,7 +408,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
         </>}
       </li>;
     })}</ul> : null}
-    {error ? <p className={card.alert} role="alert">{error}</p> : null}
+    {error ? <p className={card.alert} role="alert"><Call text={error} phone={view.shop.phone} /></p> : null}
     {offerPush && (view.upcoming.length || view.push.subscribed || view.push.rebookConsent) ? <BookingPush base={base} scope={scope} push={view.push} reload={reload} /> : null}
     {past.length ? <>
       <h3 className={mix.h}>Zuletzt</h3>

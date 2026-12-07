@@ -36,6 +36,7 @@ describe("booking display helpers", () => {
     expect(callParts(TOO_MANY_BOOKINGS, null)[0]).toBe("Von hier kamen gerade sehr viele Terminanfragen. Versuch es in einer Stunde noch mal oder frag im Geschäft nach.");
     expect(callParts(lateBooking(2), "+49 30 1234567")).toEqual(["Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz an: ", "+49 30 1234567", "."]);
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", "030 1234")[1]).toBe("030 1234");
+    expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", null)[0]).toBe("Das Geschäft hat noch keine Leistungen online. Frag dort nach.");
     expect(callParts("Kostenlos absagen bis morgen.", "030 1234")).toEqual(["Kostenlos absagen bis morgen.", null, ""]);
   });
 

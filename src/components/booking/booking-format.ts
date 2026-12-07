@@ -73,7 +73,8 @@ export function callParts(text: string, phone: string | null): [before: string, 
   const match = CALL.exec(text);
   if (!match) return [text, null, ""];
   const before = text.slice(0, match.index), after = text.slice(match.index + match[0].length);
-  if (!phone) return [`${before}${match[1] === "R" ? "F" : "f"}rag im Geschäft nach${after}`, null, ""];
+  // „Das Geschäft hat …“ already names the shop: „Frag dort nach“ (Design, #454).
+  if (!phone) return [`${before}${match[1] === "R" ? "F" : "f"}rag ${before.includes("Geschäft") ? "dort" : "im Geschäft"} nach${after}`, null, ""];
   return [`${before}${match[1]}uf kurz an: `, phone, after];
 }
 
