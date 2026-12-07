@@ -182,3 +182,10 @@ it("refuses a third open appointment and a booking key reused by another card", 
   const other = await enroll({ slug: shop.merchant.programSlug, acceptedTerms: true });
   expect(await code(book({ token: other.cardToken, serviceId: shop.serviceId, start: at(3), customerName: "Max", idempotencyKey: key }, now))).toBe("KEY_REUSED");
 });
+
+it("gives the guest the shop's contact number once the owner has set one (B-H1)", async () => {
+  const shop = await bookingShop();
+  expect(await cardView(shop.card.cardToken, now)).toMatchObject({ shop: { phone: null } });
+  await pool.query("UPDATE locations SET contact_phone = $1 WHERE id = $2", ["0561 739 2214", shop.merchant.locationId]);
+  expect(await cardView(shop.card.cardToken, now)).toMatchObject({ shop: { phone: "0561 739 2214" } });
+});

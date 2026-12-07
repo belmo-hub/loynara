@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attemptKey, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
+import { TOO_MANY_BOOKINGS, attemptKey, callParts, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
 
 describe("booking display helpers", () => {
   it("formats in the shop's zone, across the DST change", () => {
@@ -28,5 +28,14 @@ describe("booking display helpers", () => {
     expect(lateBooking(2)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz im Geschäft an.");
     expect(lateBooking(0)).toBe("Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.");
     for (const line of [lateBooking(2), lateBooking(0)]) expect(line).not.toMatch(/\d/);
+  });
+
+  it("puts the shop's number where a line says to call, and sends the guest to ask without one (B-H1)", () => {
+    expect(callParts("Dafür ist es jetzt zu spät. Ruf kurz im Geschäft an.", "0221 123456")).toEqual(["Dafür ist es jetzt zu spät. Ruf kurz an: ", "0221 123456", "."]);
+    expect(callParts("Dafür ist es jetzt zu spät. Ruf kurz im Geschäft an.", null)).toEqual(["Dafür ist es jetzt zu spät. Frag im Geschäft nach.", null, ""]);
+    expect(callParts(TOO_MANY_BOOKINGS, null)[0]).toBe("Von hier kamen gerade sehr viele Terminanfragen. Versuch es in einer Stunde noch mal oder frag im Geschäft nach.");
+    expect(callParts(lateBooking(2), "+49 30 1234567")).toEqual(["Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz an: ", "+49 30 1234567", "."]);
+    expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", "030 1234")[1]).toBe("030 1234");
+    expect(callParts("Kostenlos absagen bis morgen.", "030 1234")).toEqual(["Kostenlos absagen bis morgen.", null, ""]);
   });
 });

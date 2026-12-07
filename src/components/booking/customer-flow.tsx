@@ -21,7 +21,7 @@ import { defaultTerms, durationLabel, missedPhrase } from "../owner/booking-setu
 import { addDays } from "@/lib/booking/time";
 import { BookingPush } from "./booking-push";
 import { Reveal } from "../customer/reveal";
-import { TOO_MANY_BOOKINGS, attemptKey, lateBooking, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
+import { TOO_MANY_BOOKINGS, attemptKey, callParts, lateBooking, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
 
 type Step = "service" | "day" | "time" | "confirm" | "done";
 type Enabled = Extract<BookingView, { enabled: true }>;
@@ -63,6 +63,13 @@ function problemFor(cause: unknown, view: Enabled): Problem {
   return { text: "Das hat nicht geklappt. Versuch es noch mal.", retry: true };
 }
 
+/** A line that says to call, with the shop's number as a tap-to-call link (B-H1). */
+function Call({ text, phone }: { text: string; phone: string | null }) {
+  const [before, number, after] = callParts(text, phone);
+  // One span: inside a grid notice, bare text nodes and the link would each become their own row.
+  return <span>{before}{number ? <a className={`${card.inlineLink} ${styles.call}`} href={`tel:${number.replace(/[^\d+]/g, "")}`}>{number}</a> : null}{after}</span>;
+}
+
 const passed = (instant: number) => Date.now() >= instant;
 
 const STEP_PARAM: Partial<Record<Step, string>> = { day: "tag", time: "zeit", confirm: "pruefen" };
@@ -87,7 +94,7 @@ export function CustomerFlow({ token }: { token: string }) {
   const base = `/api/card/${encodeURIComponent(token)}/booking`;
   const [view, setView] = useState<BookingView | null>(null);
   const [loadError, setLoadError] = useState("");
-  const load = useCallback(() => apiJson<BookingView>(base).then(result => { setView(result); setLoadError(""); }, () => setLoadError("Lad die Seite gleich noch mal. Wenn es nicht geht, ruf kurz im Geschäft an.")), [base]);
+  const load = useCallback(() => apiJson<BookingView>(base).then(result => { setView(result); setLoadError(""); }, () => setLoadError("Lad die Seite gleich noch mal. Wenn es nicht geht, frag im Geschäft nach.")), [base]);
   useEffect(() => { void load(); }, [load]);
 
   if (loadError && !view) return <CustomerState title="Termine nicht erreichbar" message={loadError} tone="error"><Button onClick={() => void load()}>Noch mal laden</Button></CustomerState>;
@@ -256,7 +263,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
 
   // A refusal the guest answers with another time stands where the main button was (Design r2).
   const problemBlock = problem ? <div className={`${notice.notice} ${styles.arrive}`} role="alert">
-        <p>{problem.text}</p>
+        <p><Call text={problem.text} phone={view.shop.phone} /></p>
         {problem.nextFree ? <Button size="sm" loading={busy} onClick={() => takeNextFree(problem.nextFree!)}>{formatTime(problem.nextFree, tz)} nehmen</Button> : null}
         {problem.retry && slot ? <Button variant="secondary" size="sm" loading={busy} onClick={() => void submit(slot.start, key)}>Noch mal versuchen</Button> : null}
         {problem.pick || problem.nextFree ? <Button variant="secondary" size="sm" onClick={pickAgain}>Andere Zeit wählen</Button> : null}
@@ -266,14 +273,14 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
   const backLink = step === "done" ? null : step === "service" ? <BackLink href={`/card/${encodeURIComponent(token)}`}>Treuekarte</BackLink>
     : <BackLink onClick={back}>{step === "day" && moving ? "Nicht verschieben" : "Zurück"}</BackLink>;
   return <CustomerShell brandColor={view.shop.brandColor} header={header} back={backLink} footer={<LegalLinks newTab />}>
-    {view.blocked ? <p className={notice.notice} role="status">{PAUSED}</p> : null}
+    {view.blocked ? <p className={notice.notice} role="status"><Call text={PAUSED} phone={view.shop.phone} /></p> : null}
 
     {inProgress ? null : mine}
 
     {view.blocked ? null : step === "done" && result ? <section className={`${mix.panel} ${mix.pad} ${styles.arrive}`} aria-labelledby="booking-step-title">
       <h2 id="booking-step-title" ref={heading} tabIndex={-1} className={`${mix.h} ${styles.panelTitle}`}>{result.status === "requested" ? (moving ? "Verschoben und angefragt" : "Angefragt") : moving ? "Verschoben" : "Dein Termin ist fix"}: {result.service.name}, {formatWhen(result.start, tz)} bei {result.staff.name}</h2>
       {result.status === "requested" ? <p className={card.muted}>Das Geschäft bestätigt dir {moving ? "die neue Zeit" : "den Termin"}. Ohne Bestätigung verfällt die Anfrage nach dem Termin.</p> : null}
-      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
+      <p className={card.muted}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : passed(Date.parse(result.cancelDeadline)) ? <Call text={lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth)} phone={view.shop.phone} /> : `Kostenlos absagen bis ${formatWhen(result.cancelDeadline, tz)}.`}</p>
       <BookingPush base={base} scope={swScope} push={view.push} reload={reload} />
       <Link href={`/card/${encodeURIComponent(token)}`} className={buttonClassName({ block: true })}>Zur Karte</Link>
       {view.upcoming.length >= view.shop.maxOpenPerCard ? null : <Button variant="quiet" size="sm" onClick={reset}>Noch einen Termin buchen</Button>}
@@ -292,7 +299,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
           <span className={styles.rewardText}><strong>{s.name}</strong><small>{durationLabel(s.durationMin)}</small></span>
           <span className={styles.price}>{formatPrice(s.priceMinor, s.priceFrom)}</span>
         </button>)}
-      </div> : <p className={card.muted}>Das Geschäft hat noch keine Leistungen online. Ruf kurz an.</p> : null}
+      </div> : <p className={card.muted}><Call text="Das Geschäft hat noch keine Leistungen online. Ruf kurz an." phone={view.shop.phone} /></p> : null}
 
       {step === "day" ? <>
         {showStaff ? <div className={styles.staff} role="group" aria-label="Bei wem?">
@@ -301,7 +308,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         {slotsError ? <><p className={card.alert} role="alert">{slotsError}</p><Button variant="secondary" size="sm" onClick={() => service && void loadSlots(service, staffId, moving?.id)}>Noch mal laden</Button></>
           : !days ? <div className={styles.chips} aria-busy="true" aria-label="Freie Tage werden geladen.">{[0, 1, 2, 3, 4, 5].map(i => <Skeleton key={i} height={44} radius={14} />)}</div>
           : !days.length ? <>
-            <p className={card.muted}>{showStaff && staffId && staffName(staffId) ? `Bei ${staffName(staffId)} ist in den nächsten ${range?.span ?? WINDOW} Tagen nichts frei. Wähl „Egal wer“.` : `In den nächsten ${range?.span ?? WINDOW} Tagen ist online nichts frei.${moreDays ? "" : " Ruf kurz im Geschäft an."}`}</p>
+            <p className={card.muted}><Call phone={view.shop.phone} text={showStaff && staffId && staffName(staffId) ? `Bei ${staffName(staffId)} ist in den nächsten ${range?.span ?? WINDOW} Tagen nichts frei. Wähl „Egal wer“.` : `In den nächsten ${range?.span ?? WINDOW} Tagen ist online nichts frei.${moreDays ? "" : " Ruf kurz im Geschäft an."}`} /></p>
             {moreDays}
           </>
           : <>
@@ -329,7 +336,7 @@ function Flow({ token, base, view, reload }: { token: string; base: string; view
         </div>}
         <div className={styles.after}>{submitBlocked ? problemBlock : <Button block loading={busy} onClick={() => void submit(slot.start, key)}>{moving ? "Hierhin verschieben" : "Termin buchen"}</Button>}</div>
         <div className={styles.fine}>
-          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth) : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
+          {problem?.nextFree ? null : <p className={card.rules}>{!view.shop.cancelDeadlineHours ? "Absagen geht kostenlos bis zum Termin." : deadlinePassed ? <Call text={lateBooking(moving ? 0 : view.shop.maxReschedulesPerMonth)} phone={view.shop.phone} /> : `Kostenlos absagen bis ${formatWhen(new Date(Date.parse(slot.start) - view.shop.cancelDeadlineHours * 3_600_000).toISOString(), tz)}. Später geht es auch, zählt dann als kurzfristige Absage.`}</p>}
           {/* Design r3: the house Disclosure (Reveal: rows 0fr → 1fr), with a real button that says whether it is open. */}
           <button type="button" className={styles.rulesToggle} aria-expanded={rulesOpen} aria-controls="booking-rules" onClick={() => setRulesOpen(open => !open)}>Regeln des Geschäfts<ChevronDown size={20} aria-hidden="true" /></button>
           <Reveal open={rulesOpen} gap="var(--space-2)"><div id="booking-rules" className={styles.rulesBody}>
@@ -389,7 +396,7 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
             <Button variant="secondary" size="sm" autoFocus onClick={closeConfirm}>Behalten</Button>
           </div>
         </div> : <>
-          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}>{lateBooking(view.shop.maxReschedulesPerMonth)}</p> : null}
+          {onMove && !a.canReschedule && view.shop.maxReschedulesPerMonth > 0 && passed(Date.parse(a.cancelDeadline)) && !passed(Date.parse(a.start)) ? <p className={card.muted}><Call text={lateBooking(view.shop.maxReschedulesPerMonth)} phone={view.shop.phone} /></p> : null}
           {a.canReschedule && onMove && view.reschedulesLeft === 0 ? <p className={card.muted}>Diesen Monat hast du schon {view.shop.maxReschedulesPerMonth}-mal verschoben. Sag ab und buch neu.</p> : null}
           <div className={styles.actions}>
             {a.canReschedule && onMove && view.reschedulesLeft > 0 ? <Button variant="secondary" size="sm" onClick={() => onMove(a)}>Verschieben</Button> : null}

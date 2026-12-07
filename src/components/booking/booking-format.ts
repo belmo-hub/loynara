@@ -57,7 +57,7 @@ export type Appointment = {
 export type Service = { id: string; name: string; durationMin: number; priceMinor: number; priceFrom: boolean };
 export type BookingView = { enabled: false } | {
   enabled: true; blocked: boolean; /** The card number: device storage is keyed by it, never by the private link (ENG-214). */ cardLocator: string; reschedulesLeft: number;
-  shop: { name: string; brandColor: string; timezone: string; termsText: string; cancelDeadlineHours: number; maxReschedulesPerMonth: number; autoConfirm: boolean; noShowBlockAfter: number; maxOpenPerCard: number; maxDaysAhead: number };
+  shop: { name: string; brandColor: string; timezone: string; /** The location's contact number (Geschäft → Kontakt), if the owner gave one. */ phone: string | null; termsText: string; cancelDeadlineHours: number; maxReschedulesPerMonth: number; autoConfirm: boolean; noShowBlockAfter: number; maxOpenPerCard: number; maxDaysAhead: number };
   services: Service[]; staff: { id: string; name: string; serviceIds: string[] }[]; upcoming: Appointment[]; past: Appointment[];
   push: PushView;
 };
@@ -65,6 +65,17 @@ export type PushView = { publicKey?: string; subscribed: boolean; rebookConsent:
 
 /** Audit H4 (Design r1): inside the deadline, say the rule going forward and what to do, never a past date. */
 export const lateBooking = (maxReschedulesPerMonth: number) => `Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.${maxReschedulesPerMonth > 0 ? " Zum Verschieben ruf kurz im Geschäft an." : ""}`;
+
+const CALL = /([Rr])uf kurz (?:im Geschäft )?an/;
+/** B-H1 (audit 5 Dec): a line that says to call splits around the shop's number, which the page renders as a tel: link.
+ *  Without a number the guest is sent to ask in the shop instead. */
+export function callParts(text: string, phone: string | null): [before: string, phone: string | null, after: string] {
+  const match = CALL.exec(text);
+  if (!match) return [text, null, ""];
+  const before = text.slice(0, match.index), after = text.slice(match.index + match[0].length);
+  if (!phone) return [`${before}${match[1] === "R" ? "F" : "f"}rag im Geschäft nach${after}`, null, ""];
+  return [`${before}${match[1]}uf kurz an: `, phone, after];
+}
 
 /** F-4: the answer when one peer has made too many bookings at this shop in the last hour (shared by the route and the page). */
 export const TOO_MANY_BOOKINGS = "Von hier kamen gerade sehr viele Terminanfragen. Versuch es in einer Stunde noch mal oder ruf kurz im Geschäft an.";
