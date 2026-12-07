@@ -114,10 +114,12 @@ export type MeResponse = {
   bookingEnabled?: boolean;
   /** Booking on, or off with open appointments still ahead: the day view and its export stay (read-only when off). */
   bookingShown?: boolean;
-  /** ENG-339, owners of shops that signed up online only (absent otherwise): when the business accepted the Fassung with „Termin + Treue“, or null. */
+  /** ENG-339, owners only (absent otherwise): when the business accepted the Fassung with „Termin + Treue“, or null. */
   bookingContractsAcceptedAt?: string | null;
   /** With the fields above: the Fassungen (versions, YYYY-MM-DD) the stored acceptance names, or null. */
   bookingContractsFassung?: { terms: string; avv: string } | null;
+  /** A-H2: the shop the operator made, on a signed paper contract; it accepts the Fassungen as an addendum to that contract. */
+  bookingContractsAddendum?: boolean;
   programId?: string;
   programType: "stamp" | "points";
   earningMode?: "manual" | "purchase";
@@ -156,6 +158,8 @@ export type MeResponse = {
   levelGoldPerk?: string;
   /** Last day of the programme (YYYY-MM-DD) once the owner has asked to end it, else null. */
   cancellationEndDate?: string | null;
+  /** A-M4: a live payment is past due or suspended; owners only (null for staff). */
+  paymentOpen?: boolean | null;
   /** Owner only, before a cancellation: the end a request made now would record. */
   cancellationPlannedEnd?: { endDate: string; nextMonth: boolean } | null;
   /** True once the operator has confirmed the end date; before that it is provisional. */

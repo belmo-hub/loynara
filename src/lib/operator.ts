@@ -117,7 +117,8 @@ export async function operatorOverview(actorUserId: string, env: Record<string, 
           THEN (SELECT max(p.cancellation_end_date) FROM programs p WHERE p.tenant_id = t.id AND p.cancellation_confirmed_at IS NOT NULL)::text END AS "endDate",
         coalesce((SELECT array_agg(concat_ws(', ', l.name, nullif(l.street, ''), concat_ws(' ', l.postal_code, l.city)) ORDER BY l.created_at, l.id)
           FROM locations l WHERE l.tenant_id = t.id), '{}') AS addresses
-      FROM (SELECT DISTINCT ON (tenant_id) tenant_id, user_id, accepted_at FROM owner_acceptances WHERE tenant_id IS NOT NULL ORDER BY tenant_id, accepted_at) a
+      -- Sign-up rows only: a paper-contract shop's Termin + Treue addendum (A-H2) is no online contract and no start date.
+      FROM (SELECT DISTINCT ON (tenant_id) tenant_id, user_id, accepted_at FROM owner_acceptances WHERE tenant_id IS NOT NULL AND path = 'register' ORDER BY tenant_id, accepted_at) a
       JOIN tenants t ON t.id = a.tenant_id LEFT JOIN "user" u ON u.id = a.user_id
       -- An erased shop keeps its tenant row and acceptance (ERASURE_KEEP) but is no live contract.
       WHERE NOT EXISTS (SELECT 1 FROM shop_erasures e WHERE e.erased_tenant_id = t.id)

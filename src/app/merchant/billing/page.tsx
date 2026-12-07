@@ -3,8 +3,9 @@
 import { CreditCard, Euro, FileText, FlaskConical, MapPin } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { postJson } from "@/components/client-api";
-import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, perMonth, type BillingOverview as Overview } from "@/components/owner/billing-copy";
+import { billingStatus, checkoutBandSub, paymentOpen, liveStatusSub, money, NOTICE_LINE, perMonth, type BillingOverview as Overview } from "@/components/owner/billing-copy";
 import { CancellationNotice } from "@/components/owner/cancellation-notice";
+import { PaymentNotice } from "@/components/owner/payment-notice";
 import { MORE_HREF } from "@/components/owner/nav";
 import { useOwner } from "@/components/owner/owner-context";
 import { Band, MoreLabel, NumberCard, PageTitle, Row, Rows } from "@/components/owner/owner-rows";
@@ -108,13 +109,13 @@ function LiveBilling({ o, head }: { o: Overview; head: ReactNode }) {
     <div className="ow-page">
       {head}
       {error && <ErrorNotice message={error} />}
-      {o.status === "past_due" && <Notice tone="warn" role="alert">Die letzte Zahlung ist fehlgeschlagen. Bitte prüfe deine Zahlungsdaten.</Notice>}
+      {paymentOpen(o) && <PaymentNotice />}
       {/* 49 € je Standort, 69 € mit Termin + Treue (Vertragsbedingungen § 3 (1)); no charge only for a non-euro shop. */}
       {o.charge &&
         <NumberCard label="Monatlich" value={money(o.charge.totalMinor, o.currency)}>
           <p className="ow-board-sub">{perMonth(o.charge.quantity, o.charge.totalMinor, o.currency)}</p>
           {o.taxNote && <p className="ow-board-sub">{o.taxNote}</p>}
-          {o.checkoutFirst && <p className="ow-board-sub">{NOTICE_LINE}</p>}
+          {o.checkoutFirst && o.status !== "cancelled" && <p className="ow-board-sub">{NOTICE_LINE}</p>}
         </NumberCard>}
       {canCheckout && <Band icon={CreditCard} title="Abo abschließen" sub={checkoutBandSub(o)} onClick={checkout} />}
       <div className="ow-prog">

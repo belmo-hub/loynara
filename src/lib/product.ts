@@ -28,6 +28,7 @@ import { expiryWaits, programInForce, ruleVersions } from "./rule-versions";
 import { cardExpiry } from "./points-expiry";
 import { expiryRuleText, POINTS_EXPIRY_MONTHS } from "./points-expiry-rules";
 import { withUnit } from "./units";
+import { visitAt } from "./booking/award-window";
 import { checkedLogoUpload } from "./wallet/logo-process";
 import { AWAITS_ABO, awaitsAbo, ownerTenant } from "./billing";
 import { DEMO_CONSENT_TEXT_VERSION, demoConsentText, shopDemo } from "./demo-texts";
@@ -808,6 +809,24 @@ export async function previewCardLocator(input: { userId: string; locationId: st
   return { stage: "preview" as const, cardLocator: formatCardLocator(card.member.cardLocator), programName: card.program.name, issuedAt: card.member.createdAt.toISOString().slice(0, 7) };
 }
 
+/** A booking on a card this recent makes the counter ask „Trotzdem vergeben?“ before the next award (whole-app audit C-M1). */
+export const RECENT_AWARD_SECONDS = 120;
+
+/**
+ * The newest award a person booked on this card at this location in the last two minutes and nobody undid, read from the
+ * ledger so every phone and every cashier sees it (not only the page that booked). Bonuses booked with it are left out.
+ * An offline award counts from its visit, not its sync: a queue synced now from an hour ago is no recent booking.
+ */
+async function recentAward(tenantId: string, locationId: string, membershipId: string) {
+  const { rows: [row] } = await db.execute<{ amount: number; seconds_ago: number }>(sql`
+    SELECT e.delta AS amount, greatest(0, floor(extract(epoch FROM now() - ${visitAt("e")})))::int AS seconds_ago FROM ledger_entries e
+    WHERE e.tenant_id = ${tenantId}::uuid AND e.location_id = ${locationId}::uuid AND e.membership_id = ${membershipId}::uuid
+      AND e.kind = 'award' AND e.source IN ('staff_online', 'staff_offline', 'nfc_tap') AND ${visitAt("e")} > now() - make_interval(secs => ${RECENT_AWARD_SECONDS})
+      AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.tenant_id = e.tenant_id AND r.reversal_of_id = e.id)
+    ORDER BY ${visitAt("e")} DESC LIMIT 1`);
+  return row ? { amount: row.amount, secondsAgo: row.seconds_ago } : undefined;
+}
+
 /** Opens a card for checkout work: balance, rewards and the rule version the next award must confirm. */
 export async function lookupCard(input: { userId: string; locationId: string; scanCode: string }) {
   const card = await resolveCounterCard({ userId: input.userId, locationId: input.locationId, code: input.scanCode });
@@ -817,7 +836,7 @@ export async function lookupCard(input: { userId: string; locationId: string; sc
   const now = new Date();
   // Bonuses the next award books on top, so the button can say so before the tap (ENG-133). Happy hour doubles purchase points only.
   const [location] = program.happyHourEnabled && program.earningMode === "purchase" ? await db.select({ timezone: locations.timezone }).from(locations).where(and(eq(locations.id, program.locationId), eq(locations.tenantId, program.tenantId))) : [];
-  return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program) };
+  return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program), recentAward: await recentAward(member.tenantId, input.locationId, member.id) };
 }
 
 export async function getPublicProgram(slug: string) {

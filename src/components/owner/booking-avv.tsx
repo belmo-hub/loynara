@@ -25,7 +25,7 @@ const documents = <><Link className="ow-link" href="/vertragsbedingungen" target
  * here, before Loynara can switch online booking on. One append-only acceptance with both versions; afterwards the row says when.
  * The answer comes with /api/me, so the page has its full height when it scrolls to a section (#absender).
  */
-export function BookingAvvRows({ acceptedAt, fassung }: { acceptedAt: string | null; fassung: Fassung | null }) {
+export function BookingAvvRows({ acceptedAt, fassung, addendum }: { acceptedAt: string | null; fassung: Fassung | null; addendum: boolean }) {
   const [accepted, setAccepted] = useState<(Fassung & { acceptedAt: string }) | null>(null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -54,7 +54,13 @@ export function BookingAvvRows({ acceptedAt, fassung }: { acceptedAt: string | n
       actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={() => setAsking(false)} disabled={busy} data-autofocus>Abbrechen</button><button type="button" className="ow-btn ow-btn--primary" onClick={() => void accept()} disabled={busy} aria-busy={busy}>Annehmen</button></>}>
       <p>Annehmen kostet nichts.</p>
       <p><strong>{BOOKING_PRICE_LINE}</strong></p>
-      <p>Loynara schaltet {PLAN} nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die <Link className="ow-link" href="/vertragsbedingungen" target="_blank" rel="noopener">Vertragsbedingungen, Fassung vom {OWNER_TERMS.stand}</Link>, und der <Link className="ow-link" href="/avv" target="_blank" rel="noopener">Vertrag zur Auftragsverarbeitung, Fassung vom {OWNER_AVV.stand}</Link>. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.</p>
+      {addendum ? <>
+        {/* A-H2, Legal 7 Dec: the signed agreement excludes the Vertragsbedingungen (§ 0 (2)), so a paper shop takes over only the
+            booking clauses, and the online AVV replaces the signed one with that contract as its Hauptvertrag. */}
+        <p>Mit „Annehmen“ ergänzt du deinen unterschriebenen Vertrag mit Loynara um {PLAN}. Dafür gelten § 1 Abs. 6 und § 3 Abs. 1 und 5 der <Link className="ow-link" href="/vertragsbedingungen" target="_blank" rel="noopener">Vertragsbedingungen, Fassung vom {OWNER_TERMS.stand}</Link>; § 0 Abs. 2 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.</p>
+        <p>Loynara schaltet {PLAN} nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis.</p>
+        <p>Der <Link className="ow-link" href="/avv" target="_blank" rel="noopener">Vertrag zur Auftragsverarbeitung, Fassung vom {OWNER_AVV.stand}</Link>, ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.</p>
+      </> : <p>Loynara schaltet {PLAN} nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die <Link className="ow-link" href="/vertragsbedingungen" target="_blank" rel="noopener">Vertragsbedingungen, Fassung vom {OWNER_TERMS.stand}</Link>, und der <Link className="ow-link" href="/avv" target="_blank" rel="noopener">Vertrag zur Auftragsverarbeitung, Fassung vom {OWNER_AVV.stand}</Link>. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.</p>}
       {error && <Notice tone="danger" role="alert">{error}</Notice>}
     </OwnerDialog>}
   </>;

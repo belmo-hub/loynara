@@ -8,10 +8,11 @@ import { OWNER_PRIVACY_NOTICE } from "./owner-privacy";
 /** The button's sentence in the app (ENG-339); a new wording gets a new version, like SIGNUP_ACCEPTANCE_TEXT_VERSION. */
 export const BOOKING_AVV_ACCEPTANCE_TEXT_VERSION = "2026-11-25";
 export const BOOKING_AVV_OWNER_ONLY = "Nur das Inhaberkonto kann die Auftragsverarbeitung annehmen.";
-/** Legal § 6 (23 Nov): a shop on a signed paper contract gets Termin + Treue as a written addendum, never by a click. */
-export const BOOKING_PAPER_CONTRACT = "Termin + Treue ergänzen wir in deinem unterschriebenen Vertrag. Schreib uns an support@getloynara.com.";
+/** A-H2 (audit 5 Dec, Legal 7 Dec): the dialog a shop on a signed paper contract accepts instead, as an addendum to that
+ *  contract. Legal: the day production first serves this wording, so it moves to the ship date at deploy. */
+export const BOOKING_ADDENDUM_TEXT_VERSION = "2026-12-07";
 
-/** Only a business that signed up online (a 'register' acceptance) can accept a later Fassung in the app; operator-created shops cannot. */
+/** Whether the business signed up online (a 'register' acceptance); a shop the operator made accepts a later Fassung as an addendum (A-H2). */
 export async function signedUpOnline(tenantId: string, reader: Pick<typeof db, "select"> = db) {
   return (await reader.select({ id: ownerAcceptances.id }).from(ownerAcceptances)
     .where(and(eq(ownerAcceptances.tenantId, tenantId), eq(ownerAcceptances.path, "register"))).limit(1)).length > 0;
@@ -42,21 +43,22 @@ export async function bookingAcceptance(tenantId: string) {
 }
 
 /**
- * ENG-339: the owner of a shop that signed up online accepts the current terms and AVV Fassung in the app: one append-only
- * row with both versions; a repeat adds nothing. Its sign-up row stays the first, so the contract start never moves.
+ * ENG-339: the owner accepts the current terms and AVV Fassung in the app: one append-only row with both versions; a repeat
+ * adds nothing. An online shop's sign-up row stays the first, so the contract start never moves. A-H2: a shop the operator
+ * made (paper contract) accepts the same Fassungen as an addendum; its row stays path 'booking', so it never reads as online.
  */
 export async function acceptBookingAvv(userId: string) {
   const tenantId = await db.transaction(async tx => {
     const tenantId = await ownerTenant(userId, tx);
     // One acceptance per business is enough; the lock keeps two taps from writing two rows.
     await tx.select({ id: tenants.id }).from(tenants).where(eq(tenants.id, tenantId)).for("update");
-    if (!(await signedUpOnline(tenantId, tx))) throw new DomainError("FORBIDDEN", BOOKING_PAPER_CONTRACT);
+    const online = await signedUpOnline(tenantId, tx);
     const [done] = await tx.select({ id: ownerAcceptances.id }).from(ownerAcceptances)
       .where(and(eq(ownerAcceptances.tenantId, tenantId), gte(ownerAcceptances.avvVersion, OWNER_AVV.version), gte(ownerAcceptances.termsVersion, OWNER_TERMS.version))).limit(1);
     if (done) return tenantId;
     // The time is the database's (insert trigger), the versions the server's, never the caller's.
     await tx.insert(ownerAcceptances).values({ userId, tenantId, path: "booking", termsVersion: OWNER_TERMS.version, avvVersion: OWNER_AVV.version,
-      privacyVersion: OWNER_PRIVACY_NOTICE.version, textVersion: BOOKING_AVV_ACCEPTANCE_TEXT_VERSION });
+      privacyVersion: OWNER_PRIVACY_NOTICE.version, textVersion: online ? BOOKING_AVV_ACCEPTANCE_TEXT_VERSION : BOOKING_ADDENDUM_TEXT_VERSION });
     return tenantId;
   });
   return (await bookingAcceptance(tenantId))!;

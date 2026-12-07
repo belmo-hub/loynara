@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   // The owner job's earlier specs open Übersicht as this owner often enough to spend its reads' budgets (60 in a fixed
   // 15 minutes): refused, the board says „Die Zahlen sind gerade nicht da.“ and draws no diary. Start on fresh budgets.
   const { rows: [owner] } = await pool.query<{ id: string }>('select id from "user" where email = $1', [access.ownerEmail]);
-  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [["merchant_location_analytics_user", "merchant_spend_user", "merchant_retention_user"].map(scope => rateKey(scope, owner.id))]);
+  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [["merchant_location_analytics_user", "merchant_spend_user", "merchant_retention_user", "merchant_billing_read_user"].map(scope => rateKey(scope, owner.id))]);
   // The seed's own bookings do not count outside the demo environment, so the diary and a card's history would be
   // empty. One synthetic card gets two stamps the way the Kasse books them.
   const origin = new URL(page.url()).origin, headers = { Origin: origin };

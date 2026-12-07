@@ -17,6 +17,12 @@ test.afterAll(async () => { await resetPeerLimits(); await pool.end(); });
 // The config's server (CI runs these on its own port); E2E_BASE_URL only for a server started by hand.
 if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
 
+const ADDENDUM = "Mit „Annehmen“ ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
+/** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
+const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten §\u00a01 Abs.\u00a06 und §\u00a03 Abs.\u00a01 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; §\u00a00 Abs.\u00a02 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
+  + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
+  + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}, ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
+
 for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) test(`${viewport.width}: the owner opens „Termin + Treue“, accepts terms and AVV at the shown price, and the row says when`, async ({ browser, baseURL }) => {
   const owner = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL!).origin } });
   const email = `avv-owner-${randomUUID()}@example.test`;
@@ -42,6 +48,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
   await expect(dialog).toContainText(`Annehmen kostet nichts.69 € statt 49 € je Standort und Monat, nur für Standorte mit Termin + Treue.Loynara schaltet Termin + Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}, und der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`);
   await expect(dialog.getByRole("link", { name: `Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}` })).toHaveAttribute("href", "/vertragsbedingungen");
   await expect(dialog.getByRole("link", { name: `Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}` })).toHaveAttribute("href", "/avv");
+  // A-H2: an online shop's contract is the click itself; only a paper-contract shop reads the addendum sentence.
+  await expect(dialog).not.toContainText(ADDENDUM);
   // Design r2: at 200 % text the links and their commas stay inside the dialog.
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   expect(await dialog.evaluate(box => { const edge = box.getBoundingClientRect().right; return [...box.querySelectorAll("p")].every(p => p.scrollWidth <= p.clientWidth + 1 && p.getBoundingClientRect().right <= edge + 1); })).toBe(true);
@@ -70,5 +78,42 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
   // The answered row links both documents.
   await expect(page.getByRole("link", { name: "Vertragsbedingungen", exact: true })).toHaveAttribute("href", "/vertragsbedingungen");
   await expect(page.getByRole("link", { name: "Auftragsverarbeitung", exact: true })).toHaveAttribute("href", "/avv");
+  await context.close(); await owner.dispose();
+});
+
+// A-H2: a shop the operator made (paper contract) accepts the same Fassungen as an addendum; the server's side, its own text
+// version and the unlocked switch, is in booking-avv.integration.test.ts. Here: the dialog says so, before the Fassungen.
+test("a paper-contract shop's dialog says the acceptance adds Termin + Treue to its signed contract", async ({ browser, baseURL }) => {
+  const owner = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL!).origin } });
+  const email = `avv-paper-${randomUUID()}@example.test`;
+  const signed = await signUp(owner, { data: { name: "Synthetic salon owner", email, password: `Local!${randomUUID()}Aa` } });
+  expect(signed.status()).toBe(200);
+  await pool.query('UPDATE "user" SET "emailVerified" = true WHERE email = $1', [email]);
+  expect((await owner.post("/api/merchant/onboard", { data: { businessName: "Synthetic Salon", locationName: "Kassel Mitte", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", rulesText: "Synthetic rules.", rewardTitle: "Schnitt", programName: "Synthetic", programType: "stamp", rewardCost: 10 } })).status()).toBe(201);
+  const context = await browser.newContext({ baseURL, storageState: await owner.storageState(), viewport: { width: 390, height: 844 }, hasTouch: true });
+  const page = await context.newPage();
+  // An operator-made shop has no sign-up row, which a test stack cannot make without an operator account: /api/me says so.
+  await page.route("**/api/me", async route => {
+    const response = await route.fetch();
+    expect(response.ok()).toBe(true);
+    await route.fulfill({ json: { ...await response.json(), bookingContractsAcceptedAt: null, bookingContractsFassung: null, bookingContractsAddendum: true } });
+  });
+  await page.goto("/merchant/settings");
+  await page.getByRole("button", { name: /^Termin\s\+\sTreue/ }).click();
+  const dialog = page.getByRole("dialog", { name: /^Verträge für Termin\s\+\sTreue annehmen\?$/ });
+  // Every paragraph of the body, joined: the title and the buttons are not paragraphs.
+  const body = await dialog.evaluate(box => [...box.querySelectorAll("p")].map(p => p.textContent).join(""));
+  expect(body).toBe(PAPER_BODY);
+  await expect(dialog.getByRole("link", { name: `Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}` })).toHaveAttribute("href", "/vertragsbedingungen");
+  await expect(dialog.getByRole("link", { name: `Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}` })).toHaveAttribute("href", "/avv");
+  // Not the online shop's sentence: the Vertragsbedingungen do not apply to a paper shop as a whole (§ 0 (2)).
+  await expect(dialog).not.toContainText("Es gelten die Vertragsbedingungen");
+  // As the online dialog (Design r2): at 200 % text the links stay inside the dialog.
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  expect(await dialog.evaluate(box => { const edge = box.getBoundingClientRect().right; return [...box.querySelectorAll("p")].every(p => p.scrollWidth <= p.clientWidth + 1 && p.getBoundingClientRect().right <= edge + 1); })).toBe(true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))));
+  await page.screenshot({ path: "var/playwright-results/a-h2-paper-dialog-390.png" });
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await context.close(); await owner.dispose();
 });
