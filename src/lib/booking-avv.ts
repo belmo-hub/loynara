@@ -8,7 +8,8 @@ import { OWNER_PRIVACY_NOTICE } from "./owner-privacy";
 /** The button's sentence in the app (ENG-339); a new wording gets a new version, like SIGNUP_ACCEPTANCE_TEXT_VERSION. */
 export const BOOKING_AVV_ACCEPTANCE_TEXT_VERSION = "2026-11-25";
 export const BOOKING_AVV_OWNER_ONLY = "Nur das Inhaberkonto kann die Auftragsverarbeitung annehmen.";
-/** A-H2 (audit 5 Dec): the sentence a shop on a signed paper contract accepts instead, as an addendum to that contract. */
+/** A-H2 (audit 5 Dec, Legal 7 Dec): the dialog a shop on a signed paper contract accepts instead, as an addendum to that
+ *  contract. Legal: the day production first serves this wording, so it moves to the ship date at deploy. */
 export const BOOKING_ADDENDUM_TEXT_VERSION = "2026-12-07";
 
 /** Only a business that signed up online (a 'register' acceptance) can accept a later Fassung in the app; operator-created shops cannot. */

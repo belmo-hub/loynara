@@ -18,6 +18,10 @@ test.afterAll(async () => { await resetPeerLimits(); await pool.end(); });
 if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
 
 const ADDENDUM = "Damit ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
+/** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
+const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten § 1 Abs. 6 und § 3 Abs. 1 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; § 0 Abs. 2 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
+  + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
+  + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand} ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) test(`${viewport.width}: the owner opens „Termin + Treue“, accepts terms and AVV at the shown price, and the row says when`, async ({ browser, baseURL }) => {
   const owner = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL!).origin } });
@@ -97,8 +101,19 @@ test("a paper-contract shop's dialog says the acceptance adds Termin + Treue to 
   await page.goto("/merchant/settings");
   await page.getByRole("button", { name: /^Termin\s\+\sTreue/ }).click();
   const dialog = page.getByRole("dialog", { name: /^Verträge für Termin\s\+\sTreue annehmen\?$/ });
-  await expect(dialog.getByText(ADDENDUM, { exact: true })).toBeVisible();
-  await expect(dialog).toContainText(`${ADDENDUM}Loynara schaltet Termin + Treue nur auf deinen Wunsch`);
+  // Every paragraph of the body, joined: the title and the buttons are not paragraphs.
+  const body = await dialog.evaluate(box => [...box.querySelectorAll("p")].map(p => p.textContent).join(""));
+  expect(body).toBe(PAPER_BODY);
+  await expect(dialog.getByRole("link", { name: `Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}` })).toHaveAttribute("href", "/vertragsbedingungen");
+  await expect(dialog.getByRole("link", { name: `Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}` })).toHaveAttribute("href", "/avv");
+  // Not the online shop's sentence: the Vertragsbedingungen do not apply to a paper shop as a whole (§ 0 (2)).
+  await expect(dialog).not.toContainText("Es gelten die Vertragsbedingungen");
+  // As the online dialog (Design r2): at 200 % text the links stay inside the dialog.
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  expect(await dialog.evaluate(box => { const edge = box.getBoundingClientRect().right; return [...box.querySelectorAll("p")].every(p => p.scrollWidth <= p.clientWidth + 1 && p.getBoundingClientRect().right <= edge + 1); })).toBe(true);
+  await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
+  await page.evaluate(() => Promise.all(document.getAnimations().map(animation => animation.finished.catch(() => undefined))));
+  await page.screenshot({ path: "var/playwright-results/a-h2-paper-dialog-390.png" });
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await context.close(); await owner.dispose();
 });
