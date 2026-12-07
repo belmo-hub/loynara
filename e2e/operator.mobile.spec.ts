@@ -37,23 +37,38 @@ test("the operator page fits a 375 px phone", async ({ page }) => {
   }
 });
 
-// A-H1 (audit 5 Dec): the „Termin + Treue“ box asks first, naming shop, location and price; „Abbrechen“ changes nothing.
-test("the booking box asks before it switches a shop's booking and price", async ({ page }) => {
+// A-H1 (audit 5 Dec): the „Termin + Treue“ box asks first, naming the location and the price; „Abbrechen“ changes nothing.
+// Design r1: the dialog stays open and busy until the answer, and focus then returns to the box.
+for (const before of [false, true]) test(`the booking box asks before it switches a shop's booking and price (${before ? "off" : "on"})`, async ({ page, browserName }) => {
   const email = process.env.OPERATOR_E2E_EMAIL, password = process.env.OPERATOR_E2E_PASSWORD;
   test.skip(!email || !password, "needs an operator account on a server that lists it");
   const origin = new URL(test.info().project.use.baseURL!).origin;
   expect((await page.request.post("/api/auth/sign-in/email", { data: { email, password }, headers: { Origin: origin } })).ok()).toBe(true);
   await page.goto("/operator");
-  const box = page.getByRole("checkbox", { name: /^Termin \+ Treue/ }).first();
-  const before = await box.isChecked();
-  let switched = false;
-  page.on("request", request => { if (request.url().endsWith("/api/operator/booking")) switched = true; });
+  const box = page.getByRole("checkbox", { name: /^Termin \+ Treue/, checked: before }).first();
+  test.skip(!(await box.count()), `no location with Termin + Treue ${before ? "on" : "off"} on this server`);
+  let switched = 0;
+  // The answer is held and never reaches the server: the shop's real switch stays as it is.
+  await page.route("**/api/operator/booking", async route => { switched += 1; await new Promise(done => setTimeout(done, 800)); await route.fulfill({ json: { stripeSynced: true } }); });
   await box.click();
   const dialog = page.getByRole(before ? "alertdialog" : "dialog", { name: /^Termin \+ Treue für .+ (aus|ein)schalten\?$/ });
-  await expect(dialog).toContainText(before ? "zahlt dann 49 € statt 69 € im Monat." : "zahlt dann 69 € statt 49 € im Monat.");
-  if (before) await expect(dialog).toContainText("Erst am letzten Tag des Abrechnungsmonats ausschalten");
+  await expect(dialog).toContainText(before ? "zahlt für diesen Standort dann 49 € statt 69 € im Monat." : "zahlt für diesen Standort dann 69 € statt 49 € im Monat.");
+  if (before) await expect(dialog.locator("p").first()).toHaveText("Nur am letzten Tag des Abrechnungsmonats ausschalten. Bis dahin hat das Geschäft Termin + Treue bezahlt (Vertragsbedingungen § 3 Abs. 5).");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(box).toBeChecked({ checked: before });
-  expect(switched).toBe(false);
+  expect(switched).toBe(0);
+
+  await box.click();
+  const confirm = dialog.getByRole("button", { name: before ? "Ausschalten" : "Einschalten" });
+  await confirm.click();
+  // Busy while the answer is on its way: still open, Escape does not close it.
+  await expect(confirm).toHaveAttribute("aria-busy", "true");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  expect(switched).toBe(1);
+  // Safari never focuses a checkbox on a tap, so there is no focus to give back (house-wide, Design r1).
+  if (browserName !== "webkit") await expect(box).toBeFocused();
 });
+
