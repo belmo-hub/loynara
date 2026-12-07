@@ -21,7 +21,7 @@ const ADDENDUM = "Damit ergänzt du deinen unterschriebenen Vertrag mit Loynara 
 /** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
 const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten § 1 Abs. 6 und § 3 Abs. 1 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; § 0 Abs. 2 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
   + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
-  + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand} ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
+  + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}, ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 }]) test(`${viewport.width}: the owner opens „Termin + Treue“, accepts terms and AVV at the shown price, and the row says when`, async ({ browser, baseURL }) => {
   const owner = await apiRequest.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL!).origin } });
