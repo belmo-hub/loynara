@@ -53,7 +53,8 @@ for (const before of [false, true]) test(`the booking box asks before it switche
   await box.click();
   const dialog = page.getByRole(before ? "alertdialog" : "dialog", { name: /^Termin \+ Treue für .+ (aus|ein)schalten\?$/ });
   await expect(dialog).toContainText(before ? "zahlt für diesen Standort dann 49 € statt 69 € im Monat." : "zahlt für diesen Standort dann 69 € statt 49 € im Monat.");
-  if (before) await expect(dialog.locator("p").first()).toHaveText("Nur am letzten Tag des Abrechnungsmonats ausschalten. Bis dahin hat das Geschäft Termin + Treue bezahlt (Vertragsbedingungen § 3 Abs. 5).");
+  await expect(dialog.locator("p").first()).toHaveText(before ? "Nur am letzten Tag des Abrechnungsmonats ausschalten. Bis dahin steht dem Geschäft Termin + Treue zu (Vertragsbedingungen § 3 Abs. 5)."
+    : "Nur einschalten, wenn das Geschäft per E-Mail um diesen Standort gebeten hat. Ohne Online-Anmeldung zusätzlich nur mit unterschriebener Vereinbarung (Stand 02.12.2026 oder später) im Vertragsregister.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(box).toBeChecked({ checked: before });
