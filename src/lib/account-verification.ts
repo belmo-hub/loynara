@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { emailSuppressions } from "@/db/schema";
+import { operatorLines } from "./operator-footer";
 import { enforceRateLimit, RateLimitError } from "./rate-limit";
 import { recipientHashes, transactionalProvider } from "./transactional-email";
 
@@ -61,12 +62,13 @@ function accountMailHtml(mail: AccountMail) {
 ${mail.notes.map(text => `<p style="${small}">${escapeHtml(text)}</p>`).join("\n")}
 <p style="${small}">${escapeHtml(SUPPORT_LINE).replace(SUPPORT, link(`mailto:${SUPPORT}`, SUPPORT))}</p>
 <p style="margin:24px 0 0">Viele Grüße<br>Loynara</p>
+${operatorLines().map(line => `<p style="margin:24px 0 0;font-size:14px;line-height:20px;color:#58645C">${escapeHtml(line).replace(/(\d{5}) /g, "$1&nbsp;")}</p>`).join("\n")}
 </td></tr></table></td></tr></table></body></html>`;
 }
 
 /** Text and HTML parts from the same words: the text part keeps the link on a line of its own. */
 const parts = (mail: AccountMail) => ({
-  body: ["Hallo,", mail.lead, mail.href, ...mail.notes, SUPPORT_LINE, "Viele Grüße\nLoynara"].join("\n\n"),
+  body: ["Hallo,", mail.lead, mail.href, ...mail.notes, SUPPORT_LINE, "Viele Grüße\nLoynara", ...operatorLines()].join("\n\n"),
   html: accountMailHtml(mail),
 });
 
@@ -74,7 +76,7 @@ export function sendAccountVerification(email: string, token: string) {
   const { body, html } = parts({
     lead: "bitte bestätige, dass diese E-Mail-Adresse zu deinem Loynara-Konto gehört.",
     button: "E-Mail-Adresse bestätigen",
-    href: appLink("/api/auth/verify-email", { token, callbackURL: "/login?verified=1" }),
+    href: appLink("/confirm-account", {}, { token }),
     notes: ["Der Link gilt eine Stunde. Erst nach der Bestätigung schicken wir dir E-Mails zu deinem Geschäft, zum Beispiel den Wochenbericht.",
       "Hast du kein Konto bei Loynara angelegt? Dann ignoriere diese E-Mail einfach. Ohne Klick passiert nichts."],
   });
