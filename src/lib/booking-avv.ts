@@ -12,7 +12,7 @@ export const BOOKING_AVV_OWNER_ONLY = "Nur das Inhaberkonto kann die Auftragsver
  *  contract. Legal: the day production first serves this wording, so it moves to the ship date at deploy. */
 export const BOOKING_ADDENDUM_TEXT_VERSION = "2026-12-07";
 
-/** Only a business that signed up online (a 'register' acceptance) can accept a later Fassung in the app; operator-created shops cannot. */
+/** Whether the business signed up online (a 'register' acceptance); a shop the operator made accepts a later Fassung as an addendum (A-H2). */
 export async function signedUpOnline(tenantId: string, reader: Pick<typeof db, "select"> = db) {
   return (await reader.select({ id: ownerAcceptances.id }).from(ownerAcceptances)
     .where(and(eq(ownerAcceptances.tenantId, tenantId), eq(ownerAcceptances.path, "register"))).limit(1)).length > 0;
