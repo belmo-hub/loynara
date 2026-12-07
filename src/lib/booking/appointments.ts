@@ -72,7 +72,7 @@ export function assertInWindow(start: Date, settings: Pick<Settings, "leadTimeMi
 
 export async function cardScope(reader: Reader, token: string) {
   if (!validCardToken(token)) throw new DomainError("NOT_FOUND", "Diese Karte haben wir nicht gefunden.");
-  const [card] = await reader.select({ tenantId: memberships.tenantId, membershipId: memberships.id, locationId: programs.locationId, timezone: locations.timezone, shopName: tenants.name, brandColor: locations.brandColor, cardLocator: memberships.cardLocator })
+  const [card] = await reader.select({ tenantId: memberships.tenantId, membershipId: memberships.id, locationId: programs.locationId, timezone: locations.timezone, shopName: tenants.name, brandColor: locations.brandColor, phone: locations.contactPhone, cardLocator: memberships.cardLocator })
     .from(memberships)
     .innerJoin(programs, and(eq(programs.id, memberships.programId), eq(programs.tenantId, memberships.tenantId)))
     .innerJoin(locations, and(eq(locations.id, programs.locationId), eq(locations.tenantId, programs.tenantId)))
@@ -205,7 +205,7 @@ export async function cardView(token: string, now = new Date()) {
     enabled: true, blocked: await isBlocked(db, card), cardLocator: formatCardLocator(card.cardLocator),
     // Design (22 Nov): limits are known before the work, so the page can say so before step 1.
     reschedulesLeft: Math.max(0, settings.maxReschedulesPerMonth - await reschedulesThisMonth(db, card, now)),
-    shop: { name: card.shopName, brandColor: card.brandColor, timezone: card.timezone, termsText: settings.termsText, cancelDeadlineHours: settings.cancelDeadlineHours, maxReschedulesPerMonth: settings.maxReschedulesPerMonth, autoConfirm: settings.autoConfirm,
+    shop: { name: card.shopName, brandColor: card.brandColor, timezone: card.timezone, phone: card.phone, termsText: settings.termsText, cancelDeadlineHours: settings.cancelDeadlineHours, maxReschedulesPerMonth: settings.maxReschedulesPerMonth, autoConfirm: settings.autoConfirm,
       noShowBlockAfter: settings.noShowBlockAfter, maxOpenPerCard: settings.maxOpenPerCard, maxDaysAhead: settings.maxDaysAhead },
     services: setup.services.map(s => ({ id: s.id, name: s.name, durationMin: s.durationMin, priceMinor: s.priceMinor, priceFrom: s.priceFrom })),
     staff: setup.staff.map(s => ({ id: s.id, name: s.name, serviceIds: s.serviceIds })),
