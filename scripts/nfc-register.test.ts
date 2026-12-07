@@ -115,7 +115,9 @@ describe("server-side tag registration", () => {
 
   it("the CLI refuses before any database work outside the production deployment", () => {
     // A time limit: spawnSync blocks the event loop, so vitest's own timeout cannot end a stuck child (the CI hang of 6 Dec).
-    const run = (args: string[], e: Record<string, string>) => spawnSync("./node_modules/.bin/tsx", ["scripts/operator-register-tag.ts", ...args], { env: { PATH: process.env.PATH ?? "", ...e } as unknown as NodeJS.ProcessEnv, encoding: "utf8", timeout: 30_000 });
+    // Node itself with tsx as a loader, not the tsx bin, so SIGKILL ends the CLI and leaves no orphan behind; SIGKILL, because
+    // a child that handles SIGTERM could keep running (Reviewer, #453). No warnings: the refusals are compared to stderr exactly.
+    const run = (args: string[], e: Record<string, string>) => spawnSync(process.execPath, ["--import", "tsx", "scripts/operator-register-tag.ts", ...args], { env: { PATH: process.env.PATH ?? "", NODE_NO_WARNINGS: "1", ...e } as unknown as NodeJS.ProcessEnv, encoding: "utf8", timeout: 30_000, killSignal: "SIGKILL" });
     const why = (result: ReturnType<typeof run>) => `signal ${result.signal}, error ${result.error?.message}, stderr: ${result.stderr}`;
     const noTarget = run(["--actor-user-id", "abcdefgh"], { NFC_TAG_BUNDLE: "{}" });
     expect(noTarget.status, why(noTarget)).toBe(1);
