@@ -45,4 +45,17 @@ test("a paused guest gets the shop's number to tap, or is sent to ask in the sho
   await expect(call).toHaveAttribute("href", "tel:05617392214");
   // A target a thumb can hit (WCAG 2.5.8: 24 px).
   expect((await call.boundingBox())!.height).toBeGreaterThanOrEqual(24);
+
+  // The longest number the Kontakt field takes, at 200 % text on 320 px: it wraps inside the notice, its stop stays with it.
+  await pool.query("UPDATE locations SET contact_phone = '+49 (0) 561 / 739 22 14-0' WHERE id = (SELECT location_id FROM programs WHERE slug = $1)", [programSlug]);
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.reload();
+  await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  const long = paused.getByRole("link", { name: "+49 (0) 561 / 739 22 14-0" });
+  await expect(long).toHaveAttribute("href", "tel:+49056173922140");
+  await expect(paused).toHaveText("Online-Termine sind für deine Karte pausiert. Ruf kurz an: +49 (0) 561 / 739 22 14-0.");
+  expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= innerWidth)).toBe(true);
+  // The number with its stop (one box) stays inside the notice.
+  const box = (await paused.boundingBox())!, number = (await paused.locator("span:has(> a)").boundingBox())!;
+  expect(number.x + number.width).toBeLessThanOrEqual(box.x + box.width);
 });

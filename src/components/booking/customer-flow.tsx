@@ -66,8 +66,11 @@ function problemFor(cause: unknown, view: Enabled): Problem {
 /** A line that says to call, with the shop's number as a tap-to-call link (B-H1). */
 function Call({ text, phone }: { text: string; phone: string | null }) {
   const [before, number, after] = callParts(text, phone);
+  if (!number) return <span>{before}</span>;
+  // The number and the stop after it move to the next line together (styles.call).
+  const stop = /^[.,!?]*/.exec(after)![0];
   // One span: inside a grid notice, bare text nodes and the link would each become their own row.
-  return <span>{before}{number ? <a className={`${card.inlineLink} ${styles.call}`} href={`tel:${number.replace(/[^\d+]/g, "")}`}>{number}</a> : null}{after}</span>;
+  return <span>{before}<span className={styles.call}><a className={card.inlineLink} href={`tel:${number.replace(/[^\d+]/g, "")}`}>{number}</a>{stop}</span>{after.slice(stop.length)}</span>;
 }
 
 const passed = (instant: number) => Date.now() >= instant;
