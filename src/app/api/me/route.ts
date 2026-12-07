@@ -6,7 +6,7 @@ import { selectedLocationFromRequest } from "@/lib/locations";
 import { bookingStateAt } from "@/lib/booking/setup";
 import { bookingAcceptance, signedUpOnline } from "@/lib/booking-avv";
 
-const contracts = (accepted: Awaited<ReturnType<typeof bookingAcceptance>>) => ({ bookingContractsAcceptedAt: accepted?.acceptedAt ?? null, bookingContractsFassung: accepted ? { terms: accepted.terms, avv: accepted.avv } : null });
+const contracts = (accepted: Awaited<ReturnType<typeof bookingAcceptance>>, online: boolean) => ({ bookingContractsAcceptedAt: accepted?.acceptedAt ?? null, bookingContractsFassung: accepted ? { terms: accepted.terms, avv: accepted.avv } : null, bookingContractsAddendum: !online });
 import { awaitsAbo, paymentIssue, setupAwaitsAbo } from "@/lib/billing";
 import { plannedCancellationEnd } from "@/lib/contract-end";
 import { surfaceHidden } from "@/lib/pilot-surfaces";
@@ -36,6 +36,6 @@ export async function GET(request: Request) {
     const cancellationPlannedEnd = context?.role === "owner" && context.programId && !context.cancellationEndDate && !surfaceHidden("cancellation") ? await plannedCancellationEnd(context.tenantId) : null;
     // An open payment, for the owner's notice on Übersicht only; staff never see billing.
     const paymentOpen = context?.role === "owner" ? await paymentIssue(db, context.tenantId) : null;
-    return Response.json({ ...(context ? { ...context, ...await bookingStateAt(context), ...(context.role === "owner" && await signedUpOnline(context.tenantId) ? contracts(await bookingAcceptance(context.tenantId)) : {}) } : { userId: user.id, tenantId: null, setupDraft: await setupDraft(user.id), setupHeadStart: experienceFlag("HEAD_START_ENABLED") }), publicBaseUrl, awaitsAbo: waiting, cancellationPlannedEnd, paymentOpen }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ ...(context ? { ...context, ...await bookingStateAt(context), ...(context.role === "owner" ? contracts(await bookingAcceptance(context.tenantId), await signedUpOnline(context.tenantId)) : {}) } : { userId: user.id, tenantId: null, setupDraft: await setupDraft(user.id), setupHeadStart: experienceFlag("HEAD_START_ENABLED") }), publicBaseUrl, awaitsAbo: waiting, cancellationPlannedEnd, paymentOpen }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) { return respondError(error); }
 }
