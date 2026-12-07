@@ -114,13 +114,15 @@ describe("server-side tag registration", () => {
   });
 
   it("the CLI refuses before any database work outside the production deployment", () => {
-    const run = (args: string[], e: Record<string, string>) => spawnSync("./node_modules/.bin/tsx", ["scripts/operator-register-tag.ts", ...args], { env: { PATH: process.env.PATH ?? "", ...e } as unknown as NodeJS.ProcessEnv, encoding: "utf8" });
+    // A time limit: spawnSync blocks the event loop, so vitest's own timeout cannot end a stuck child (the CI hang of 6 Dec).
+    const run = (args: string[], e: Record<string, string>) => spawnSync("./node_modules/.bin/tsx", ["scripts/operator-register-tag.ts", ...args], { env: { PATH: process.env.PATH ?? "", ...e } as unknown as NodeJS.ProcessEnv, encoding: "utf8", timeout: 30_000 });
+    const why = (result: ReturnType<typeof run>) => `signal ${result.signal}, error ${result.error?.message}, stderr: ${result.stderr}`;
     const noTarget = run(["--actor-user-id", "abcdefgh"], { NFC_TAG_BUNDLE: "{}" });
-    expect(noTarget.status).toBe(1);
+    expect(noTarget.status, why(noTarget)).toBe(1);
     expect(noTarget.stderr.trim()).toBe("NFC_TAG_REGISTRATION_REFUSED TARGET_REQUIRED");
     const wrongEnv = run(["--target", "loynara-production", "--actor-user-id", "abcdefgh"], { NFC_TAG_BUNDLE: "{}", DATABASE_URL: "postgresql://u:secretpw@localhost:5432/looplocal" });
-    expect(wrongEnv.status).toBe(1);
+    expect(wrongEnv.status, why(wrongEnv)).toBe(1);
     expect(wrongEnv.stderr.trim()).toMatch(/^NFC_TAG_REGISTRATION_REFUSED (WRONG_ENVIRONMENT_MARKER|BUNDLE_INVALID)$/);
     expect(wrongEnv.stderr + wrongEnv.stdout).not.toContain("secretpw");
-  });
+  }, 70_000);
 });
