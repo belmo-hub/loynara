@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TOO_MANY_BOOKINGS, attemptKey, callParts, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
+import { TOO_MANY_BOOKINGS, attemptKey, callParts, telHref, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, lateBooking, wallDate } from "./booking-format";
 
 describe("booking display helpers", () => {
   it("formats in the shop's zone, across the DST change", () => {
@@ -37,5 +37,12 @@ describe("booking display helpers", () => {
     expect(callParts(lateBooking(2), "+49 30 1234567")).toEqual(["Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage. Zum Verschieben ruf kurz an: ", "+49 30 1234567", "."]);
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", "030 1234")[1]).toBe("030 1234");
     expect(callParts("Kostenlos absagen bis morgen.", "030 1234")).toEqual(["Kostenlos absagen bis morgen.", null, ""]);
+  });
+
+  it("dials the number without spaces, signs or the trunk prefix after a country code", () => {
+    expect(telHref("0561 739 2214")).toBe("tel:05617392214");
+    expect(telHref("+49 (0) 561 / 739 22 14-0")).toBe("tel:+4956173922140");
+    expect(telHref("+49(0)561 7392214")).toBe("tel:+495617392214");
+    expect(telHref("(0561) 739-2214")).toBe("tel:05617392214");
   });
 });

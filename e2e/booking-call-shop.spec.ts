@@ -52,7 +52,7 @@ test("a paused guest gets the shop's number to tap, or is sent to ask in the sho
   await page.reload();
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   const long = paused.getByRole("link", { name: "+49 (0) 561 / 739 22 14-0" });
-  await expect(long).toHaveAttribute("href", "tel:+49056173922140");
+  await expect(long).toHaveAttribute("href", "tel:+4956173922140");
   await expect(paused).toHaveText("Online-Termine sind für deine Karte pausiert. Ruf kurz an: +49 (0) 561 / 739 22 14-0.");
   expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= innerWidth)).toBe(true);
   // The number with its stop (one box) stays inside the notice.

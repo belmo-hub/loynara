@@ -21,7 +21,7 @@ import { defaultTerms, durationLabel, missedPhrase } from "../owner/booking-setu
 import { addDays } from "@/lib/booking/time";
 import { BookingPush } from "./booking-push";
 import { Reveal } from "../customer/reveal";
-import { TOO_MANY_BOOKINGS, attemptKey, callParts, lateBooking, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
+import { TOO_MANY_BOOKINGS, attemptKey, callParts, telHref, lateBooking, daysWithSlots, formatDay, formatPrice, formatTime, formatWhen, wallDate, type Appointment, type BookingView, type Service, type Slot, type SlotDay } from "./booking-format";
 
 type Step = "service" | "day" | "time" | "confirm" | "done";
 type Enabled = Extract<BookingView, { enabled: true }>;
@@ -70,7 +70,7 @@ function Call({ text, phone }: { text: string; phone: string | null }) {
   // The number and the stop after it move to the next line together (styles.call).
   const stop = /^[.,!?]*/.exec(after)![0];
   // One span: inside a grid notice, bare text nodes and the link would each become their own row.
-  return <span>{before}<span className={styles.call}><a className={card.inlineLink} href={`tel:${number.replace(/[^\d+]/g, "")}`}>{number}</a>{stop}</span>{after.slice(stop.length)}</span>;
+  return <span>{before}<span className={styles.call}><a className={card.inlineLink} href={telHref(number)}>{number}</a>{stop}</span>{after.slice(stop.length)}</span>;
 }
 
 const passed = (instant: number) => Date.now() >= instant;
