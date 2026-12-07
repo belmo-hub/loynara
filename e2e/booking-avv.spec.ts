@@ -17,7 +17,7 @@ test.afterAll(async () => { await resetPeerLimits(); await pool.end(); });
 // The config's server (CI runs these on its own port); E2E_BASE_URL only for a server started by hand.
 if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
 
-const ADDENDUM = "Damit ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
+const ADDENDUM = "Mit „Annehmen“ ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
 /** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
 const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten § 1 Abs. 6 und § 3 Abs. 1 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; § 0 Abs. 2 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
   + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
