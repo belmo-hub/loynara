@@ -6,12 +6,12 @@ export function bookingSwitch(shop: { tenant: string; location: string }, enable
   const [from, to] = enabled ? [PLANS.list, PLANS.termin] : [PLANS.termin, PLANS.list];
   return {
     title: `Termin + Treue für ${shop.location} ${enabled ? "einschalten" : "ausschalten"}?`,
+    // Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. Design r1: the
+    // condition comes first, in bold, so it is read before the button that acts on it.
+    lead: enabled ? null : "Nur am letzten Tag des Abrechnungsmonats ausschalten. Bis dahin hat das Geschäft Termin + Treue bezahlt (Vertragsbedingungen § 3 Abs. 5).",
     lines: [
-      `${shop.tenant} · ${shop.location}`,
-      `Der Standort zahlt dann ${money(to.priceMinor, "EUR")} statt ${money(from.priceMinor, "EUR")} im Monat.`,
-      enabled ? "Die Kundschaft kann dort sofort online buchen." : "Die Kundschaft kann dort nicht mehr online buchen.",
-      // Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for.
-      ...(enabled ? [] : ["Erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5)."]),
+      `${shop.tenant} zahlt für diesen Standort dann ${money(to.priceMinor, "EUR")} statt ${money(from.priceMinor, "EUR")} im Monat.`,
+      enabled ? "Die Kundschaft kann dort dann online buchen." : "Die Kundschaft kann dort nicht mehr online buchen.",
     ],
     confirm: enabled ? "Einschalten" : "Ausschalten",
   };
