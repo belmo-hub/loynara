@@ -61,14 +61,21 @@ test("a paused guest gets the shop's number to tap, or is sent to ask in the sho
   await expect(late.getByRole("link", { name: "0561 739 2214" })).toHaveAttribute("href", "tel:05617392214");
   // The question closes under the refusal (Design, #454).
   await expect(page.getByRole("button", { name: "Ja, absagen" })).toHaveCount(0);
-  // A gone appointment is not „Online-Termine gehen hier gerade nicht“: the list reloads and says so.
+  // NOT_FOUND on a cancel means the card or its programme is gone: the line says so, with the number (Design, #456).
   await page.unrouteAll();
-  await page.route("**/appointments/*/cancel", route => route.fulfill({ status: 404, json: { error: "Diesen Termin haben wir nicht gefunden.", code: "NOT_FOUND" } }));
+  await page.route("**/appointments/*/cancel", route => route.fulfill({ status: 404, json: { error: "Diese Karte haben wir nicht gefunden.", code: "NOT_FOUND" } }));
   await page.getByRole("button", { name: "Absagen" }).first().click();
   await page.getByRole("button", { name: "Ja, absagen" }).click();
-  await expect(page.getByRole("alert").filter({ hasText: "Schau oben nach" })).toHaveText("Der Termin hat sich inzwischen geändert. Schau oben nach.");
-  await expect(page.getByText("Online-Termine gehen hier gerade nicht")).toHaveCount(0);
+  await expect(page.getByRole("alert").filter({ hasText: "Online-Termine gehen hier gerade nicht." })).toHaveText("Online-Termine gehen hier gerade nicht. Ruf kurz an: 0561 739 2214.");
   await expect(page.getByRole("button", { name: "Ja, absagen" })).toHaveCount(0);
+  // A refusal a retry can fix keeps the question, so the retry is one tap.
+  await page.unrouteAll();
+  await page.route("**/appointments/*/cancel", route => route.fulfill({ status: 429, json: { error: "Zu viele Versuche.", code: "RATE_LIMIT" } }));
+  await page.getByRole("button", { name: "Absagen" }).first().click();
+  await page.getByRole("button", { name: "Ja, absagen" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Zu viele Versuche." })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Ja, absagen" })).toBeVisible();
+  await page.getByRole("button", { name: "Behalten" }).click();
   await page.unrouteAll();
 
   // Terms the owner edited keep the default's „ruf dann kurz an“: it gets the number too.

@@ -42,6 +42,8 @@ describe("booking display helpers", () => {
     expect(callParts("Bei Verspätung ruf kurz an: 0171 1234567.", "0561 739 2214")).toEqual(["Bei Verspätung ruf kurz an: 0171 1234567.", null, ""]);
     expect(callParts("Bei Verspätung ruf kurz an unter +49 171 1234567.", null)).toEqual(["Bei Verspätung ruf kurz an unter +49 171 1234567.", null, ""]);
     expect(callParts("Ruf kurz an (0561) 739 2214.", null)).toEqual(["Ruf kurz an (0561) 739 2214.", null, ""]);
+    // Whole words only: „Anruf“ and „anmelden“ are not the phrase.
+    expect(callParts("Bitte per Anruf kurz anmelden.", "0561 739 2214")).toEqual(["Bitte per Anruf kurz anmelden.", null, ""]);
     // The default terms' sentence, kept in an owner's own terms.
     expect(callParts("Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an.", "030 1234")).toEqual(["Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an: ", "030 1234", "."]);
   });

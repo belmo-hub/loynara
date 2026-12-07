@@ -67,7 +67,7 @@ export type PushView = { publicKey?: string; subscribed: boolean; rebookConsent:
 export const lateBooking = (maxReschedulesPerMonth: number) => `Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.${maxReschedulesPerMonth > 0 ? " Zum Verschieben ruf kurz im Geschäft an." : ""}`;
 
 // „ruf dann kurz an“ is the default terms' sentence, which an owner who edits the terms keeps in their own text.
-const CALL = /([Rr])uf (?:dann )?kurz (?:im Geschäft )?an/;
+const CALL = /(?<!\p{L})([Rr])uf (?:dann )?kurz (?:im Geschäft )?an(?!\p{L})/u;
 /** B-H1 (audit 5 Dec): a line that says to call splits around the shop's number, which the page renders as a tel: link.
  *  Without a number the guest is sent to ask in the shop instead. */
 export function callParts(text: string, phone: string | null): [before: string, phone: string | null, after: string] {

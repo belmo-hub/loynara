@@ -379,12 +379,11 @@ function Mine({ view, base, scope, reload, onMove, offerPush, collapsed = false,
     setBusy(true); setError("");
     try { const gone = view.upcoming.find(a => a.id === id); await post(`${base}/appointments/${id}/cancel`, {}); closeConfirm(); await reload(); onCancelled?.(id, gone ? `Abgesagt: ${formatWhen(gone.start, tz)}` : "Abgesagt"); }
     catch (cause) {
-      const code = (cause as Failure).code ?? "";
-      // The question closes under the answer (Design, #454). NOT_FOUND here means the appointment or the card is gone, not
-      // online booking as a whole: the list reloads and says what is left.
-      closeConfirm();
-      setError(code === "NOT_FOUND" ? problemFor({ code: "STALE" }, view).text : problemFor(cause, view).text);
-      if (["STALE", "TOO_LATE", "NOT_FOUND"].includes(code)) void reload();
+      const problem = problemFor(cause, view);
+      // The question closes under a final answer (Design, #454); one a retry can fix keeps it, so the retry is one tap.
+      if (!problem.retry) closeConfirm();
+      setError(problem.text);
+      if (["STALE", "TOO_LATE"].includes((cause as Failure).code ?? "")) void reload();
     }
     finally { setBusy(false); }
   }
