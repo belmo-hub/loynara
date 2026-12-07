@@ -38,6 +38,8 @@ describe("booking display helpers", () => {
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", "030 1234")[1]).toBe("030 1234");
     expect(callParts("Das Geschäft hat noch keine Leistungen online. Ruf kurz an.", null)[0]).toBe("Das Geschäft hat noch keine Leistungen online. Frag dort nach.");
     expect(callParts("Kostenlos absagen bis morgen.", "030 1234")).toEqual(["Kostenlos absagen bis morgen.", null, ""]);
+    // The default terms' sentence, kept in an owner's own terms.
+    expect(callParts("Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an.", "030 1234")).toEqual(["Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an: ", "030 1234", "."]);
   });
 
   it("dials the number without spaces, signs or the trunk prefix after a country code", () => {

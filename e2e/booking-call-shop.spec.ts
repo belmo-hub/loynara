@@ -59,7 +59,30 @@ test("a paused guest gets the shop's number to tap, or is sent to ask in the sho
   const late = page.getByRole("alert").filter({ hasText: "Dafür ist es jetzt zu spät." });
   await expect(late).toHaveText("Dafür ist es jetzt zu spät. Ruf kurz an: 0561 739 2214.");
   await expect(late.getByRole("link", { name: "0561 739 2214" })).toHaveAttribute("href", "tel:05617392214");
+  // The question closes under the refusal (Design, #454).
+  await expect(page.getByRole("button", { name: "Ja, absagen" })).toHaveCount(0);
+  // A gone appointment is not „Online-Termine gehen hier gerade nicht“: the list reloads and says so.
   await page.unrouteAll();
+  await page.route("**/appointments/*/cancel", route => route.fulfill({ status: 404, json: { error: "Diesen Termin haben wir nicht gefunden.", code: "NOT_FOUND" } }));
+  await page.getByRole("button", { name: "Absagen" }).first().click();
+  await page.getByRole("button", { name: "Ja, absagen" }).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Schau oben nach" })).toHaveText("Der Termin hat sich inzwischen geändert. Schau oben nach.");
+  await expect(page.getByText("Online-Termine gehen hier gerade nicht")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Ja, absagen" })).toHaveCount(0);
+  await page.unrouteAll();
+
+  // Terms the owner edited keep the default's „ruf dann kurz an“: it gets the number too.
+  await pool.query("UPDATE booking_settings SET terms_text = $1 WHERE location_id = (SELECT location_id FROM programs WHERE slug = $2)", ["Bitte pünktlich sein. Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an.", programSlug]);
+  await pool.query("DELETE FROM booking_blocked_customers WHERE membership_id = (SELECT id FROM memberships WHERE card_token = $1)", [cardToken]);
+  await page.reload();
+  await page.getByRole("button", { name: /Haarschnitt/ }).click();
+  await page.locator(".booking-flow button[aria-pressed]").filter({ hasText: /^\p{L}{2} \d{2}\.\d{2}\.$/u }).first().click();
+  await page.locator(".booking-flow button").filter({ hasText: /^\d{2}:\d{2}$/ }).first().click();
+  await page.getByRole("button", { name: "Regeln des Geschäfts" }).click();
+  const terms = page.getByText("Bitte pünktlich sein.", { exact: false });
+  await expect(terms).toHaveText("Bitte pünktlich sein. Nach drei verpassten Terminen ohne Absage sind die Online-Termine für dich pausiert; ruf dann kurz an: 0561 739 2214.");
+  await expect(terms.getByRole("link", { name: "0561 739 2214" })).toHaveAttribute("href", "tel:05617392214");
+  await pool.query("INSERT INTO booking_blocked_customers (tenant_id, membership_id) SELECT tenant_id, id FROM memberships WHERE card_token = $1", [cardToken]);
 
   // The longest number the Kontakt field takes, at 200 % text on 320 px: it wraps inside the notice, its stop stays with it.
   await pool.query("UPDATE locations SET contact_phone = '+49 (0) 561 / 739 22 14-0' WHERE id = (SELECT location_id FROM programs WHERE slug = $1)", [programSlug]);
