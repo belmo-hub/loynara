@@ -18,7 +18,7 @@ import type { LaunchReadiness } from "@/lib/readiness";
 import type { RetentionSummary } from "@/lib/retention";
 import { retentionCustomerHref } from "@/lib/retention-links";
 import { formatMinor, SPEND_COPY } from "@/lib/spend-copy";
-import { CancellationNotice } from "./cancellation-notice";
+import { DashNotice } from "./payment-notice";
 import { ABO_WAIT, joinUrlOf, openCounterSign, SIGN_FAILED, SIGN_NOTE } from "./join-card";
 import { BigMoney, BoardPlaceholder, BonusOffBand, BookPlaceholder, FactsPlaceholder, Brought, CardStock, DemoDataChip, Diary, EmptyStrip, Facts, FactsHelp, NextBandPlaceholder, NextPanel, Strip, type NextAction, type Tile } from "./overview-board";
 import s from "./overview.module.css";
@@ -191,7 +191,7 @@ function ActiveBusiness({ me }: { me: MeResponse }) {
 
   return (
     <div className={cx("ow-page", s.page)}>
-      <div className="ow-dash-notice ow-stack"><CancellationNotice me={me} /></div>
+      <div className="ow-dash-notice ow-stack"><DashNotice me={me} /></div>
       {/* The greeting is the page's h1 (Design, 30 Oct); the hidden page name leads what a screen reader hears. */}
       {/* Until the name is known the greeting's line is kept free, so the heading is written once. */}
       {firstName === null ? <div className={cx("ow-hello", s.hello)} aria-hidden="true">{NBSP}</div> : <h1 className={cx("ow-hello", s.hello)}><span className="ow-sr">Übersicht: </span>{hello}</h1>}
@@ -405,7 +405,7 @@ function EmptyShop({ me }: { me: MeResponse }) {
         : { title: current.evidence, action: current.action ? { label: current.action.label, href: current.action.href } : undefined };
   return (
     <div className={cx("ow-page", s.page)}>
-      <div className="ow-dash-notice"><CancellationNotice me={me} /></div>
+      <div className="ow-dash-notice ow-stack"><DashNotice me={me} /></div>
       <h1 className={cx("ow-hello", s.hello)}><span className="ow-sr">Dein Treueprogramm einrichten: </span>Willkommen bei Loynara, {me.businessName}.</h1>
       <div className={mix.stack}>
         {lead && <NextPanel next={lead} lead={current?.id === "enrolment" ? { kind: "tile", node: <MixTile tone="mute"><UserPlus size={20} aria-hidden="true" focusable="false" /></MixTile> } : undefined} milestone={null} onSign={() => {}} />}

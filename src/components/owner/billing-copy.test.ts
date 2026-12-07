@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, perMonth } from "./billing-copy";
+import { billingStatus, checkoutBandSub, liveStatusSub, money, NOTICE_LINE, PAYMENT_OPEN, paymentOpen, perMonth } from "./billing-copy";
 
 const plain = (text: string) => text.replace(/ /g, " ");
 
@@ -51,5 +51,20 @@ describe("checkout band (Legal, 2 Dec)", () => {
     expect(checkoutBandSub({ status: "cancelled", checkoutFirst: true })).toBe(stripe);
     for (const status of ["manual_pending", "pending_checkout", "cancelled"]) expect(checkoutBandSub({ status, checkoutFirst: false })).toBe(stripe);
     expect(NOTICE_LINE).toBe("Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.");
+  });
+});
+
+// A-M4 (audit 5 Dec), decisions 39 and 43a/b: past_due and suspended are one state for the owner, „Zahlung offen“, with
+// the same two-paragraph notice on Abrechnung and Übersicht; the local payment test never raises it.
+describe("an open payment", () => {
+  it("is past_due or suspended under live billing only", () => {
+    expect(["past_due", "suspended"].map(status => paymentOpen({ liveBilling: true, status }))).toEqual([true, true]);
+    expect(["active", "cancelled", "manual_pending", "suspended_fixture"].some(status => paymentOpen({ liveBilling: true, status }))).toBe(false);
+    expect(paymentOpen({ liveBilling: false, status: "past_due" })).toBe(false);
+  });
+  it("reads „Zahlung offen“, then the live sentence and Legal's question 9 sentence", () => {
+    expect(billingStatus({ liveBilling: true, status: "past_due" })).toBe("Zahlung offen");
+    expect(billingStatus({ liveBilling: true, status: "suspended" })).toBe("Zahlung offen");
+    expect(PAYMENT_OPEN).toEqual(["Die letzte Zahlung ist fehlgeschlagen. Bitte prüfe deine Zahlungsdaten.", "Dein Programm läuft normal weiter. Bevor wir wegen offener Beiträge etwas sperren, sagen wir dir das 14 Tage vorher."]);
   });
 });

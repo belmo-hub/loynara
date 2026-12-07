@@ -7,7 +7,7 @@ export type BillingOverview = {
   invoices: Array<{ id: string; providerInvoiceId: string; status: string; amountMinor: number; currency: "EUR" | "MAD"; taxMinor: null; periodEnd: string; createdAt: string }>;
 };
 
-const LIVE_STATUS: Record<string, string> = { manual_pending: "Noch kein Abo", pending_checkout: "Zahlung noch nicht abgeschlossen", active: "Abo aktiv", past_due: "Zahlung fehlgeschlagen", suspended: "Abo ausgesetzt", cancelled: "Abo beendet" };
+const LIVE_STATUS: Record<string, string> = { manual_pending: "Noch kein Abo", pending_checkout: "Zahlung noch nicht abgeschlossen", active: "Abo aktiv", past_due: "Zahlung offen", suspended: "Zahlung offen", cancelled: "Abo beendet" };
 // Without live billing the states belong to the local payment test (development and preview only).
 const STATUS: Record<string, string> = { manual_pending: "Noch kein Abo", pending_checkout: "Lokaler Testvorgang offen", active_fixture: "Lokale Testperiode aktiv", grace_fixture: "Lokale Test-Nachfrist", suspended_fixture: "Lokale Testperiode ausgesetzt", cancelled: "Lokale Testperiode beendet" };
 
@@ -34,3 +34,8 @@ export const checkoutBandSub = (o: Pick<BillingOverview, "status" | "checkoutFir
     : "Zahlung, Rechnungen und Kündigung laufen über unseren Zahlungsanbieter Stripe.";
 /** The „Monatlich“ card's notice line, new Fassung only (its § 2 (3) has no first-month rule). */
 export const NOTICE_LINE = "Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.";
+
+/** A-M4: a failed or suspended payment (Product, 7 Nov: one state, „Zahlung offen“; suspended blocks nothing). */
+export const paymentOpen = (o: Pick<BillingOverview, "liveBilling" | "status">) => o.liveBilling && ["past_due", "suspended"].includes(o.status);
+/** Its notice on Abrechnung and Übersicht: the live sentence, then Legal's question 9 sentence (two paragraphs). */
+export const PAYMENT_OPEN = ["Die letzte Zahlung ist fehlgeschlagen. Bitte prüfe deine Zahlungsdaten.", "Dein Programm läuft normal weiter. Bevor wir wegen offener Beiträge etwas sperren, sagen wir dir das 14 Tage vorher."] as const;
