@@ -99,8 +99,11 @@ const bento = $('.bento');
 if (!reduce && bento.getBoundingClientRect().top > innerHeight) {
   for (const list of [[...bento.children], $$('.bars i')]) list.forEach((item, i) => (item as HTMLElement).style.setProperty('--i', String(i)));
   bento.classList.add('arrive');
-  const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { bento.classList.add('in'); seen.disconnect(); } }, { rootMargin: '0px 0px -15% 0px' });
-  seen.observe(bento);
+  // The tiles take the top of the grid; the bars sit lower, so they grow when they themselves come into view.
+  for (const [target, name] of [[bento, 'in'], [$('.bars'), 'grow']] as const) {
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { target.classList.add(name); seen.disconnect(); } }, { rootMargin: '0px 0px -15% 0px' });
+    seen.observe(target);
+  }
 }
 
 // Shop chips on phones.
