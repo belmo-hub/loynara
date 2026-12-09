@@ -45,7 +45,7 @@
 .start, .next { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
 @media (prefers-reduced-motion: reduce) { .start, .next { transition: none; } }
 /* The goal leads (9 Dec): the shop's reward as the page's largest words, the gift and a running Happy Hour under it. */
-.goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
+.goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; hyphens: auto; hyphenate-limit-chars: 12 5 5; overflow-wrap: anywhere; }
 /* The gift and the Happy Hour belong to the goal: 8 under it, 16 from the group to the card. */
 .top .start, .happy { margin-top: calc(var(--space-2) - var(--space-4)); }
 .happy { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 0; font-size: var(--text-16); font-weight: var(--weight-strong); line-height: 1.4; }
