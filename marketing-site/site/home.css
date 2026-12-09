@@ -164,7 +164,7 @@ p{text-wrap:pretty}
 /* After .tap: a narrower sign keeps a clear gap to the main button from 1024 to 1119 px. */
 @media (min-width:1024px) and (max-width:1119px){.tap{--plw:calc(var(--hero-pw) + 72px)}}
 .tap .pl b{color:#FCD9C8;font-weight:800}
-.tap .ring{position:absolute;left:50%;top:50%;width:calc(100% + 26px);height:calc(100% + 26px);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--stamp);pointer-events:none;animation:breathe 2.4s var(--ease-io) 3}
+.tap .ring{position:absolute;left:50%;top:50%;width:calc(100% + 26px);height:calc(100% + 26px);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--stamp);pointer-events:none;animation:breathe 2.4s var(--ease-io) 1}
 .tap.done .ring{animation:none;opacity:.55}
 .tap.flash .ring{animation:flash 520ms var(--ease)}
 @keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.95}50%{transform:translate(-50%,-50%) scale(1.1);opacity:.55}}
