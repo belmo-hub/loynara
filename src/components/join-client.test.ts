@@ -148,8 +148,8 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     expect(source.indexOf('<Reveal open={returning.state === "checking"}', page)).toBeGreaterThan(order[4]);
   });
   it("sizes the placeholder's card like the card it stands for, and speaks once when the card exists", async () => {
-    expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([140, 140, 184, 120, 120]);
-    expect([firstCardHeight(undefined, false), firstCardHeight({ programType: "points", rewardCost: 80 }, false)]).toEqual([108, 88]);
+    expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([188, 188, 256, 120, 120]);
+    expect([firstCardHeight(undefined, false), firstCardHeight({ programType: "points", rewardCost: 80 }, false)]).toEqual([156, 88]);
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("const cover = newPage && covered ? { main: placeholder } : undefined;");
     expect(source.match(/role="status">\{created \? /g)).toHaveLength(1);
@@ -196,13 +196,14 @@ describe("the Startbonus on the first page (ENG-207)", () => {
     const source = await read("src/components/join-client.tsx");
     expect(source.match(/setCredited\(/g)).toHaveLength(1);
     expect(source).toContain("const bonus = result.headStart ?? 0, still = matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n        setCredited(bonus);");
-    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />");
+    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal}>");
     // The rings stay through the card's press; the booked places take their place at the step and land with no delay.
     expect(source).toContain("const filled = landedBonus ? credited : 0;");
     expect(source).toContain("if (bonus > 0) { if (still) setLandedBonus(true); else setTimeout(() => setLandedBonus(true), FIRST_TAP_STEP_MS); }");
     expect(FIRST_TAP_STEP_MS).toBe(300);
     const css = await read("src/components/customer/first-page.module.css");
-    expect(css).toContain('.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border-color: var(--merchant-ink); }');
+    expect(css).toContain('.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border: 2px solid var(--merchant-ink); }');
+    expect(css).toContain('content: "+1"'); // shape and label carry the gift, not colour alone
     expect(css).not.toMatch(/data-promised[^{]*\{[^}]*(--color-stamp|background)/);
   });
   it("lands the booked places without a hole: no fade on this page, the second 40 ms after the first, none under reduced motion", async () => {
@@ -238,12 +239,14 @@ describe("the first page after a tag tap (9 Dec)", () => {
     expect(atCounterLine("points", 0)).toBe("Die ersten Punkte gibt es gleich an der Kasse.");
     expect(atCounterLine("points", 25)).toBe("Weitere Punkte gibt es gleich an der Kasse.");
   });
-  it("leads with the shop's reward and puts the Startbonus and a running Happy Hour above the card", async () => {
+  it("leads with the shop's reward, a running Happy Hour under it, and the Startbonus on the card", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
     const top = source.slice(source.indexOf("const top = newPage &&"), source.indexOf("<FirstCard program={program} label={t.cardPreview}"));
-    expect(source).toContain("`${withUnit(program.rewardCost, program.programType, \"de\")}, dann ${program.rewardTitle.replace(/[.!?]+$/, \"\")}`");
+    const card = source.slice(source.indexOf("<FirstCard program={program} label={t.cardPreview}"), source.indexOf("</FirstCard>"));
+    expect(source).toContain("<>{withUnit(program.rewardCost, program.programType, \"de\")}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, \"\")}</span></>");
     expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
-    expect(top).toContain("Zum Start bekommst du {withUnit(offer, program.programType, \"de\")} geschenkt.");
+    expect(top).not.toContain("geschenkt.");
+    expect(card).toContain("Zum Start bekommst du {withUnit(offer, program.programType, \"de\")} geschenkt.");
     expect(top).toContain("Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}");
     // Round 2: the counter line only for a new card, hidden until the returning check answered; the gift line goes once the card exists.
     expect(source).toContain("{fromTap && plain && <p className={first.next} data-wait={returning.state === \"checking\" || created || undefined}>");

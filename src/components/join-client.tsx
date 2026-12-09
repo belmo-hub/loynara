@@ -95,11 +95,13 @@ export const FIRST_TAP_STEP_MS = 300;
 /** ENG-207: the pill drops in this long after the answer, as the card comes back from its press; its 6 s start then. */
 export const FIRST_TAP_PILL_MS = 220;
 export const firstTapHold = (step: boolean, still: boolean, bonus = false) => still ? 400 : bonus ? 820 : step ? 220 : 400;
-/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, 32 px places 12 apart, 12, a 20 px footer, 16). */
+/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, places up to 56 px 12 apart, 12, a 20 px footer, 16). */
 export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost">, foot = true) {
   if (program?.programType === "points" || (program && program.rewardCost > STAMP_GRID_MAX)) return foot ? 120 : 88;
   const rows = program ? Math.ceil(program.rewardCost / stampColumns(program.rewardCost)) : 2;
-  return 16 + rows * 32 + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16;
+  // Places as on the card page: up to 56 px across a 326 px row (390 phone), 12 apart.
+  const place = Math.min(56, (326 - 12 * (stampColumns(program?.rewardCost ?? 8) - 1)) / stampColumns(program?.rewardCost ?? 8));
+  return Math.round(16 + rows * place + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16);
 }
 /** ENG-205: the new first page shows for German programmes while the flag is on; French keeps today's page (no French copy). */
 export const firstPage = (flag: boolean, locale: "de" | "fr") => flag && locale === "de";
@@ -246,7 +248,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
 
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
   const placeholder = <div className={first.placeholder}>
-    <div className={first.shop}><Skeleton width={48} height={48} radius="var(--radius-md)" /><div><Skeleton width="60%" height={25} /><Skeleton width="40%" height={21} /></div></div>
+    <div className={first.shop}><Skeleton width={40} height={40} radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
     {/* The reward headline's two lines (9 Dec); the card under it has no footer. */}
     <Skeleton width="85%" height={64} />
     <Skeleton height={firstCardHeight(program ?? undefined, false)} radius="var(--radius-xl)" />
@@ -259,7 +261,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   // Shown once the returning check has answered, and only on the plain join: a further card gets none.
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
   // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
-  const goal = program.rewardTitle ? `${withUnit(program.rewardCost, program.programType, "de")}, dann ${program.rewardTitle.replace(/[.!?]+$/, "")}` : null;
+  // The reward in the warm accent (the approved mock, 9 Dec): the one word that should pull.
+  const goal = program.rewardTitle ? <>{withUnit(program.rewardCost, program.programType, "de")}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, "")}</span></> : null;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
@@ -271,10 +274,12 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {/* The goal before the card (Pitch Coach and Knowledge System, 9 Dec): the shop's own reward, then the gift, then a Happy Hour that is running. */}
     {goal && <p className={first.goal}>{goal}</p>}
     {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so nothing below it moves. */}
-    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
-    {program.happyHourUntil && <p className={first.happy}><Clock size={20} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
+    {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
-    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
+    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal}>
+      {/* The gift on the object it fills (the approved mock): Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
+      {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={20} aria-hidden="true" />Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
+    </FirstCard>
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
