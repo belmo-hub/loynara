@@ -15,7 +15,9 @@ describe("Ergebnisse period pick", () => {
   });
   it("dims the kept figures", () => {
     const css = readFileSync(join(process.cwd(), "src/components/owner/owner.css"), "utf8");
-    expect(css).toContain(".ow-results[data-stale] :is(.ow-board, .ow-rows-section) { opacity: .45; }");
+    expect(css).toContain(".ow-results[data-stale] :is(.ow-board, .ow-rows-section):not([data-now] *) { opacity: .6; transition-delay: 300ms; }");
+    // Kundenbindung heute reads today, whatever the period: it is marked as such and never dims.
+    expect(page).toContain('<div style={{ display: "contents" }} data-now><Retention state={retention} reload={reloadRetention} /></div>');
   });
   it("lets useLoad keep a value across addresses only when asked", () => {
     const load = readFileSync(join(process.cwd(), "src/components/owner/use-load.ts"), "utf8");

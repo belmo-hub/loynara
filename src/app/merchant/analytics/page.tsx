@@ -88,7 +88,8 @@ export default function MerchantAnalyticsPage() {
             { key: "redeemed", icon: Gift, title: "Einlösungen", value: nf.format(r.rewards.redemptions) },
           ]} />
         </RowSection>
-        <Retention state={retention} reload={reloadRetention} />
+        {/* Today's figures, the same for every period: they never dim with a period pick (owner.css). */}
+        <div style={{ display: "contents" }} data-now><Retention state={retention} reload={reloadRetention} /></div>
         <RowSection title="Häufigste eingelöste Prämien">
           {r.rewards.topTitles.length
             ? <Rows rows={r.rewards.topTitles.map(item => ({ key: item.title, icon: Gift, title: item.title, value: nf.format(item.count) }))} />
