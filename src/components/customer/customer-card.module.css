@@ -236,12 +236,12 @@ section.ticket { container: ticket / inline-size; }
   /* Pop in (ENG-008): a stamp the booking just reached lands once, 90 ms apart (GuestMixCard marks it). */
   /* A ladder marker (data-reached) presses its disc in the ladder's own rule: its transform places it on the track. */
   /* The landing (founder, 9 Dec): the empty disc dips, the fill opens from its centre while it swells, squashes on impact
-     and settles; the check blurs in, one ring spreads, and a halo stays for a moment so the eye finds the new stamp.
+     and settles; the check fades in and one ring spreads.
      Impact is at 45 % of --land (288 ms), where it was before, so the card's press still meets it. */
   .mix [role="img"] > span[data-new]:not([data-reached]) {
     --land: calc(var(--dur-reward) * 4 / 3); --at: var(--land-stagger, 0ms);
     position: relative; isolation: isolate; background: color-mix(in oklab, var(--merchant-ink) 14%, transparent);
-    animation: land var(--land) linear var(--at) both, halo calc(var(--land) * 3) var(--ease-out) var(--at) both;
+    animation: land var(--land) linear var(--at) both;
   }
   .mix [role="img"] > span[data-new]:not([data-reached])::before,
   .mix [role="img"] > span[data-new]:not([data-reached])::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
@@ -259,16 +259,11 @@ section.ticket { container: ticket / inline-size; }
   100% { transform: scale(1); }
 }
 @keyframes land-fill { 0%, 18% { clip-path: circle(0% at 50% 50%); animation-timing-function: cubic-bezier(.3, .6, .3, 1); } 45%, 100% { clip-path: circle(71% at 50% 50%); } }
-@keyframes land-check { 0%, 30% { opacity: 0; filter: blur(4px); transform: scale(.5); } 62%, 100% { opacity: 1; filter: blur(0); transform: none; } }
+@keyframes land-check { 0%, 30% { opacity: 0; transform: scale(.5); } 62%, 100% { opacity: 1; transform: none; } }
 @keyframes land-ring { 0%, 32% { opacity: 0; transform: scale(1); } 33% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
-@keyframes halo {
-  0%, 15% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 28%, transparent); }
-  28%, 55% { box-shadow: 0 0 8px 3px color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 28%, transparent); }
-  100% { box-shadow: 0 0 8px 3px transparent; }
-}
-/* Forced colours: the new stamp is a CanvasText disc like every earned one; no ring, no halo. */
+/* Forced colours: the new stamp is a CanvasText disc like every earned one, with no ring. */
 @media (forced-colors: active) {
-  .mix [role="img"] > span[data-new]:not([data-reached]) { animation-name: land; }
+  .mix [role="img"] > span[data-new]:not([data-reached]) { background: transparent; }
   .mix [role="img"] > span[data-new]:not([data-reached])::before { background: CanvasText; }
   .mix [role="img"] > span[data-new]:not([data-reached])::after { content: none; }
 }

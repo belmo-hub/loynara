@@ -225,7 +225,7 @@ describe("the card page's parts (mocks 23–26, ENG-148)", () => {
     // Every part of the landing sits in the no-preference block, so reduced motion shows the earned stamp at once.
     const start = css.indexOf("Pop in (ENG-008)");
     const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", start), css.indexOf("@keyframes land {"));
-    for (const part of ["land var(--land)", "halo calc(", "land-fill var(--land)", "land-ring calc(", "land-check var(--land)"]) expect(block).toContain(part);
+    for (const part of ["land var(--land)", "land-fill var(--land)", "land-ring calc(", "land-check var(--land)"]) expect(block).toContain(part);
   });
   it("skips the goal-change crossfade for points: only the foot's words change (Design, 19 Nov §1.2)", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/customer/customer-card.tsx", "utf8");
