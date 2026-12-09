@@ -4,8 +4,8 @@ export const SITE = {
   appOrigin: 'https://app.getloynara.com',
   loginUrl: 'https://app.getloynara.com/login',
   supportEmail: 'support@getloynara.com',
-  /** Founder, 9 Dec 2026: per location, net; `year` is the yearly plan, `plate` the one-time charge for the first NFC plate. No discount or VAT statement is made. */
-  price: { amount: 39, year: 299, plate: 30, unit: 'Monat / Standort', note: 'Kunden und Karten kosten nichts extra.' },
+  /** Founder, 9 Dec 2026: per location, net; `year` is the yearly plan (the plate charge is PLATE_TEXT in claims.ts). No discount or VAT statement is made. */
+  price: { amount: 39, year: 299, unit: 'Monat / Standort', note: 'Kunden und Karten kosten nichts extra.' },
 } as const;
 
 export type IndustryKey = 'cafe' | 'barber' | 'friseur' | 'nagelstudio' | 'gastro' | 'autopflege' | 'fitness' | 'wellness';

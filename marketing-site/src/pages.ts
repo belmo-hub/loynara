@@ -4,7 +4,7 @@
  * Claims follow the same boundary as the home page: the entry claim follows the NFC gate in claims.ts, Apple Wallet on request, messages only as outlook,
  * example data labelled as such, no proof, results or availability that the product cannot show.
  */
-import { GATES, ENTRY_COPY as E, RECOVERY_COPY as R, TERMIN_COPY as T } from './claims.js';
+import { GATES, ENTRY_COPY as E, PLATE_TEXT, RECOVERY_COPY as R, TERMIN_COPY as T, VAT_LINE } from './claims.js';
 import { SITE } from './site.js';
 import { initialBrand, type BrandState } from './brand.js';
 import { cardHtml, statusFor } from './final-parts.js';
@@ -45,8 +45,8 @@ const refPair = (a: [string, string], f: [string, string], aBal: number) =>
 const ownerToday = (unit: string, rows: Array<[string, string, string]>) =>
   `<div class="owner-card"><p class="ov-meta">Kundenkarten · Beispieldaten</p><p class="ov-note">Pseudonyme Karten: Stand und letzter bestätigter Vorgang. Namen zeigt Loynara nicht.</p><ul class="people">${rows.map(([n, s, t]) => `<li><span class="avatar" aria-hidden="true">${n.slice(-1)}</span><b>${n}</b><small>${t}</small><span class="dots" role="img" aria-label="${s} von 10 ${unit}">${Array.from({ length: 10 }, (_, i) => `<i${i < Number(s) ? ' class="on"' : ''}></i>`).join('')}</span></li>`).join('')}</ul><p class="ov-note">Gezählt wird nur, was dein Team bestätigt hat – nicht dein gesamter Umsatz.</p></div>`;
 
-/** The one-time plate charge (founder, 9 Dec), under every plan price. */
-const plateLine = () => GATES.nfcAccepted ? `<p class="price-note">Dazu einmalig ${SITE.price.plate} € für die erste Plakette am Tresen.</p>` : '';
+/** The plate charge and the VAT line under every plan price (Legal, 10 Dec). */
+const plateLine = () => `<p class="price-note">${GATES.nfcAccepted ? `${PLATE_TEXT[0].toUpperCase()}${PLATE_TEXT.slice(1)}. ` : ''}${VAT_LINE}</p>`;
 
 const breakEven = (basket: number, what: string) => {
   const n = visitsToCoverFee(basket);

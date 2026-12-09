@@ -84,13 +84,13 @@ test('price, support address, login and app origin are the approved ones; the pr
   const src = ['../template.ts', '../src/home.ts', '../src/home-browser.ts', '../src/calc.ts'].map(f => readFileSync(resolve(import.meta.dirname, f), 'utf8')).join('\n');
   assert.ok(!/(?<![#\d,.])\b(?:39|49)\b(?![\d,.;])/.test(src), 'the fee is never hard-coded outside src/site.ts');
 });
-test('price and notice period: Legal\'s wording, no free month and no VAT line', () => {
+test('price and notice period: Legal\'s wording, no free month, one VAT line', () => {
   assert.doesNotMatch(text, /Einrichtungsgebühr/);
   assert.match(text, /Monatlich kündbar\. Es läuft Monat für Monat\. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\./);
-  assert.match(text, /39 € im Monat pro Standort\. Dazu kommen einmalig 30 € für die erste Plakette am Tresen\. Kunden, Karten und dein Team kosten nichts extra\. Es läuft Monat für Monat\. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\./);
+  assert.match(text, /39 € im Monat oder 299 € im Jahr pro Standort, zzgl\. 30 € einmalig für das NFC-Schild mit QR-Code\. Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\. Kunden, Karten und dein Team kosten nichts extra\. Es läuft Monat für Monat\. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\./);
   assert.doesNotMatch(text, /erste[rn]? Monat (?:ist )?gratis|Gratis-Monat|Monat gratis|Zahlungsdaten erst/i);
   assert.doesNotMatch(text, /unverbindlich|endet automatisch|sofort|ab Tag 1|jederzeit kündbar|ohne Risiko/i);
-  assert.doesNotMatch(text, /zzgl\.|inkl\.|MwSt|Umsatzsteuer|netto|brutto/i);
+  assert.doesNotMatch(text, /inkl\.|MwSt|brutto|Kleinunternehmer/i); // Legal (d), 10 Dec: one VAT line, true in every BILLING_VAT_MODE
 });
 test('no stale price, internal wording or old brand', () => {
   assert.doesNotMatch(text, /\b49\s*€|\b69\s*€|\b99\s*€|\b397\b|Rabatt|Jahresrabatt|nur noch|begrenzt|kostenlos|Testphase|Probemonat/i);

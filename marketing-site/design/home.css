@@ -385,6 +385,7 @@ section.block{padding:var(--section) 0 0}
 #preis:has(#billing-year:checked) .pstates>.ps+.ps,#preis:has(#billing-year:checked) .free .py{visibility:visible;opacity:1}
 .pcard .pyl{display:none;margin-top:8px;color:var(--muted);font-size:15px}#preis:has(#billing-year:checked) .pcard .pyl{display:block}
 .plate-fee{margin-top:12px;color:var(--muted);font-size:14px}
+#preis .vat{margin-top:16px;color:var(--muted);font-size:14px}
 @media (prefers-reduced-motion:reduce){.pstates>.ps,.billing label{transition:none}}
 @media (max-width:1023px){.price{grid-template-columns:minmax(0,1fr)}.pcard,.incl{padding:32px}}
 @media (max-width:420px){.pcard,.incl{padding:24px}.pcard .acts .btn,.close .acts .btn,.form .btn{white-space:normal;text-align:center;width:100%}}

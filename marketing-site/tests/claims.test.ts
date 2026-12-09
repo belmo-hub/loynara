@@ -114,13 +114,14 @@ test('the built site carries nothing of Termin while bookingLive is off (Design 
   for (const file of files) assert.doesNotMatch(readFileSync(file, 'utf8'), /59\s*€|Geld zurück|fuer-salons|price-pair|Termin \+ Treue/, file);
 });
 
-test('yearly plan: off until Legal writes its term; then one radio toggle, both prices in one cell, the saving as plain sums', () => {
-  assert.doesNotMatch(render('nfcAccepted,rcDeployed').home, /billing-year|im Jahr|Du sparst/);
-  const home = render('nfcAccepted,rcDeployed,bookingLive,yearlyTerm').home;
+test('yearly plan (Legal, founder Q-132): one radio toggle, both prices in one cell, the saving as plain sums, the term and the plate beside the price', () => {
+  const home = render('nfcAccepted,rcDeployed,bookingLive').home;
   assert.match(home, /<fieldset class="billing"><legend>Abrechnung<\/legend><label><input type="radio" name="billing" id="billing-month" checked>Monatlich<\/label><label><input type="radio" name="billing" id="billing-year">Jährlich<\/label><\/fieldset>/);
   assert.match(home, /<p class="amt">299 €<\/p><p class="per">Treue, im Jahr pro Standort<\/p><\/div><\/div><p class="pyl">entspricht 24,92 € im Monat\. Du sparst 169 € gegenüber monatlich\.<\/p>/);
   assert.match(home, /<p class="amt">449 €<\/p><p class="per">Termin \+ Treue, im Jahr pro Standort<\/p><\/div><\/div><p class="pyl">entspricht 37,42 € im Monat\. Du sparst 259 € gegenüber monatlich\.<\/p>/);
-  assert.match(home, /39 € pro Monat und Standort, oder 299 € im Jahr\./);
-  assert.match(home, /<div class="py"><b>Jährlich\.<\/b><span>Testlaufzeit\.<\/span><\/div>/);
-  assert.doesNotMatch(visible(home), /Monate? gratis|nur jetzt|Rabatt|ab 24,92/i);
+  assert.match(home, /<div class="py"><b>Ein Jahr Laufzeit, im Voraus bezahlt\.<\/b><span>Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst\. Wir erinnern dich vier Wochen vorher\.<\/span><\/div>/);
+  assert.equal((home.match(/<p class="plate-fee">Zzgl\. 30 € einmalig für das NFC-Schild mit QR-Code\.<\/p>/g) ?? []).length, 2, 'the plate beside both plans');
+  assert.match(visible(home), /39 € pro Monat und Standort oder 299 € im Jahr, zzgl\. 30 € einmalig für das NFC-Schild mit QR-Code\./);
+  assert.match(home, /<p class="fine vat">Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\.<\/p>/);
+  assert.doesNotMatch(visible(home), /Monate? gratis|nur jetzt|Rabatt|ab 24,92|zzgl\. MwSt/i);
 });

@@ -92,6 +92,8 @@ export const TERMIN_COPY = {
   notIncluded: 'Keine Online-Zahlung und keine Anzahlung, keine Warteliste, keine Gruppenkurse, kein Abgleich mit Google Kalender, Treatwell oder Fresha, keine SMS und kein WhatsApp, keine Serientermine.',
 } as const;
 
-/** The yearly plan's term sentence for the price card, Legal's wording (asked 10 Dec). Empty: the Monatlich / Jährlich toggle
- *  and every yearly price stay off the page, because a yearly price without its term would be an offer without conditions. */
-export const YEARLY_TERM = testOverride?.split(',').includes('yearlyTerm') ? 'Testlaufzeit.' : '';
+/** Legal, 10 Dec (founder Q-132: renewal option A, plate sold and required). A yearly price never stands without its term,
+ *  and the plate charge stands beside every price (§ 5a UWG); the VAT line stays true in every BILLING_VAT_MODE. */
+export const YEARLY_TERM = { head: 'Ein Jahr Laufzeit, im Voraus bezahlt.', text: 'Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst. Wir erinnern dich vier Wochen vorher.' };
+export const PLATE_TEXT = 'zzgl. 30 € einmalig für das NFC-Schild mit QR-Code';
+export const VAT_LINE = 'Alle Preise netto. Umsatzsteuer kommt hinzu, falls sie anfällt.';
