@@ -612,7 +612,7 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
    clear of the words, not a square box hugging them. */
 .ow-reward[data-campaign] { position: relative; }
 .owner-app .ow-reward[data-campaign]:focus-visible { outline: none; }
-.ow-reward[data-campaign]:focus-visible::after { content: ""; position: absolute; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); box-shadow: 0 0 0 2px var(--color-focus); pointer-events: none; }
+.ow-reward[data-campaign]:focus-visible::after { content: ""; position: absolute; inset: var(--space-1) calc(var(--space-2) * -1); border-radius: var(--radius-sm); box-shadow: 0 0 0 2px var(--color-focus); pointer-events: none; }
 .ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-fill); opacity: 0; pointer-events: none; animation: ow-changed 1200ms var(--ease-in-out); }
 @keyframes ow-changed { 0%, 35% { opacity: 1; } } /* held, then fades: ease-out alone left it almost gone by 400 ms */
 @media (prefers-reduced-motion: reduce) { .ow-reward[data-changed]::before { animation: none; } } /* not even one frame */

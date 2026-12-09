@@ -106,7 +106,7 @@ describe("focus after a row action", () => {
     expect(renderToStaticMarkup(createElement(CampaignsView))).toMatch(/<li class="ow-reward"[^>]*data-campaign="a" tabindex="-1" data-changed="true"/);
     const src = readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8");
     expect(src).toContain("if (!freshRow || (document.activeElement && document.activeElement !== document.body)) return;");
-    expect(readFileSync(join(__dirname, "owner.css"), "utf8")).toContain(".ow-reward[data-campaign]:focus-visible::after { content: \"\"; position: absolute; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm);");
+    expect(readFileSync(join(__dirname, "owner.css"), "utf8")).toContain(".ow-reward[data-campaign]:focus-visible::after { content: \"\"; position: absolute; inset: var(--space-1) calc(var(--space-2) * -1); border-radius: var(--radius-sm);");
   });
 });
 
