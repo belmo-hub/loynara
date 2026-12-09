@@ -1192,24 +1192,43 @@ div.ow-prog-row:active { transform: none; }
 /* The message preview (Design E, 10 Dec): a customer's locked iPhone on the board's green in both themes, cut off at the
    panel's foot, their Wallet card peeking in under the message. The frame is the stamp's dark ink in both themes. */
 .ow-phone-stage { padding: var(--space-3) var(--space-4) 0; overflow: hidden; background: color-mix(in oklab, var(--color-board), var(--color-bg) 82%); }
-.ow-phone { display: grid; justify-items: center; gap: var(--space-1); width: min(100%, 272px); margin-inline: auto; padding: var(--space-3) var(--space-3) 0; border: var(--space-2) solid var(--color-on-stamp); border-bottom: 0; border-radius: calc(var(--radius-xl) * 1.6) calc(var(--radius-xl) * 1.6) 0 0; background: var(--color-board); color: var(--color-on-board); }
+.ow-phone { display: grid; justify-items: center; gap: var(--space-1); width: min(100%, 272px); margin-inline: auto; padding: var(--space-3) var(--space-3) 0; border: var(--space-2) solid var(--color-on-stamp); border-bottom: 0; border-radius: calc(var(--radius-xl) * 1.6) calc(var(--radius-xl) * 1.6) 0 0; background: linear-gradient(color-mix(in oklab, var(--color-board), var(--color-on-board) 14%), var(--color-board) 70%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-on-board), transparent 86%); color: var(--color-on-board); }
 .ow-phone-island { width: 80px; height: 20px; border-radius: var(--radius-pill); background: var(--color-on-stamp); }
-.ow-phone-day { margin-top: var(--space-2); color: var(--color-on-board-muted); font-size: var(--text-14); font-weight: var(--weight-label); }
+.owner-app .ow-phone-day { margin-top: var(--space-2); color: color-mix(in oklab, var(--color-on-board), transparent 15%); font-size: var(--text-14); font-weight: var(--weight-label); }
 .ow-lock-time { font: 300 var(--display-num)/1 var(--font-sans); letter-spacing: -.02em; } /* display text: no tabular gap in 9:41; 300 because it draws the phone's lock-screen clock, not our type */
-.ow-lock-note { justify-self: stretch; display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, var(--color-surface), transparent 8%); color: var(--color-ink); font-size: var(--text-14); overflow-wrap: anywhere; transition: box-shadow var(--dur-ui) var(--ease-out); }
+.ow-lock-note { justify-self: stretch; display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, color-mix(in oklab, var(--color-surface), var(--color-on-board) 10%), transparent 6%); color: var(--color-ink); font-size: var(--text-14); overflow-wrap: anywhere; }
 .ow-lock-note > div { display: grid; flex: 1; gap: var(--space-1); min-width: 0; }
+.ow-lock-note p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .ow-lock-note b { display: flex; justify-content: space-between; gap: var(--space-3); }
 .ow-lock-note b span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ow-lock-note b span + span { flex: none; color: var(--color-ink-muted); font-weight: var(--weight-label); }
-/* The field below writes the notification: it is ringed while the owner types. */
-.ow-q:has(#wm-text:focus) .ow-lock-note { box-shadow: 0 0 0 2px var(--color-stamp); }
+/* The field below writes the notification: while the owner types it is ringed in the phone's white and shows a cursor. */
+.ow-q:has(#wm-text:focus) .ow-lock-note { box-shadow: 0 0 0 2px var(--color-on-board); }
+.ow-q:has(#wm-text:focus) .ow-lock-note p::after { content: ""; display: inline-block; width: 2px; height: 1.1em; vertical-align: -.15em; background: currentColor; animation: ow-caret 1s steps(1) infinite; }
+@keyframes ow-caret { 50% { opacity: 0; } }
 .ow-phone-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); overflow: hidden; }
 .ow-phone-icon img { width: 80%; height: 80%; object-fit: contain; }
 .ow-phone-icon svg { width: 100%; height: 100%; }
 .ow-phone-icon circle { fill: var(--color-stamp); }
 .ow-phone-icon path { fill: none; stroke: var(--color-on-stamp); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .ow-phone-card { justify-self: stretch; height: 48px; margin-top: var(--space-1); overflow: hidden; }
-.ow-phone-card .ow-pass { zoom: .68; max-width: none; box-shadow: none; }
+.ow-phone-card .ow-pass { zoom: .68; max-width: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-on-board), transparent 82%); }
+/* Motion (founder, 10 Dec: writing a message should feel pleasant): the phone rises into its panel, the message drops in
+   from the top as iOS shows a banner, then the card slides up into its slot. Focus on the field lifts the notification. */
+@keyframes ow-phone-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes ow-note-in { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
+@keyframes ow-card-peek { from { transform: translateY(100%); } }
+.ow-phone { animation: ow-phone-rise var(--dur-reward) var(--ease-drawer) backwards; }
+.ow-lock-note { animation: ow-note-in var(--dur-reward) var(--ease-drawer) 240ms backwards; }
+.ow-phone-card .ow-pass { animation: ow-card-peek var(--dur-reward) var(--ease-drawer) 400ms backwards; }
+.ow-lock-note b span + span { animation: ow-fade var(--dur-ui) var(--ease-out); }
+.ow-lock-note { transition: box-shadow var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out); }
+.ow-q:has(#wm-text:focus) .ow-lock-note { transform: translateY(-2px) scale(1.02); }
+@media (prefers-reduced-motion: reduce) {
+  .ow-phone, .ow-lock-note, .ow-phone-card .ow-pass, .ow-lock-note b span + span, .ow-q:has(#wm-text:focus) .ow-lock-note p::after { animation: none; }
+  .ow-lock-note { transition: none; }
+  .ow-q:has(#wm-text:focus) .ow-lock-note { transform: none; }
+}
 .ow-qnote { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ow-qnote > svg { flex: none; color: var(--color-warning); }
 .ow-qnote strong { display: block; font-size: var(--text-18); font-weight: var(--weight-strong); }

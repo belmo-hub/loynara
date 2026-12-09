@@ -149,7 +149,13 @@ describe("shop cap sentence (Marketing G16)", () => {
 
 describe("lock-screen preview time", () => {
   it("reads the shop's own clock, morning and evening", () => {
-    expect(lockScreenTime(new Date("2026-12-10T08:41:00Z"), "Europe/Berlin")).toEqual({ day: "Donnerstag, 10. Dezember", time: "9:41" });
-    expect(lockScreenTime(new Date("2026-12-10T20:40:00Z"), "Europe/Berlin")).toEqual({ day: "Donnerstag, 10. Dezember", time: "21:40" });
+    expect(lockScreenTime(new Date("2026-12-10T08:41:00Z"), "Europe/Berlin")).toEqual({ day: "Donnerstag, 10. Dezember", time: "9:41", quiet: false });
+    expect(lockScreenTime(new Date("2026-12-10T20:40:00Z"), "Europe/Berlin")).toEqual({ day: "Donnerstag, 10. Dezember", time: "21:40", quiet: true });
+  });
+
+  it("knows quiet hours at both edges, in the shop's zone", () => {
+    const at = (iso: string) => lockScreenTime(new Date(iso), "Europe/Berlin").quiet;
+    expect([at("2026-12-10T19:59:00Z"), at("2026-12-10T20:00:00Z"), at("2026-12-11T06:59:00Z"), at("2026-12-11T07:00:00Z")]).toEqual([false, true, true, false]);
+    expect([at("2026-12-10T20:30:00Z"), lockScreenTime(new Date("2026-12-10T20:30:00Z"), "Europe/Lisbon").quiet]).toEqual([true, false]);
   });
 });

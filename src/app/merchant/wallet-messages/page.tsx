@@ -58,9 +58,9 @@ function PassIcon({ brandColor, logo }: { brandColor: string; logo: string | nul
 
 /** The message on a customer's locked iPhone at the shop's time, their card in Wallet under it. While the owner types,
  *  the notification is ringed: the field below writes it. In quiet hours it shows when it will land. */
-function LockScreen({ shop, text, timeZone, quiet, card }: { shop: string; text: string; timeZone: string; quiet: boolean; card: PreviewData | null }) {
+function LockScreen({ shop, text, clock, card }: { shop: string; text: string; clock: ReturnType<typeof lockScreenTime>; card: PreviewData | null }) {
   const label = useId();
-  const { day, time } = lockScreenTime(new Date(useSyncExternalStore(minuteTick, thisMinute, () => 0) * 60_000), timeZone);
+  const { day, time, quiet } = clock;
   return (
     <div className="ow-qpanel ow-phone-stage" role="group" aria-labelledby={label}>
       <p id={label} className="ow-sr">So sieht es auf dem Sperrbildschirm aus</p>
@@ -70,7 +70,7 @@ function LockScreen({ shop, text, timeZone, quiet, card }: { shop: string; text:
         <span className="ow-lock-time" aria-hidden="true">{time}</span>
         <div className="ow-lock-note">
           <PassIcon brandColor={card?.brandColor ?? "var(--color-board)"} logo={card?.logoData ?? null} />
-          <div><b><span>{shop}</span><span>{quiet ? `ab ${WALLET_QUIET_HOURS.endHour}\u00a0Uhr` : "jetzt"}</span></b><p>{text || "Deine Nachricht"}</p></div>
+          <div><b><span>{shop}</span><span key={String(quiet)}>{quiet ? `ab ${WALLET_QUIET_HOURS.endHour}\u00a0Uhr` : "jetzt"}</span></b><p>{text || "Deine Nachricht"}</p></div>
         </div>
         {card && <div className="ow-phone-card" aria-hidden="true"><ApplePass data={card} /></div>}
       </div>
@@ -87,6 +87,8 @@ export default function WalletMessagesPage() {
   // The preview's card; the page does not wait for it, and without it the lock screen shows the message alone.
   const [brand] = useLoad<Brand>(me?.role === "owner" && slug ? `/api/merchant/program/brand?programSlug=${encodeURIComponent(slug)}` : null);
   const [program] = useLoad<PublicProgram>(me?.role === "owner" && slug ? `/api/program/${encodeURIComponent(slug)}` : null);
+  // One minute clock for the lock screen, the lead and the button: a page left open past 21:00 turns quiet with it.
+  const minute = useSyncExternalStore(minuteTick, thisMinute, () => 0);
   const [text, setText] = useState(() => { try { return localStorage.getItem(DRAFT) ?? ""; } catch { return ""; } });
   const review = useReview<"confirm">();
   const [agreed, setAgreed] = useState(false);
@@ -128,13 +130,16 @@ export default function WalletMessagesPage() {
     </Frame>
   );
 
+  // The server's quietNow decides until the clock has ticked on the client; the server still holds any send in quiet hours.
+  const clock = minute ? lockScreenTime(new Date(minute * 60_000), d.timezone) : { ...lockScreenTime(new Date(0), d.timezone), quiet: d.quietNow };
+  const quietNow = clock.quiet;
   const checked = checkMessageText(text);
   // Finding 17 (Design, 22 Nov): „Weiter“ stays pressable for a text that is not ready; the press shows why.
   const inlineError = (text.trim() || pressed) && !checked.ok ? checked.error : "";
   const capped = d.remaining === 0, empty = d.reach === 0;
-  const canContinue = checked.ok && !capped && !empty && !d.quietNow;
+  const canContinue = checked.ok && !capped && !empty && !quietNow;
   // Capped, quiet hours and no reach are states their notice explains: those keep the button disabled.
-  const blocked = capped || empty || d.quietNow;
+  const blocked = capped || empty || quietNow;
 
   async function send() {
     if (busy) return;
@@ -179,17 +184,17 @@ export default function WalletMessagesPage() {
   // Happy Hour books only purchase-amount points (loyalty.ts): other shops get the first sentence alone.
   const happyHour = me.programType === "points" && me.earningMode === "purchase";
   return (<>
-    <Frame back={toActions} title={question} lead={d.quietNow ? QUIET_HOURS_REFUSAL : free}>
+    <Frame back={toActions} title={question} lead={quietNow ? QUIET_HOURS_REFUSAL : free}>
       <div className="ow-q">
         {error && <Notice tone="danger" role="alert">{error} Dein Text ist noch da.</Notice>}
         {d.history.some(row => row.warn) && <Notice tone="warn" role="status">Nach einer deiner letzten Nachrichten haben ungewöhnlich viele Kundinnen und Kunden ihre Karte aus der Wallet entfernt. Schreibe seltener.</Notice>}
         {capped && <Notice tone="warn">{shopCapText(d.nextAllowedAt ? germanWhen(new Date(d.nextAllowedAt), d.timezone) : undefined)}</Notice>}
         {empty && <Notice tone="info">Noch kann niemand deine Nachrichten bekommen. Deine Kundinnen und Kunden stimmen auf ihrer Karte zu, wenn sie sie in Apple Wallet haben. Tipp für die Kasse: „Leg dir die Karte in die Wallet und schalte Nachrichten ein, dann sagen wir dir Bescheid, wenn&apos;s was gibt.“</Notice>}
-        <LockScreen shop={d.shopName} text={text} timeZone={d.timezone} quiet={d.quietNow} card={card} />
+        <LockScreen shop={d.shopName} text={text} clock={clock} card={card} />
         <div className="ow-qpanel ow-field">
           <label htmlFor="wm-text">Deine Nachricht</label>
           <textarea id="wm-text" className="ow-textarea" rows={3} maxLength={MESSAGE_MAX} value={text} disabled={capped} aria-invalid={inlineError ? true : undefined} aria-describedby="wm-hint wm-error" onChange={event => edit(event.target.value)} />
-          <p id="wm-hint" className="ow-qcount"><span>Konkret, für heute, mit deinem eigenen Angebot.</span><span className="ow-num">{Array.from(text).length}/{MESSAGE_MAX}</span></p>
+          <p id="wm-hint" className="ow-qcount"><span>Konkret, für heute, mit deinem Angebot.</span><span className="ow-num">{Array.from(text).length}/{MESSAGE_MAX}</span></p>
           <FieldError id="wm-error">{inlineError}</FieldError>
         </div>
         {needsActionHint(text) && <Notice tone="warn">{ACTION_HINT}{happyHour && <> <Link className="ow-link" href="/merchant/program/happy-hour?von=aktionen">Happy Hour einstellen</Link></>}</Notice>}
