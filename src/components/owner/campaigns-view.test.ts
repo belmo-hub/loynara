@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -77,5 +79,19 @@ describe("campaign builder rejects invalid audience thresholds before API calls"
   ])("allows valid selected audiences and ignores inactive fields: %j", patch => {
     expect(buttonMarkup(builderMarkup(patch), "Weiter")).not.toContain('disabled=""');
     expect(buttonMarkup(builderMarkup(patch, 2), "Entwurf speichern")).not.toContain('disabled=""');
+  });
+});
+
+describe("the row an action just changed (O3)", () => {
+  it("marks only that row, and the mark fades once over 1.2 s", () => {
+    const row = (id: string) => ({ id, title: `Synthetic ${id}`, subject: "Subject", status: "scheduled", audienceCount: 0, queuedCount: 0, scheduledAt: null });
+    state.campaigns = [row("a"), row("b")];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, "b"];
+    const html = renderToStaticMarkup(createElement(CampaignsView));
+    expect(html.match(/data-changed="true"/g)).toHaveLength(1);
+    expect(html.indexOf('data-changed="true"')).toBeGreaterThan(html.indexOf("Synthetic a"));
+    const css = readFileSync(join(__dirname, "owner.css"), "utf8");
+    expect(css).toMatch(/\.ow-reward\[data-changed\]::before \{[^}]*animation: ow-changed 1200ms [^;}]*;[^}]*\}/);
+    expect(css).toMatch(/@keyframes ow-changed \{ 0%, 35% \{ opacity: 1; \} \}/);
   });
 });

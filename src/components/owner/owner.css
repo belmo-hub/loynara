@@ -604,6 +604,12 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-rewards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .ow-reward { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--color-line); flex-wrap: wrap; }
 .ow-reward:first-child { border-top: 0; }
+/* Change blindness (O3, motion map 9 Dec): the row an action just changed is tinted, then fades out within 1.2 s. The
+   global reduced-motion rule ends it at once there. The tint bleeds 8 past the row's edges behind its content, so
+   neither the text nor the rule above moves. */
+.ow-reward[data-changed] { position: relative; isolation: isolate; }
+.ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-action-soft); opacity: 0; pointer-events: none; animation: ow-changed 1200ms ease-in-out; }
+@keyframes ow-changed { 0%, 35% { opacity: 1; } } /* held, then fades: ease-out alone left it almost gone by 400 ms */
 .ow-reward-head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; flex: 1 1 260px; }
 .ow-reward-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
 .ow-reward-main > strong { font-size: var(--text-16); }
