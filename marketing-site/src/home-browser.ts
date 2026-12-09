@@ -19,7 +19,7 @@ const goal = (have: number) => have < STAMPS ? `Noch ${STAMPS - have} Stempel bi
 /** Restarts a CSS animation that is tied to a class. */
 function replay(element: HTMLElement, name: string) { element.classList.remove(name); void element.offsetWidth; element.classList.add(name); }
 /** Number ticker: inside its .tk box (CSS) a rising value rolls in from below, a falling one from above; with reduced
- *  motion it just changes. */
+ *  motion it just changes. Duration and curve are --t-ui and --ease. */
 const amount = (text: string) => Number(text.replace(/[^\d−]/g, '').replace('−', '-'));
 function roll(element: HTMLElement, text: string) {
   const old = element.textContent ?? '';
@@ -31,13 +31,14 @@ function roll(element: HTMLElement, text: string) {
 }
 // Every tap answers at once and books its own stamp, so a quick second tap is never swallowed.
 tap.addEventListener('click', () => {
+  tap.classList.add('done'); replay(tap, 'flash');
   if (stamps + queued >= STAMPS) {
-    if (queued) return; // the last stamp is still landing
+    // A full card starts over only once its last stamp and the reward press have played.
+    if (queued || heroCard.getAnimations({ subtree: true }).length) return;
     stamps = 3; heroCount.textContent = '3'; $('#heroGoal').textContent = goal(3);
     heroStamps.forEach((stamp, i) => { stamp.classList.remove('pop'); stamp.classList.toggle('on', i < 3); });
   }
   queued++;
-  tap.classList.add('done'); replay(tap, 'flash');
   banner.classList.add('show'); clearTimeout(hideBanner);
   setTimeout(land, 420);
 });
