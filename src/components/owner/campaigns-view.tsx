@@ -116,6 +116,13 @@ export function CampaignsView() {
     const timer = window.setTimeout(() => setToast(""), 4000);
     return () => window.clearTimeout(timer);
   }, [toast]);
+  // The button an action came from is disabled while it runs and may be gone after (a cancelled row has no „Abbrechen“),
+  // so focus falls to the page. Once the fresh row is in, focus lands on it, unless the owner has moved on.
+  const freshRow = changed && list.state === "ok" && list.at > changed.at ? changed.id : null;
+  useEffect(() => {
+    if (!freshRow || (document.activeElement && document.activeElement !== document.body)) return;
+    document.querySelector<HTMLElement>(`[data-campaign="${CSS.escape(freshRow)}"]`)?.focus({ preventScroll: true });
+  }, [freshRow]);
   useDirtyGuard("campaign-builder", Boolean(builder) && dirty);
 
   const unit = me.programType === "points" ? "Punkte" : "Stempel";
@@ -231,7 +238,7 @@ export function CampaignsView() {
           {list.state === "ok" && list.data.campaigns.length === 0 && <EmptyState level={3} icon={<OwnerIcon name="megaphone" size={24} />} title="Noch keine Kampagne.">Wähle oben ein Ziel. Daraus entsteht ein Entwurf, den du in Ruhe anpasst.</EmptyState>}
           {list.state === "ok" && list.data.campaigns.length > 0 && (
             <ul className="ow-rewards">{list.data.campaigns.map(campaign => (
-              <li key={campaign.id} className="ow-reward" style={{ alignItems: "flex-start" }} data-changed={(campaign.id === changed?.id && list.at > changed.at) || undefined} onAnimationEnd={event => { if (event.animationName === "ow-changed") setChanged(null); }}>
+              <li key={campaign.id} className="ow-reward" style={{ alignItems: "flex-start" }} data-campaign={campaign.id} tabIndex={-1} data-changed={campaign.id === freshRow || undefined} onAnimationEnd={event => { if (event.animationName === "ow-changed") setChanged(null); }}>
                 <div className="ow-reward-main ow-campaign-main"><strong>{campaign.title}</strong><span className="ow-muted">{campaign.subject}</span>{campaign.audienceDefinition && <span className="ow-hint">{audienceSentence(editorFrom({ ...campaign, body: "", audienceDefinition: campaign.audienceDefinition }), unit)}</span>}<span className="ow-hint">{campaign.status === "draft" ? "Noch nicht geplant, nichts versendet." : <>Zielgruppe bei Planung: {campaign.audienceCount}</>}{campaign.status !== "draft" && <> · eingereiht: {campaign.queuedCount} · Termin: {campaign.scheduledAt ? germanDate(campaign.scheduledAt, "feed") : "nicht geplant"}</>}</span>
                   {campaign.blockedReason && <span className="ow-error">{blockedLine(campaign.blockedReason)}</span>}
                   {campaign.status === "paused" && mode !== "disabled" && <div className="ow-row ow-mt-2"><label className="ow-sr" htmlFor={`w-${campaign.id}`}>Neuer Termin</label><input id={`w-${campaign.id}`} className="ow-input" style={{ maxWidth: 240 }} type="datetime-local" value={when[campaign.id] ?? ""} onChange={event => setWhen(current => ({ ...current, [campaign.id]: event.target.value }))} /><button type="button" className="ow-btn ow-btn--primary ow-btn--sm" disabled={busy || senderMissing || !when[campaign.id]} onClick={() => void act(campaign.id, "schedule")}>Erneut planen</button></div>}
