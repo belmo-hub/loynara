@@ -13,6 +13,12 @@ const ICONS: Record<IconName, LucideIcon> = {
   menu: Menu, close: X, check: Check, plus: Plus, minus: Minus, till: ScanLine, alert: TriangleAlert, info: Info, phone: Smartphone, eye: Eye, pencil: Pencil, calendar: CalendarDays,
 };
 
+/** A button's label and its busy label in one place: both are laid out, so the button keeps the wider one's width and
+ *  never jumps when a request starts or ends; the two crossfade, and the busy one carries a spinner. */
+export function BusyLabel({ busy, label, busyLabel }: { busy: boolean; label: ReactNode; busyLabel: ReactNode }) {
+  return <span className="ow-busy" data-busy={busy || undefined}><span aria-hidden={busy || undefined}>{label}</span><span aria-hidden={!busy || undefined}><span className="ow-spinner" aria-hidden="true" />{busyLabel}</span></span>;
+}
+
 export function OwnerIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   const Icon = ICONS[name];
   return <Icon size={size} aria-hidden="true" focusable="false" />;

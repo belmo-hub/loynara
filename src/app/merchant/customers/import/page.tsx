@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { type ChangeEvent, type FormEvent, useState } from "react";
 import { postJson } from "@/components/client-api";
 import { useOwner } from "@/components/owner/owner-context";
-import { ErrorNotice, LoadingBlock, MoreInfo, Notice, PageHead } from "@/components/owner/owner-ui";
+import { ErrorNotice, LoadingBlock, MoreInfo, Notice, PageHead, BusyLabel } from "@/components/owner/owner-ui";
 import { useLoad } from "@/components/owner/use-load";
 import { FieldError } from "@/components/owner/question-form";
 import { useFormCheck } from "@/components/ui/form-check";
@@ -66,7 +66,7 @@ export default function ImportPreviewPage() {
           <div className="ow-field"><label htmlFor="im-file">CSV-Datei auswählen</label><input id="im-file" className="ow-input" type="file" accept=".csv,text/csv" onChange={event => void chooseFile(event)} /></div>
           <div className="ow-field"><label htmlFor="im-csv">CSV-Inhalt</label><textarea id="im-csv" {...form.aria("im-csv")} className="ow-textarea" value={csv} onChange={event => { setCsv(event.target.value); setPreview(null); }} rows={7} spellCheck={false} required style={{ fontFamily: "var(--font-mono)", fontSize: "var(--text-16)" }} /><FieldError id="im-csv-error">{form.error("im-csv") ?? ""}</FieldError></div>
           <div className="ow-grid-2">{fields.map(field => <div className="ow-field" key={field.key}><label htmlFor={`im-${field.key}`}>{field.label}</label><input id={`im-${field.key}`} className="ow-input" value={mapping[field.key] ?? ""} onChange={event => setMapping(current => ({ ...current, [field.key]: event.target.value }))} placeholder={field.required ? "Pflichtfeld" : "Leer lassen, falls nicht vorhanden"} required={field.required} /></div>)}</div>
-          <div><button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}>{busy ? "Wird geprüft …" : "Vorschau prüfen"}</button></div>
+          <div><button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}><BusyLabel busy={busy} label="Vorschau prüfen" busyLabel="Wird geprüft …" /></button></div>
           {error && <ErrorNotice message={error} />}
         </form>
         {preview && (

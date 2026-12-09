@@ -747,6 +747,13 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 /* Busy: the row's icon turns into a spinner once the action has waited 300 ms (passkey-rows.tsx sets it then). */
 .ow-spinner { width: 20px; height: 20px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: ow-spin 700ms linear infinite; }
 @keyframes ow-spin { to { transform: rotate(360deg); } }
+/* Busy label (BusyLabel): the label and the busy label share one cell, so the button keeps its width; they crossfade with a
+   short blur, and the spinner turns only while busy. */
+.ow-busy { display: inline-grid; justify-items: center; }
+.ow-busy > span { grid-area: 1 / 1; display: inline-flex; align-items: center; gap: var(--space-2); transition: opacity var(--dur-ui) var(--ease-out), filter var(--dur-ui) var(--ease-out); }
+.ow-busy[data-busy] > span:first-child, .ow-busy:not([data-busy]) > span:last-child { opacity: 0; filter: blur(4px); }
+.ow-busy .ow-spinner { width: 1em; height: 1em; }
+.ow-busy:not([data-busy]) .ow-spinner { animation-play-state: paused; }
 @media (prefers-reduced-motion: reduce) { .ow-spinner { animation-duration: 2s !important; animation-iteration-count: infinite !important; } }
 /* Row add and remove (Design R3, 23 Nov): a row added in place opens by its height (0fr → 1fr) and fades in over
    --dur-ui; a removed one fades over --dur-press while its height closes over 160 ms. Instant under reduced motion. */

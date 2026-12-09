@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { apiJson, type PublicProgram } from "@/components/client-api";
 import { useOwner } from "@/components/owner/owner-context";
-import { ErrorNotice, germanDate, LoadingBlock, Notice, PageHead } from "@/components/owner/owner-ui";
+import { ErrorNotice, germanDate, LoadingBlock, Notice, PageHead, BusyLabel } from "@/components/owner/owner-ui";
 import { useLoad } from "@/components/owner/use-load";
 import { FieldError } from "@/components/owner/question-form";
 import { useFormCheck } from "@/components/ui/form-check";
@@ -70,7 +70,7 @@ export default function MerchantAudiencesPage() {
               <div className="ow-field"><label htmlFor="au-rem">Höchstens so viele {unit} bis zur Prämie</label><input id="au-rem" {...fields.aria("au-rem")} className="ow-input" type="number" min="1" max="100000" required value={maxRemaining} onChange={event => change(setMaxRemaining)(event.target.value)} /><FieldError id="au-rem-error">{fields.error("au-rem") ?? ""}</FieldError></div>
               <div className="ow-field"><label htmlFor="au-reward">Prämie</label><select id="au-reward" className="ow-select" value={rewardId} onChange={event => change(setRewardId)(event.target.value)}><option value="">Beliebige aktive Prämie</option>{program.data.rewards.map(reward => <option key={reward.id} value={reward.rewardId}>{reward.title} · {reward.cost}</option>)}</select></div>
             </>}
-            <div><button className="ow-btn ow-btn--primary" type="submit" disabled={previewing} aria-busy={previewing}>{previewing ? "Berechne …" : "Anzahl berechnen"}</button></div>
+            <div><button className="ow-btn ow-btn--primary" type="submit" disabled={previewing} aria-busy={previewing}><BusyLabel busy={previewing} label="Anzahl berechnen" busyLabel="Berechne …" /></button></div>
           </form>
           <section className="ow-card ow-stack" aria-live="polite" aria-labelledby="au-result">
             <h2 id="au-result">Passende Karten</h2>
