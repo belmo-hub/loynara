@@ -8,7 +8,7 @@ import { JOIN_CONSENT_TEXT_VERSION, joinConsentText } from "@/lib/wallet-message
 import { DEMO_JOIN_PRIVACY, demoJoinLine } from "@/lib/demo-texts";
 import { changeLines } from "@/lib/change-lines";
 import { happyHourEnd } from "@/lib/happy-hour";
-import { keepUnits, withUnit } from "@/lib/units";
+import { keepUnits, unitWord, withUnit } from "@/lib/units";
 import { consentLines } from "./card-wallet-messages";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "./client-api";
 import { CalendarClock, Clock, Gift, TriangleAlert } from "lucide-react";
@@ -100,7 +100,9 @@ export const firstTapHold = (step: boolean, still: boolean, bonus = false) => st
 export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards" | "headStart">>, foot = true) {
   const bonus = program?.headStart ?? 0, cost = foot || !program ? program?.rewardCost ?? 8 : leadReward(program, bonus).cost;
   const others = foot ? 0 : Math.max((program?.rewards?.length ?? 0) - 1, 0);
-  const extra = (bonus > 0 && !foot ? 32 : 0) + (others > 0 ? 20 + 24 * others - 4 : 0);
+  // shortcut: a character count guesses when the line of what is left wraps (about 44 fit at 390 px); measure it if titles vary more.
+  const left = bonus > 0 && !foot ? `Noch ${cost - bonus} ${unitWord(cost - bonus, program?.programType ?? "stamp", "de")}, dann ${leadReward(program!, bonus).title}` : "";
+  const extra = (left ? (left.length > 44 ? 52 : 32) : 0) + (others > 0 ? 20 + 24 * others - 4 : 0);
   if (program?.programType === "points" || cost > STAMP_GRID_MAX) return (foot ? 120 : 74) + extra;
   const rows = Math.ceil(cost / stampColumns(cost));
   // Places as on the card page: up to 56 px across a 326 px row (390 phone), 12 apart.
@@ -272,9 +274,14 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
   // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
   // The reward in the warm accent (the approved mock, 9 Dec): the one word that should pull.
-  // The nearest reward leads; read from the programme, not from the returning check, so the words never swap.
+  // The nearest reward leads, read from the programme. The Startbonus headline waits for the returning check, like the gift line.
   const lead = leadReward(program, program.headStart ?? 0);
-  const goal = lead.title ? <>{keepUnits(withUnit(lead.cost, program.programType, "de"))}, dann <span className={first.reward}>{lead.title.replace(/[.!?]+$/, "")}</span></> : null;
+  const leadTitle = lead.title.replace(/[.!?]+$/, "");
+  // With a Startbonus at sign-up the headline says the guest starts with it (the approved mock's case 2, founder 9 Dec:
+  // the gift is there on day one, not after the first reward); a full sentence, so it keeps its stop (G-M4).
+  const goal = !lead.title ? null : offer > 0
+    ? <>Du startest mit {keepUnits(`${offer} von ${withUnit(lead.cost, program.programType, "de", "dat")}`)}.</>
+    : <>{keepUnits(withUnit(lead.cost, program.programType, "de"))}, dann <span className={first.reward}>{leadTitle}</span></>;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
@@ -285,12 +292,12 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     </div>
     {/* The gift leads, as in the approved mock's case 2: Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
     {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.</p>}
-    {goal && <p className={first.goal}>{goal}</p>}
+    {goal && <p className={first.goal} data-wait={(offer > 0 && !offerShown) || undefined}>{goal}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
     <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} lead={goal ? lead : undefined}
       more={goal ? [...(program.rewards ?? [])].filter(item => !(item.title === lead.title && item.cost === lead.cost)).sort((a, b) => a.cost - b.cost) : undefined}>
       {/* What is left once the gift is on the card, said as the remaining part (Knowledge System: the smaller number moves). Marketing confirms. */}
-      {offer > 0 && <p className={first.left} data-wait={!offerShown || created || undefined}>Mit dem Startbonus fehlen dir noch {keepUnits(withUnit(lead.cost - offer, program.programType, "de"))}.</p>}
+      {offer > 0 && <p className={first.left} data-wait={!offerShown || created || undefined}>Noch {keepUnits(withUnit(lead.cost - offer, program.programType, "de"))}, dann <strong>{leadTitle}</strong></p>}
     </FirstCard>
     {/* A running Happy Hour sits with the progress it speeds up. */}
     {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}

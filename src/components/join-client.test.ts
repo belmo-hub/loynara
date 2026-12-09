@@ -151,7 +151,8 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([188, 188, 256, 120, 120]);
     expect([firstCardHeight(undefined, false), firstCardHeight({ programType: "points", rewardCost: 80 }, false)]).toEqual([156, 74]);
     const pizzeria = { programType: "points" as const, rewardTitle: "Pizza gratis", rewardCost: 100, headStart: 7, rewards: [{ id: "a", rewardId: "a", title: "Pizza gratis", cost: 100, sortOrder: 0 }, { id: "b", rewardId: "b", title: "Cola gratis", cost: 30, sortOrder: 1 }] };
-    expect([firstCardHeight(pizzeria, false), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false)]).toEqual([146, 188]);
+    const barber = { programType: "stamp" as const, rewardTitle: "Haarschnitt mit Bartpflege gratis", rewardCost: 10, headStart: 2 };
+    expect([firstCardHeight(pizzeria, false), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false), firstCardHeight(barber, false)]).toEqual([146, 188, 207]);
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("const cover = newPage && covered ? { main: placeholder } : undefined;");
     expect(source.match(/role="status">\{created \? /g)).toHaveLength(1);
@@ -244,12 +245,15 @@ describe("the first page after a tag tap (9 Dec)", () => {
   it("leads with the Startbonus line, then the nearest reward, the card and a running Happy Hour under it", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
     const top = source.slice(source.indexOf("const top = newPage &&"), source.indexOf("<FirstCard program={program} label={t.cardPreview}"));
-    expect(source).toContain("<>{keepUnits(withUnit(lead.cost, program.programType, \"de\"))}, dann <span className={first.reward}>{lead.title.replace(/[.!?]+$/, \"\")}</span></>");
+    expect(source).toContain("<>{keepUnits(withUnit(lead.cost, program.programType, \"de\"))}, dann <span className={first.reward}>{leadTitle}</span></>");
     expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
     expect(top).toContain("Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, \"de\"))} geschenkt.");
-    expect(top.indexOf("geschenkt.")).toBeLessThan(top.indexOf("<p className={first.goal}>"));
+    expect(top.indexOf("geschenkt.")).toBeLessThan(top.indexOf("<p className={first.goal} data-wait"));
     expect(source.indexOf("Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}")).toBeGreaterThan(source.indexOf("</FirstCard>"));
-    expect(source).toContain("Mit dem Startbonus fehlen dir noch {keepUnits(withUnit(lead.cost - offer, program.programType, \"de\"))}.");
+    expect(source).toContain("Noch {keepUnits(withUnit(lead.cost - offer, program.programType, \"de\"))}, dann <strong>{leadTitle}</strong>");
+    // The Startbonus headline waits for the returning check, so a guest without one is never told they start with it.
+    expect(source).toContain("<p className={first.goal} data-wait={(offer > 0 && !offerShown) || undefined}>{goal}</p>");
+    expect(source).toContain("<>Du startest mit {keepUnits(`${offer} von ${withUnit(lead.cost, program.programType, \"de\", \"dat\")}`)}.</>");
     // Round 2: the counter line only for a new card, hidden until the returning check answered; the gift line goes once the card exists.
     expect(source).toContain("{fromTap && plain && <p className={first.next} data-wait={returning.state === \"checking\" || created || undefined}>");
     expect(source).toContain("data-wait={!offerShown || created || undefined}");
@@ -259,7 +263,7 @@ describe("the first page after a tag tap (9 Dec)", () => {
     expect(source).toContain('{line.split("\\n\\n").map((part, at) => <p key={at}>{part}</p>)}');
     expect(source.indexOf("{iphone && <ol className={styles.steps}>")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
     const css = (await import("node:fs")).readFileSync("src/components/customer/first-page.module.css", "utf8");
-    expect(css).toContain(".start[data-wait], .next[data-wait], .left[data-wait] { opacity: 0; visibility: hidden; }");
+    expect(css).toContain(".start[data-wait], .next[data-wait], .left[data-wait], .goal[data-wait] { opacity: 0; visibility: hidden; }");
   });
 });
 
