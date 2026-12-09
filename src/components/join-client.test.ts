@@ -149,6 +149,7 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
   });
   it("sizes the placeholder's card like the card it stands for, and speaks once when the card exists", async () => {
     expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([140, 140, 184, 120, 120]);
+    expect([firstCardHeight(undefined, false), firstCardHeight({ programType: "points", rewardCost: 80 }, false)]).toEqual([108, 88]);
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("const cover = newPage && covered ? { main: placeholder } : undefined;");
     expect(source.match(/role="status">\{created \? /g)).toHaveLength(1);
@@ -243,6 +244,14 @@ describe("the first page after a tag tap (9 Dec)", () => {
     expect(source).toContain("`${withUnit(program.rewardCost, program.programType, \"de\")}, dann ${program.rewardTitle.replace(/[.!?]+$/, \"\")}`");
     expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
     expect(top).toContain("Zum Start bekommst du {withUnit(offer, program.programType, \"de\")} geschenkt.");
-    expect(top).toContain("Doppelte Punkte bis {program.happyHourUntil === \"24:00\" ? \"Mitternacht\" : program.happyHourUntil}");
+    expect(top).toContain("Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}");
+    // Round 2: the counter line only for a new card, hidden until the returning check answered; the gift line goes once the card exists.
+    expect(source).toContain("{fromTap && plain && <p className={first.next} data-wait={returning.state === \"checking\" || created || undefined}>");
+    expect(source).toContain("data-wait={!offerShown || created || undefined}");
+    expect(source).toContain('sessionStorage.getItem("loynara_tap_slug") === slug');
+    // The iPhone steps list sits under the button, so the button stays in the first screen.
+    expect(source.indexOf("{iphone && <ol className={styles.steps}>")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
+    const css = (await import("node:fs")).readFileSync("src/components/customer/first-page.module.css", "utf8");
+    expect(css).toContain(".start[data-wait], .next[data-wait] { opacity: 0; visibility: hidden; }");
   });
 });

@@ -40,14 +40,15 @@
 @keyframes first-land { 0% { transform: scale(1.3) rotate(var(--r)); } 60% { transform: scale(.94) rotate(var(--r)); } 100% { transform: scale(1) rotate(var(--r)); } }
 .bonus { font-weight: var(--weight-label); }
 .start { margin: 0; font-size: var(--text-18); font-weight: var(--weight-strong); line-height: 1.3; color: var(--color-ink); text-wrap: balance; }
-.start[data-wait], .next[data-wait] { opacity: 0; }
-.start, .next { transition: opacity var(--dur-ui) var(--ease-out); }
+/* Hidden lines keep their place and leave the accessibility tree, so a gift that may not come is never announced. */
+.start[data-wait], .next[data-wait] { opacity: 0; visibility: hidden; }
+.start, .next { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
 @media (prefers-reduced-motion: reduce) { .start, .next { transition: none; } }
 /* The goal leads (9 Dec): the shop's reward as the page's largest words, the gift and a running Happy Hour under it. */
 .goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -0.01em; text-wrap: balance; overflow-wrap: anywhere; }
 /* The gift and the Happy Hour belong to the goal: 8 under it, 16 from the group to the card. */
 .top .start, .happy { margin-top: calc(var(--space-2) - var(--space-4)); }
-.happy { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-16); font-weight: var(--weight-strong); line-height: 1.4; }
+.happy { display: flex; align-items: center; gap: var(--space-2); margin-bottom: 0; font-size: var(--text-16); font-weight: var(--weight-strong); line-height: 1.4; }
 .happy svg { flex: none; }
 .next { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); text-wrap: pretty; }
 

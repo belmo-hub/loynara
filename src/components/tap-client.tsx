@@ -22,6 +22,7 @@ const STATES_WITH_CARD_NUMBER: ReadonlyArray<TapState> = ["pending_staff", "conf
 
 const POLL_MS = 4000;
 export const TAP_RETURN_KEY = "loynara_tap_return";
+export const TAP_SLUG_KEY = "loynara_tap_slug";
 const TAP_URL = /^\/tap\/[A-Za-z0-9_-]{24}\?e=[a-fA-F0-9]{32}&c=[a-fA-F0-9]{16}$/;
 
 /** What the customer is told for each state of the same tap. Reloading never produces an error for a request that exists. */
@@ -163,7 +164,8 @@ export function TapClient({ refId, firstTap = false }: { refId: string; firstTap
   useEffect(() => {
     const here = `${window.location.pathname}${window.location.search}`;
     if ((raw === "needs_enrollment" || selectionRequired) && TAP_URL.test(here)) sessionStorage.setItem(TAP_RETURN_KEY, here);
-    if (toJoin && preview) router.replace(`/join/${encodeURIComponent(preview.programSlug)}`);
+    // The shop it was for, so another shop's page in this tab never claims this tap (join-client reads both).
+    if (toJoin && preview) { sessionStorage.setItem(TAP_SLUG_KEY, preview.programSlug); router.replace(`/join/${encodeURIComponent(preview.programSlug)}`); }
   }, [raw, selectionRequired, toJoin, preview, router]);
 
   const points = preview?.programType === "points";

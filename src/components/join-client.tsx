@@ -7,6 +7,7 @@ import { signUpRules } from "@/lib/card-extras";
 import { JOIN_CONSENT_TEXT_VERSION, joinConsentText } from "@/lib/wallet-message-rules";
 import { DEMO_JOIN_PRIVACY, demoJoinLine } from "@/lib/demo-texts";
 import { changeLines } from "@/lib/change-lines";
+import { happyHourEnd } from "@/lib/happy-hour";
 import { withUnit } from "@/lib/units";
 import { consentLines } from "./card-wallet-messages";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "./client-api";
@@ -95,10 +96,10 @@ export const FIRST_TAP_STEP_MS = 300;
 export const FIRST_TAP_PILL_MS = 220;
 export const firstTapHold = (step: boolean, still: boolean, bonus = false) => still ? 400 : bonus ? 820 : step ? 220 : 400;
 /** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, 32 px places 12 apart, 12, a 20 px footer, 16). */
-export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost">) {
-  if (program?.programType === "points" || (program && program.rewardCost > STAMP_GRID_MAX)) return 120;
+export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost">, foot = true) {
+  if (program?.programType === "points" || (program && program.rewardCost > STAMP_GRID_MAX)) return foot ? 120 : 88;
   const rows = program ? Math.ceil(program.rewardCost / stampColumns(program.rewardCost)) : 2;
-  return 16 + rows * 32 + (rows - 1) * 12 + 12 + 20 + 16;
+  return 16 + rows * 32 + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16;
 }
 /** ENG-205: the new first page shows for German programmes while the flag is on; French keeps today's page (no French copy). */
 export const firstPage = (flag: boolean, locale: "de" | "fr") => flag && locale === "de";
@@ -111,7 +112,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const router = useRouter();
   // A tag tap that found no card stored its path. Read once on mount (the page shows its placeholder until the
   // programme loads), so the submit clearing it does not take the line away mid-page.
-  const [fromTap] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("loynara_tap_return") !== null);
+  const [fromTap] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("loynara_tap_return") !== null && sessionStorage.getItem("loynara_tap_slug") === slug);
   const [program, setProgram] = useState<PublicProgram | null>(null);
   const [loading, setLoading] = useState(true);
   const [returning, setReturning] = useState<Returning>({ state: "checking" });
@@ -246,7 +247,9 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
   const placeholder = <div className={first.placeholder}>
     <div className={first.shop}><Skeleton width={48} height={48} radius="var(--radius-md)" /><div><Skeleton width="60%" height={25} /><Skeleton width="40%" height={21} /></div></div>
-    <Skeleton height={firstCardHeight(program ?? undefined)} radius="var(--radius-xl)" />
+    {/* The reward headline's two lines (9 Dec); the card under it has no footer. */}
+    <Skeleton width="85%" height={64} />
+    <Skeleton height={firstCardHeight(program ?? undefined, false)} radius="var(--radius-xl)" />
   </div>;
   const cover = newPage && covered ? { main: placeholder } : undefined;
   if (loading && firstTap) return <CustomerShell locale="de"><div aria-busy="true"><span className={first.wait} role="status">{t.loadingTitle}</span>{placeholder}</div></CustomerShell>;
@@ -268,12 +271,12 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {/* The goal before the card (Pitch Coach and Knowledge System, 9 Dec): the shop's own reward, then the gift, then a Happy Hour that is running. */}
     {goal && <p className={first.goal}>{goal}</p>}
     {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so nothing below it moves. */}
-    {offer > 0 && <p className={first.start} data-wait={!offerShown || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
-    {program.happyHourUntil && <p className={first.happy}><Clock size={20} aria-hidden="true" />Doppelte Punkte bis {program.happyHourUntil === "24:00" ? "Mitternacht" : program.happyHourUntil}</p>}
+    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
+    {program.happyHourUntil && <p className={first.happy}><Clock size={20} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
     <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
     {/* Only after a tag tap: the stamp it is for comes at the counter once the card exists. */}
-    {fromTap && <p className={first.next} data-wait={(offer > 0 && !offerShown) || undefined}>{atCounterLine(program.programType, offer)}</p>}
+    {fromTap && plain && <p className={first.next} data-wait={returning.state === "checking" || created || undefined}>{atCounterLine(program.programType, offer)}</p>}
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
@@ -340,10 +343,6 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {top}
     {createdLine}
     <div className={first.blocks} data-leaving={created || undefined}>
-      {iphone && <ol className={styles.steps}>
-        <li><span aria-hidden="true">1</span><p><strong>Karte erstellen</strong>Ohne App und ohne Konto</p></li>
-        <li><span aria-hidden="true">2</span><p><strong>In Apple Wallet legen</strong>Dann ist sie bei deinen Karten</p></li>
-      </ol>}
       {program.rewards?.length > 1 && <ul className={styles.rewardList} aria-label="Weitere Prämien">{program.rewards.slice(1).map(item => <li key={item.id}><strong>{item.title}</strong><span>{withUnit(item.cost, program.programType, "de")}</span></li>)}</ul>}
       <div className={first.rules}>{rulesBlock}{referralLines}</div>
       {errorLine("rules")}
@@ -358,6 +357,11 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         {/* Below the button: when the check resolves, nothing under the thumb moves. */}
         <Reveal open={returning.state === "checking"} gap="var(--space-4)"><p className={styles.muted}>{t.checking}</p></Reveal>
       </form>
+      {/* Below the button (9 Dec): what happens after it, so the button stays in the first screen on an iPhone. */}
+      {iphone && <ol className={styles.steps}>
+        <li><span aria-hidden="true">1</span><p><strong>Karte erstellen</strong>Ohne App und ohne Konto</p></li>
+        <li><span aria-hidden="true">2</span><p><strong>In Apple Wallet legen</strong>Dann ist sie bei deinen Karten</p></li>
+      </ol>}
       <p className={`${styles.link} ${first.recover}`}><span className={styles.muted}>Du hast schon eine Karte?</span> <Link href="/recover">Karte wiederfinden</Link></p>
     </div>
   </CustomerShell>;
