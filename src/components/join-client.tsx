@@ -8,7 +8,7 @@ import { JOIN_CONSENT_TEXT_VERSION, joinConsentText } from "@/lib/wallet-message
 import { DEMO_JOIN_PRIVACY, demoJoinLine } from "@/lib/demo-texts";
 import { changeLines } from "@/lib/change-lines";
 import { happyHourEnd } from "@/lib/happy-hour";
-import { withUnit } from "@/lib/units";
+import { keepUnits, withUnit } from "@/lib/units";
 import { consentLines } from "./card-wallet-messages";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "./client-api";
 import { CalendarClock, Clock, Gift, TriangleAlert } from "lucide-react";
@@ -262,7 +262,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
   // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
   // The reward in the warm accent (the approved mock, 9 Dec): the one word that should pull.
-  const goal = program.rewardTitle ? <>{withUnit(program.rewardCost, program.programType, "de")}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, "")}</span></> : null;
+  const goal = program.rewardTitle ? <>{keepUnits(withUnit(program.rewardCost, program.programType, "de"))}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, "")}</span></> : null;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
@@ -272,7 +272,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       <div><h1 className={first.name}>{program.businessName}</h1>{program.locationName !== program.businessName && <p className={first.location}>{program.locationName}</p>}</div>
     </div>
     {/* The gift leads, as in the approved mock's case 2: Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
-    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
+    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.</p>}
     {goal && <p className={first.goal}>{goal}</p>}
     {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}

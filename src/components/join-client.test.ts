@@ -188,7 +188,7 @@ describe("the Startbonus on the first page (ENG-207)", () => {
   it("promises only what the server said this button gives, on the plain join, after the returning check", async () => {
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain('const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";');
-    expect(source).toContain('Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.');
+    expect(source).toContain('Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.');
     // The join sends the promised amount, so a changed setting is refused as stale instead of breaking the promise.
     expect(source).toContain("...(plain && program?.headStart ? { headStart: program.headStart } : {}),");
   });
@@ -242,9 +242,9 @@ describe("the first page after a tag tap (9 Dec)", () => {
   it("leads with the Startbonus chip, then the shop's reward and a running Happy Hour", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
     const top = source.slice(source.indexOf("const top = newPage &&"), source.indexOf("<FirstCard program={program} label={t.cardPreview}"));
-    expect(source).toContain("<>{withUnit(program.rewardCost, program.programType, \"de\")}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, \"\")}</span></>");
+    expect(source).toContain("<>{keepUnits(withUnit(program.rewardCost, program.programType, \"de\"))}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, \"\")}</span></>");
     expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
-    expect(top).toContain("Zum Start bekommst du {withUnit(offer, program.programType, \"de\")} geschenkt.");
+    expect(top).toContain("Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, \"de\"))} geschenkt.");
     expect(top.indexOf("geschenkt.")).toBeLessThan(top.indexOf("<p className={first.goal}>"));
     expect(top).toContain("Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}");
     // Round 2: the counter line only for a new card, hidden until the returning check answered; the gift line goes once the card exists.
