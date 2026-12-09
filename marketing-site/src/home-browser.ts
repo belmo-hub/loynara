@@ -94,6 +94,7 @@ showBar();
 const chips = $$('.chips button');
 chips.forEach(chip => chip.addEventListener('click', () => {
   chips.forEach(other => other.setAttribute('aria-pressed', String(other === chip)));
+  $('.shops').classList.add('picked');
   $$('.shop').forEach(shop => shop.classList.toggle('show', shop.dataset.shop === chip.dataset.shop));
 }));
 
