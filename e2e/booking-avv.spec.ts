@@ -19,7 +19,7 @@ if (process.env.E2E_BASE_URL) test.use({ baseURL: process.env.E2E_BASE_URL });
 
 const ADDENDUM = "Mit „Annehmen“ ergänzt du deinen unterschriebenen Vertrag mit Loynara um Termin\u00a0+\u00a0Treue.";
 /** Legal 7 Dec (legal-ops/2026-12-07-a-h2-paper-addendum.md): the paper shop's whole dialog body, word for word. */
-const PAPER_BODY = `Annehmen kostet nichts.69\u00a0€ statt 49\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten §\u00a01 Abs.\u00a06 und §\u00a03 Abs.\u00a01 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; §\u00a00 Abs.\u00a02 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
+const PAPER_BODY = `Annehmen kostet nichts.59\u00a0€ statt 39\u00a0€ je Standort und Monat, nur für Standorte mit Termin\u00a0+\u00a0Treue.${ADDENDUM} Dafür gelten §\u00a01 Abs.\u00a06 und §\u00a03 Abs.\u00a01 und 5 der Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}; §\u00a00 Abs.\u00a02 gilt dafür nicht. Sonst bleibt dein Vertrag, wie er ist.`
   + "Loynara schaltet Termin\u00a0+\u00a0Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis."
   + `Der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}, ersetzt den unterschriebenen; sein Hauptvertrag ist dein unterschriebener Vertrag mit dieser Ergänzung. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`;
 
@@ -44,8 +44,8 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 1280, height: 800 
   await row.click();
   const dialog = page.getByRole("dialog", { name: /^Verträge für Termin\s\+\sTreue annehmen\?$/ });
   // Legal § 5: the price before the button, both documents linked.
-  await expect(dialog.getByText("69 € statt 49 € je Standort und Monat, nur für Standorte mit Termin + Treue.", { exact: true })).toBeVisible();
-  await expect(dialog).toContainText(`Annehmen kostet nichts.69 € statt 49 € je Standort und Monat, nur für Standorte mit Termin + Treue.Loynara schaltet Termin + Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}, und der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`);
+  await expect(dialog.getByText("59 € statt 39 € je Standort und Monat, nur für Standorte mit Termin + Treue.", { exact: true })).toBeVisible();
+  await expect(dialog).toContainText(`Annehmen kostet nichts.59 € statt 39 € je Standort und Monat, nur für Standorte mit Termin + Treue.Loynara schaltet Termin + Treue nur auf deinen Wunsch für einzelne Standorte ein; erst ab dann gilt dort der neue Preis. Es gelten die Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}, und der Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}. Mit Online-Terminen verarbeitet Loynara für dich auch Namen und Telefonnummern deiner Kundschaft.`);
   await expect(dialog.getByRole("link", { name: `Vertragsbedingungen, Fassung vom ${OWNER_TERMS.stand}` })).toHaveAttribute("href", "/vertragsbedingungen");
   await expect(dialog.getByRole("link", { name: `Vertrag zur Auftragsverarbeitung, Fassung vom ${OWNER_AVV.stand}` })).toHaveAttribute("href", "/avv");
   // A-H2: an online shop's contract is the click itself; only a paper-contract shop reads the addendum sentence.

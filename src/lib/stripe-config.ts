@@ -8,8 +8,8 @@ import { isProductionDeployment } from "./pilot-policy";
  * database CHECK still allows the retired second plan code, which nothing writes any more.
  */
 export const PLANS = {
-  list: { priceMinor: 4900, priceEnv: "STRIPE_PRICE_LIST", label: "Listenpreis" },
-  termin: { priceMinor: 6900, priceEnv: "STRIPE_PRICE_TERMIN", label: "Termin + Treue" },
+  list: { priceMinor: 3900, priceEnv: "STRIPE_PRICE_LIST", label: "Listenpreis" },
+  termin: { priceMinor: 5900, priceEnv: "STRIPE_PRICE_TERMIN", label: "Termin + Treue" },
 } as const;
 /** The plan a subscription stores; „termin“ is a per-location price, never a plan code. */
 export type PlanCode = "list";
