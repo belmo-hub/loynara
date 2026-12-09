@@ -178,7 +178,7 @@ export function CampaignsView() {
       reloadList();
       if (detail?.campaign.id === id) setDetail(await apiJson<Detail>(`/api/merchant/campaigns/${encodeURIComponent(id)}`));
       if (action === "schedule") setBuilder(null);
-      setChanged({ id, at: Date.now() });
+      setChanged({ id, at: list.state === "ok" ? list.at : 0 }); // the read before the action: the tint waits for a newer one
       setMessage(action === "schedule" ? "Termin gespeichert. Der aktuelle Status steht in der Liste." : action === "pause" ? "Kampagne pausiert." : "Kampagne abgebrochen.");
     } catch (cause) { setError(reason(cause)); }
     finally { setBusy(false); }
