@@ -200,3 +200,20 @@
   .page .sug, .help, .line.line > button[data-link] { transition: none; }
   .page .sug:active, .help:active, .line.line > button[data-link]:active { transform: none; }
 }
+
+/* Scroll snap (O4, founder 9 Dec): below 600 the figures stand side by side as tiles inside their panel, a sideways row
+   that snaps a tile to the panel's inset with the next one peeking; the week note stays over them. The figure leads each
+   tile (in a row it stands at the end); tiles are split by a hairline as the rows were. Snapping is not motion, so
+   reduced motion keeps it. */
+@media (max-width: 599px) {
+  .page .facts.facts { display: grid; grid-auto-flow: column; grid-auto-columns: max(8rem, calc((100% - 2.25rem) / 2)); grid-template-rows: auto 1fr; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+  .page .facts.facts::-webkit-scrollbar { display: none; }
+  .page .facts.facts > .factsNote { position: sticky; left: 0; grid-row: 1; grid-column: 1 / span 2; }
+  .page .facts.facts > :is([data-fact], [data-sk]) { grid-row: 2; margin: 0; scroll-snap-align: start; }
+  .page .facts.facts > :is([data-fact], [data-sk]) > :first-child { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "num chev" "text text"; align-content: start; gap: var(--space-1) var(--space-2); height: 100%; padding: var(--space-3) var(--space-3) var(--space-4) 0; border-top: 0; }
+  .page .facts.facts > :is([data-fact], [data-sk]) + :is([data-fact], [data-sk]) { padding-left: 0; }
+  .page .facts.facts > :is([data-fact], [data-sk]) + :is([data-fact], [data-sk]) > :first-child { padding-left: var(--space-3); border-left: 1px solid var(--color-line); }
+  .page .facts.facts :is(.num, [data-num]) { grid-area: num; order: 0; }
+  .page .facts.facts [data-fact] > :first-child > :nth-child(2), .page .facts.facts [data-sk] > :first-child > :first-child { grid-area: text; }
+  .page .facts.facts [data-fact] svg { grid-area: chev; align-self: center; }
+}

@@ -359,6 +359,14 @@ describe("Übersicht direction D (ENG-085)", () => {
     expect(forced).toMatch(/\.bar\[data-lit\], \.legend i\[data-lit\] \{ background: CanvasText; \}/);
   });
 
+  it("below 600 the figures are a sideways row of tiles that snap, with the week note held over them (O4)", () => {
+    const css = readFileSync(join(__dirname, "overview.module.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
+    const phone = css.match(/@media \(max-width: 599px\) \{\n  \.page \.facts\.facts \{([^]*?)\n\}/)?.[0] ?? "";
+    expect(phone).toMatch(/\.page \.facts\.facts \{[^}]*grid-auto-flow: column;[^}]*overflow-x: auto;[^}]*scroll-snap-type: x mandatory;/);
+    expect(phone).toMatch(/:is\(\[data-fact\], \[data-sk\]\) \{ grid-row: 2;[^}]*scroll-snap-align: start; \}/);
+    expect(phone).toMatch(/> \.factsNote \{ position: sticky; left: 0;/);
+  });
+
   it("leaves the invite link and Tresenschild to Kunden (ENG-122a)", () => {
     expect(render()).not.toContain("Kunden einladen");
   });
