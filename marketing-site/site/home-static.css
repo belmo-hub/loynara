@@ -1,5 +1,5 @@
   html{scroll-behavior:auto}
-  .tap .ring,.cashier .ok:after,.st.pop,.card.press{animation:none!important}
+  .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .scene{height:auto}
   .stage{position:relative;height:auto;background:none!important;overflow:visible}
   .stage>.wrap{display:block;height:auto}

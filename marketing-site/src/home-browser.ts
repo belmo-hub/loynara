@@ -18,11 +18,15 @@ let stamps = 3, queued = 0, hideBanner: ReturnType<typeof setTimeout> | undefine
 const goal = (have: number) => have < STAMPS ? `Noch ${STAMPS - have} Stempel bis zu deiner Prämie:` : 'Deine Prämie ist bereit:';
 /** Restarts a CSS animation that is tied to a class. */
 function replay(element: HTMLElement, name: string) { element.classList.remove(name); void element.offsetWidth; element.classList.add(name); }
-/** Number ticker: the new value rolls in from below inside its .tk box (CSS); with reduced motion it just changes. */
+/** Number ticker: inside its .tk box (CSS) a rising value rolls in from below, a falling one from above; with reduced
+ *  motion it just changes. */
+const amount = (text: string) => Number(text.replace(/[^\d−]/g, '').replace('−', '-'));
 function roll(element: HTMLElement, text: string) {
-  if (element.textContent === text) return;
+  const old = element.textContent ?? '';
+  if (old === text) return;
   element.textContent = text;
-  if (!reduce) element.animate({ transform: ['translateY(100%)', 'none'] }, { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+  const from = amount(text) < amount(old) ? '-100%' : '100%';
+  if (!reduce) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
 }
 // Every tap answers at once and books its own stamp, so a quick second tap is never swallowed.
 tap.addEventListener('click', () => {
