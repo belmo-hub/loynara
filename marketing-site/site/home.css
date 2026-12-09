@@ -393,6 +393,8 @@ section.block{padding:var(--section) 0 0}
   .faq{interpolate-size:allow-keywords}
   .faq details::details-content{height:0;opacity:0;overflow:clip;transition:height var(--t-ui) var(--ease),opacity var(--t-ui) var(--ease),content-visibility var(--t-ui) allow-discrete}
   .faq details[open]::details-content{height:auto;opacity:1}
+  /* No motion on keyboard actions (DESIGN.md): an answer opened from the keyboard is there at once. */
+  .faq details:has(summary:focus-visible)::details-content{transition:none}
 }
 .faq details p{padding:0 0 24px;max-width:62ch;color:var(--ink-2)}
 
