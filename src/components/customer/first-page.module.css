@@ -41,9 +41,8 @@
 .card .stamps li[data-new] + li[data-new] { animation-delay: 40ms; }
 @keyframes first-land { 0% { transform: scale(1.3) rotate(var(--r)); } 60% { transform: scale(.94) rotate(var(--r)); } 100% { transform: scale(1) rotate(var(--r)); } }
 .bonus { font-weight: var(--weight-label); }
-/* On the card: the gift in the card's ink, one line with its icon. */
-.start { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); color: var(--merchant-ink); text-wrap: balance; }
-.start svg { flex: none; }
+/* The gift leads, 8 above the goal (the approved mock, case 2): Legal's whole sentence fits one line on a 390 phone without a chip's padding, so no box. */
+.start { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 calc(var(--space-2) - var(--space-4)); font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); color: var(--color-ink); text-wrap: pretty; }
 /* Hidden lines keep their place and leave the accessibility tree, so a gift that may not come is never announced. */
 .start[data-wait], .next[data-wait] { opacity: 0; visibility: hidden; }
 .start, .next { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
@@ -51,9 +50,9 @@
 /* The goal leads (9 Dec): the shop's reward as the page's largest words, the gift and a running Happy Hour under it. */
 .goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; hyphens: auto; hyphenate-limit-chars: 12 5 5; overflow-wrap: anywhere; }
 .reward { color: var(--color-accent-text); }
-/* A running Happy Hour: a quiet chip 8 under the goal. */
-.happy { display: inline-flex; justify-self: start; align-items: center; gap: var(--space-1); margin: calc(var(--space-2) - var(--space-4)) 0 0; padding: var(--space-1) 10px; border-radius: var(--radius-pill); background: var(--color-surface); font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
-.happy svg { flex: none; }
+/* A running Happy Hour: the same kind of line as the gift, 8 under the goal. */
+.happy { display: flex; align-items: center; gap: var(--space-2); margin: calc(var(--space-2) - var(--space-4)) 0 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
+.happy svg, .start svg { flex: none; color: var(--color-accent-text); }
 /* The counter line belongs to the button: 8 under it. */
 .form > .next { margin-top: calc(var(--space-2) - var(--space-4)); }
 .next { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); text-wrap: pretty; }
@@ -89,8 +88,8 @@
 .form > [role="alert"] { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 .terms:has(+ [role="alert"]) { margin-bottom: 0; }
 .form a, .rules a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
-/* The terms sentence belongs to the button: 8 above it. */
-.terms { margin-bottom: calc(var(--space-2) - var(--space-4)); }
+/* The terms sentence belongs to the button: 12 above it, so its last link is not a near miss for a hurried thumb. */
+.terms { margin-bottom: calc(var(--space-3) - var(--space-4)); }
 .terms p { font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); }
 /* The optional message tick below the button: no box, a small heading. */
 .blocks .tick > div { padding-block: 0; border: 0; }

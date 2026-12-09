@@ -271,15 +271,12 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       <span className={first.tile} aria-hidden="true">{Array.from(program.businessName)[0]}</span>
       <div><h1 className={first.name}>{program.businessName}</h1>{program.locationName !== program.businessName && <p className={first.location}>{program.locationName}</p>}</div>
     </div>
-    {/* The goal before the card (Pitch Coach and Knowledge System, 9 Dec): the shop's own reward, then the gift, then a Happy Hour that is running. */}
+    {/* The gift leads, as in the approved mock's case 2: Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
+    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
     {goal && <p className={first.goal}>{goal}</p>}
-    {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so nothing below it moves. */}
     {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
-    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal}>
-      {/* The gift on the object it fills (the approved mock): Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
-      {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={20} aria-hidden="true" />Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
-    </FirstCard>
+    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
