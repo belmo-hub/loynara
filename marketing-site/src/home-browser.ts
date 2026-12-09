@@ -109,14 +109,15 @@ function calc(announce: boolean) {
   visits.setAttribute('aria-valuetext', `${k} Käufe`); basket.setAttribute('aria-valuetext', `${w} €`); gain.setAttribute('aria-valuetext', `${z} %`);
   const result = wholeEuros(compute({ visits: k, basket: w, days: 26, gain: z }, SITE.price.amount));
   const additional = euro(result.additional), net = signedEuro(result.net);
-  // A dragged slider moves the figures with the finger; a step (keys, a tap on the track) rolls them in.
-  if (dragging) { $('#res').textContent = additional; $('#net').textContent = net; }
+  // A tap on a slider's track rolls the figures in; a drag or a key moves them at once (no motion on keyboard actions).
+  if (instant) { $('#res').textContent = additional; $('#net').textContent = net; }
   else { roll($('#res'), additional); roll($('#net'), net); }
   if (announce) $('#calcSay').textContent = `Zusätzlicher Monatsumsatz im Beispiel: ${additional}, nach Gebühr ${net}.`;
 }
-let dragging = false;
-$('#calcForm').addEventListener('pointermove', event => { dragging = event.buttons > 0; });
-addEventListener('pointerup', () => { dragging = false; });
+let instant = false;
+$('#calcForm').addEventListener('keydown', () => { instant = true; });
+$('#calcForm').addEventListener('pointerdown', () => { instant = false; });
+$('#calcForm').addEventListener('pointermove', event => { instant = event.buttons > 0; });
 $('#calcForm').addEventListener('input', () => calc(false));
 $('#calcForm').addEventListener('change', () => calc(true));
 
