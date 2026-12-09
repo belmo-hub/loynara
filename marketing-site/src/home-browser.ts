@@ -20,6 +20,7 @@ const goal = (have: number) => have < STAMPS ? `Noch ${STAMPS - have} Stempel bi
 function replay(element: HTMLElement, name: string) { element.classList.remove(name); void element.offsetWidth; element.classList.add(name); }
 /** Number ticker: inside its .tk box (CSS) a rising value rolls in from below, a falling one from above; with reduced
  *  motion it just changes. Duration and curve are --t-ui and --ease. */
+const tokens = getComputedStyle(document.documentElement), tUi = parseFloat(tokens.getPropertyValue('--t-ui')), ease = tokens.getPropertyValue('--ease').trim();
 const amount = (text: string) => Number(text.replace(/[^\d−]/g, '').replace('−', '-'));
 function roll(element: HTMLElement, text: string) {
   const old = element.textContent ?? '';
@@ -27,7 +28,7 @@ function roll(element: HTMLElement, text: string) {
   element.textContent = text;
   const from = amount(text) < amount(old) ? '-100%' : '100%';
   // While one roll runs (a held arrow key), later values just change, so the figure never shivers.
-  if (!reduce && !element.getAnimations().length) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: 220, easing: 'cubic-bezier(.23,1,.32,1)' });
+  if (!reduce && !element.getAnimations().length) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: tUi, easing: ease });
 }
 // Every tap answers at once and books its own stamp, so a quick second tap is never swallowed.
 tap.addEventListener('click', () => {

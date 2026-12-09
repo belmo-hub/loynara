@@ -79,7 +79,7 @@ p{text-wrap:pretty}
   .nav,.login{display:none}.menu{display:block}.top .wrap{height:68px;gap:12px}.long{display:none}.short{display:inline}
   /* A popover in the top layer: it hangs under the header (anchor where supported, the header's 68 otherwise). */
   .top{anchor-name:--site-top}
-  .sheet{position:fixed;inset:68px 0 auto 0;width:auto;max-width:none;margin:0;border:0;color:inherit;background:var(--bg);box-shadow:0 1px 0 var(--line),0 30px 40px -20px rgba(23,41,31,.35);padding:8px var(--gutter) 24px;transform:scale(.96);transform-origin:calc(100% - var(--gutter) - 22px) 0;opacity:0;transition:opacity var(--t-ui),transform var(--t-ui) var(--ease),overlay var(--t-ui) allow-discrete,display var(--t-ui) allow-discrete,visibility 0s linear var(--t-ui)}
+  .sheet{position:fixed;inset:68px 0 auto 0;width:auto;max-width:none;margin:0;border:0;color:inherit;background:var(--bg);box-shadow:0 1px 0 var(--line),0 30px 40px -20px rgba(23,41,31,.35);padding:8px var(--gutter) 24px;transform:scale(.96);transform-origin:calc(100% - var(--gutter) - 22px) 0;opacity:0;transition:opacity var(--t-ui) var(--ease),transform var(--t-ui) var(--ease),overlay var(--t-ui) allow-discrete,display var(--t-ui) allow-discrete,visibility 0s linear var(--t-ui)}
   /* After its fade-out a closed sheet is hidden too, so it never takes taps where an engine keeps it displayed (WebKit
      26, Design 23 Nov). It hangs under the header by anchor only where the engine also has overlay; elsewhere the
      header's 68 holds (WebKit 26 has anchors but no overlay). */
@@ -168,7 +168,7 @@ p{text-wrap:pretty}
 /* After .tap: a narrower sign keeps a clear gap to the main button from 1024 to 1119 px. */
 @media (min-width:1024px) and (max-width:1119px){.tap{--plw:calc(var(--hero-pw) + 72px)}}
 .tap .pl b{color:#FCD9C8;font-weight:800}
-.tap .ring{position:absolute;left:50%;top:50%;width:calc(100% + 26px);height:calc(100% + 26px);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--stamp);pointer-events:none;animation:breathe 2.4s var(--ease-io) 3}
+.tap .ring{position:absolute;left:50%;top:50%;width:calc(100% + 26px);height:calc(100% + 26px);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--stamp);pointer-events:none;animation:breathe 2.4s var(--ease-io) 1}
 .tap.done .ring{animation:none;opacity:.55}
 .tap.flash .ring{animation:flash 520ms var(--ease)}
 @keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.95}50%{transform:translate(-50%,-50%) scale(1.1);opacity:.55}}
