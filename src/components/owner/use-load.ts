@@ -7,7 +7,9 @@ export type Loadable<T> = { state: "idle" } | { state: "loading" } | { state: "o
 type Stored<T> = { url: string; key: string; value: Loadable<T> };
 
 /** GET with explicit loading / error / ok states. A failed read never turns into zero. Pass null to skip. */
-export function useLoad<T>(url: string | null): [Loadable<T>, () => void] {
+/** `keep`: a read for a new address keeps showing the last good value until it comes, so a pick (a period) does not empty
+ *  the screen for a moment; the caller tells the kept value from its own data. */
+export function useLoad<T>(url: string | null, keep = false): [Loadable<T>, () => void] {
   const [store, setStore] = useState<Stored<T> | null>(null);
   const [tick, setTick] = useState(0);
   const key = url ? `${url}#${tick}` : null;
@@ -25,5 +27,6 @@ export function useLoad<T>(url: string | null): [Loadable<T>, () => void] {
   if (!url) result = { state: "idle" };
   else if (store?.key === key) result = store.value;
   else if (store?.url === url && store.value.state === "ok") result = store.value; // keep showing the last good value while refreshing
+  else if (keep && store?.value.state === "ok") result = store.value;
   return [result, reload];
 }

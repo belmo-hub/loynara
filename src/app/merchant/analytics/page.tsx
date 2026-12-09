@@ -36,12 +36,15 @@ export default function MerchantAnalyticsPage() {
   const [windowDays, setWindowDays] = useState<AnalyticsWindowDays>(30);
   // Bars grow on the screen's first paint only: after a period pick they stand at once (DESIGN.md, Bars grow).
   const [switched, setSwitched] = useState(false);
-  const [report, reload] = useLoad<MerchantAnalytics & { gate: ResultsGate }>(me?.role === "owner" ? `/api/merchant/analytics?window=${windowDays}` : null);
+  const [report, reload] = useLoad<MerchantAnalytics & { gate: ResultsGate }>(me?.role === "owner" ? `/api/merchant/analytics?window=${windowDays}` : null, true);
   const [retention, reloadRetention] = useLoad<RetentionSummary>(me?.role === "owner" ? "/api/merchant/retention?days=30" : null);
   if (!me) return null;
   const head = <PageHead back={<BackToActions />} title="Ergebnisse" lead={locations.length > 1 ? ALL_LOCATIONS_NOTE : undefined} actions={me?.hiddenSurfaces?.includes("revenue") ? <DemoDataChip /> : undefined} />;
   if (me.role !== "owner") return <div className="ow-page">{head}<Notice>Nur die Inhaberin oder der Inhaber kann die Ergebnisse sehen.</Notice></div>;
   const r = report.state === "ok" ? report.data : null;
+  // After a period pick the last period's figures stay, dimmed and named by their own period, until the new ones come:
+  // the page neither empties nor collapses for that moment (owner survey, 9 Dec: the rows dropped 765 and came back).
+  const shownDays = r?.windowDays ?? windowDays, stale = Boolean(r) && shownDays !== windowDays;
   // Sales review 13 (founder, 3 Dec): until the business has real data, one card says when the figures come instead of zeros.
   if (r && !r.gate.open) return <div className="ow-page ow-results ow-column">{head}<GateCard gate={r.gate} me={me} /></div>;
   // The read's bars are Monday weeks. The cut first week would read as a drop, so it stays out; the week still running
@@ -54,7 +57,7 @@ export default function MerchantAnalyticsPage() {
   const last = weeks.at(-1);
   const lastWasBest = Boolean(last && last.checkouts > 0 && weeks.length > 1 && weeks.slice(0, -1).every(week => week.checkouts < last.checkouts));
   return (
-    <div className="ow-page ow-results ow-column">
+    <div className="ow-page ow-results ow-column" data-stale={stale || undefined}>
       {head}
       {/* Until the read says the gate is open, nothing hints at figures (Design, 3 Dec): the Board placeholder becomes the gate
           card or the figures. A period pick needs an open gate, so after one the switch and the row skeletons stay. */}
@@ -63,10 +66,10 @@ export default function MerchantAnalyticsPage() {
         {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={windowDays === days} onClick={() => { setWindowDays(days); setSwitched(true); }}>{days} Tage</button>)}
       </div></div>}
       {report.state === "error" ? <ErrorNotice message={report.message} onRetry={reload} /> : (
-        <Board label={`Bestätigte Buchungen, letzte ${windowDays} Tage`} busy={!r}>
+        <Board label={`Bestätigte Buchungen, letzte ${shownDays} Tage`} busy={!r || stale}>
           {!r ? <BoardPlaceholder /> : <>
             <p className="ow-board-big">{nf.format(r.qualifyingCheckouts)}{"\u00a0"}<small>{r.qualifyingCheckouts === 1 ? "Buchung" : "Buchungen"}</small></p>
-            <p className="ow-board-sub">letzte {windowDays} Tage, Korrekturen abgezogen</p>
+            <p className="ow-board-sub">letzte {shownDays} Tage, Korrekturen abgezogen</p>
             <Weeks weeks={weeks} running={running} switched={switched} />
             {lastWasBest && <p className="ow-board-news">Die meisten Buchungen gab es letzte Woche.</p>}
           </>}
@@ -94,7 +97,7 @@ export default function MerchantAnalyticsPage() {
         <RowSection title="Team" help={[{ text: "Über alle Standorte dieses Betriebs. Vollständig korrigierte Buchungen zählen nicht. Frühere Teammitglieder bleiben in der Historie. Boni wie Startbonus oder Happy Hour stehen im Export als eigene Zeilen und zählen hier nicht mit. Diese Zahlen belegen keinen Umsatz und keine Arbeitsleistung." }]}>
           {r.staffActivity.length
             ? <Rows rows={r.staffActivity.map(row => ({ key: row.userId, icon: Users, title: row.name, sub: PERIOD_SUB, value: nf.format(row.awardActions) }))} />
-            : <p className="ow-rows-note">Keine Buchungen in diesem Zeitraum.{windowDays === 30 && " Wähle oben einen längeren Zeitraum."}</p>}
+            : <p className="ow-rows-note">Keine Buchungen in diesem Zeitraum.{shownDays === 30 && " Wähle oben einen längeren Zeitraum."}</p>}
         </RowSection>
         {/* With one location its row would repeat the card's number. */}
         {r.locationActivity.length > 1 && <RowSection title="Aktivität je Standort" help={[{ text: "Gezählt am Standort der Buchung, mit dem heutigen Namen. Auch Buchungen aus archivierten Programmen zählen. Boni wie Startbonus oder Happy Hour stehen im Export als eigene Zeilen und zählen hier nicht mit. Keine Umsatzkennzahl." }]}>
