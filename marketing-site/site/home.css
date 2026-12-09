@@ -66,7 +66,7 @@ p{text-wrap:pretty}
 .top .acts{margin-left:auto;display:flex;align-items:center;gap:8px}
 .login{font-weight:650;font-size:16px;text-decoration:none;padding:0 12px;min-height:44px;display:inline-flex;align-items:center}
 .menu{display:none;flex:none;width:44px;height:44px;border-radius:50%;border:0;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line-strong);cursor:pointer;position:relative}
-.menu span{position:absolute;left:13px;right:13px;height:2px;background:var(--ink);border-radius:2px;transition:transform var(--t-ui) var(--ease),opacity var(--t-ui)}
+.menu span{position:absolute;left:13px;right:13px;height:2px;background:var(--ink);border-radius:2px;transition:transform var(--t-ui) var(--ease),opacity var(--t-ui) var(--ease)}
 .menu span:nth-child(1){top:16px}.menu span:nth-child(2){top:21px}.menu span:nth-child(3){top:26px}
 .top:has(.sheet:popover-open) .menu span:nth-child(1){transform:translateY(5px) rotate(45deg)}
 .top:has(.sheet:popover-open) .menu span:nth-child(2){opacity:0}
@@ -262,7 +262,7 @@ p{text-wrap:pretty}
   html{scroll-behavior:auto}
   .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
-  .menu span{transition:opacity var(--t-ui)}
+  .menu span{transition:opacity var(--t-ui) var(--ease)}
   .faq details summary:after{transition:none}
   .banner{transform:none}
   .scene{height:auto}
@@ -313,7 +313,7 @@ section.block{padding:var(--section) 0 0}
   /* Screen change in place (DESIGN.md): the old example leaves at once, the picked one fades in; only after a pick. */
   @media (prefers-reduced-motion:no-preference){.shops.picked .shop.show{transition:opacity var(--t-ui) var(--ease) 60ms}@starting-style{.shops.picked .shop.show{opacity:0}}.chips:has(:focus-visible)~.shops .shop.show{transition:none}}
   @media (prefers-reduced-motion:reduce){.chips button{transition:none}}
-  .chips button:focus-visible{transition:none}
+  .chips:has(:focus-visible) button{transition:none}
 }
 
 /* Bento */
