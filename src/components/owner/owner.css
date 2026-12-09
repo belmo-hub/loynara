@@ -1480,13 +1480,16 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
   :is(.ow-savecheck, .ow-qchoice) > svg path { stroke-dasharray: 24; animation: ow-draw var(--dur-ui) var(--ease-out) backwards; }
   /* The save button morphs into the status: the buttons blur out in place over 200 ms while „Gespeichert“ blurs in where
      the save button was; once its check is drawn, one ring leaves it (once). */
-  .ow-savebar-leaving { display: flex; pointer-events: none; animation: ow-blur-out 200ms var(--ease-out) forwards; }
-  .ow-savebar[data-state="saved"] > .ow-savestate { animation: ow-blur-in 260ms var(--ease-out) 40ms backwards; }
-  .ow-savecheck::after { animation: ow-ring 640ms var(--ease-out) var(--dur-ui); }
+  /* After a real save: the buttons blur out over --dur-press while the status blurs in over --dur-ui; the check draws once
+     the status reads, then one ring (to 1.25, clear of the label) over --dur-reward. */
+  .ow-savebar-leaving { display: flex; pointer-events: none; animation: ow-blur-out var(--dur-press) var(--ease-out) forwards; }
+  .ow-savebar[data-from-save] > .ow-savestate { animation: ow-blur-in var(--dur-ui) var(--ease-out) backwards; }
+  .ow-savebar[data-from-save] .ow-savecheck > svg path { animation-delay: var(--dur-press); }
+  .ow-savebar[data-from-save] .ow-savecheck::after { animation: ow-ring var(--dur-reward) var(--ease-out) calc(var(--dur-press) + var(--dur-ui)); }
 }
-@keyframes ow-blur-out { to { opacity: 0; filter: blur(5px); } }
-@keyframes ow-blur-in { from { opacity: 0; filter: blur(5px); } }
-@keyframes ow-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+@keyframes ow-blur-out { to { opacity: 0; filter: blur(4px); } }
+@keyframes ow-blur-in { from { opacity: 0; filter: blur(4px); } }
+@keyframes ow-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
 /* Disclosure: „Mehr dazu“ opens and closes by its row height (0fr → 1fr) over --dur-ui where the browser exposes the
    fold's content box; elsewhere it opens at once. The body's foot is a block, not padding, so the row can close to nothing. */
 .ow-more::details-content { display: grid; grid-template-rows: 0fr; }

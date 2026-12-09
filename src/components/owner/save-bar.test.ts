@@ -18,11 +18,15 @@ describe("SaveBar", () => {
     expect(saved).not.toContain("<button");
   });
 
-  it("on save the buttons leave as a picture only and the status carries the check that rings (O1)", () => {
+  it("carries the check in the status, and plays no leaving buttons when „Gespeichert“ comes without a save (O1)", () => {
+    // A reverted edit brings a bar from „Ungespeichert“ straight back to „Gespeichert“: nothing was saved, so nothing leaves.
     const saved = renderToStaticMarkup(createElement(SaveBar, { state: "saved", onSave: () => {}, onDiscard: () => {} }));
-    expect(saved).toContain('class="ow-savebar" data-state="saved"');
-    expect(saved).toMatch(/<span class="ow-row ow-savebar-leaving" aria-hidden="true" inert="">/);
+    expect(saved).toContain('class="ow-savebar" data-state="saved">');
+    expect(saved).not.toContain("ow-savebar-leaving");
     expect(saved).not.toContain("<button");
+    const src = readFileSync(join(__dirname, "owner-ui.tsx"), "utf8");
+    expect(src).toContain('const afterSave = state === "saved" && last.from === "saving";');
+    expect(src).toContain('{afterSave && <span className="ow-row ow-savebar-leaving" aria-hidden="true" inert>');
     expect(saved).toMatch(/role="status"[^>]*><span class="ow-savecheck"><svg/);
     const dirty = renderToStaticMarkup(createElement(SaveBar, { state: "dirty", onSave: () => {}, onDiscard: () => {} }));
     expect(dirty).not.toContain("ow-savebar-leaving");
@@ -32,8 +36,9 @@ describe("SaveBar", () => {
     const css = readFileSync(join(__dirname, "owner.css"), "utf8").replace(/\/\*[^]*?\*\//g, "");
     expect(css).toMatch(/\n\.ow-savebar-leaving \{ display: none;/);
     const motion = css.slice(css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  .ow-skel"));
-    expect(motion).toMatch(/\.ow-savebar-leaving \{ display: flex; pointer-events: none; animation: ow-blur-out 200ms [^;]* forwards; \}/);
-    expect(motion).toMatch(/\.ow-savecheck::after \{ animation: ow-ring 640ms [^;]*; \}/);
+    expect(motion).toMatch(/\.ow-savebar-leaving \{ display: flex; pointer-events: none; animation: ow-blur-out var\(--dur-press\) [^;]* forwards; \}/);
+    expect(motion).toMatch(/\.ow-savebar\[data-from-save\] \.ow-savecheck::after \{ animation: ow-ring var\(--dur-reward\) [^;]*; \}/);
+    expect(css).toContain("to { opacity: 0; transform: scale(1.25); }");
     expect(css).not.toMatch(/ow-ring[^;]*infinite/);
     expect(css).toMatch(/\[data-keys\] \.ow-savebar-leaving \{ display: none; \}/);
   });

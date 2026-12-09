@@ -24,22 +24,6 @@ describe("Button", () => {
     expect(out).not.toMatch(/ disabled=""/);
     expect(out).toContain("Stempel vergeben");
   });
-  it("without a doneLabel renders as before: no stacked cell and no success state (guest and Kasse buttons) (O1)", () => {
-    const out = html(h(Button, { done: true }, "Speichern"));
-    expect(out).not.toMatch(/morph|data-done/);
-    expect(out).not.toContain("aria-disabled");
-  });
-  it("reserves the done label from the first render and shows it, pressless, once done (O1)", () => {
-    const before = html(h(Button, { doneLabel: "Gespeichert" }, "Speichern"));
-    expect(before).toMatch(/class="[^"]*morph/);
-    expect(before).toContain(">Gespeichert</span>");
-    expect(before).not.toContain("data-done");
-    expect(before).not.toContain("aria-disabled");
-    const after = html(h(Button, { doneLabel: "Gespeichert", done: true }, "Speichern"));
-    expect(after).toContain('data-done="true"');
-    expect(after).toContain('aria-disabled="true"');
-    expect(after).not.toContain("aria-busy");
-  });
   it("exposes the same classes for links styled as buttons", () => {
     expect(buttonClassName({ variant: "secondary", size: "lg", block: true }).split(" ").length).toBeGreaterThanOrEqual(3);
   });

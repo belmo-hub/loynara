@@ -1,7 +1,7 @@
 "use client";
 
 import { useLinkStatus } from "next/link";
-import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, Check, Eye, House, Info, Megaphone, Menu, Minus, Pencil, Plus, ScanLine, Settings, SlidersHorizontal, Smartphone, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
 import type { NavIconName } from "./nav";
 
@@ -90,6 +90,11 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
   // (owner.css, Saved, places the status and the leaving buttons there).
   // shortcut: the places are those before the save; a window resized while saved keeps them. Upgrade if that shows.
   const held = useRef(0);
+  // The state before this one: the buttons leave and the check rings only after a real save, not when a reverted edit
+  // brings „Gespeichert“ back.
+  const [last, setLast] = useState({ state, from: state });
+  if (last.state !== state) setLast({ state, from: last.state });
+  const afterSave = state === "saved" && last.from === "saving";
   useLayoutEffect(() => {
     const el = bar.current, row = el?.querySelector<HTMLElement>(":scope > .ow-row"), save = row?.lastElementChild;
     if (!el) return;
@@ -115,7 +120,7 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
   // H0 P5: the bar shows only when there is something to say; at rest there is no „Keine Änderungen“ and no greyed button.
   if (!shown) return null;
   return (
-    <div ref={bar} className="ow-savebar" data-state={state}>
+    <div ref={bar} className="ow-savebar" data-state={state} data-from-save={afterSave || undefined}>
       <span ref={status} tabIndex={-1} className="ow-savestate" data-state={state} role="status" aria-live="polite">
         {/* Keyed by state, so each new line fades in (owner.css, Saved); „Gespeichert“ wears a check instead of the dot. */}
         {state === "saved" ? <span className="ow-savecheck"><OwnerIcon name="check" size={16} /></span> : <span className="ow-dot" aria-hidden="true" />}<span key={state} className="ow-savestate-label">{state === "error" && errorLabel ? errorLabel : state === "dirty" && section ? `${SAVE_LABEL.dirty}: ${section}` : SAVE_LABEL[state]}</span>
@@ -128,7 +133,7 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
       </span>}
       {/* The buttons as they stood while saving, a picture only: they blur out in place while „Gespeichert“ blurs in where
           the save button was (owner.css, Saved). Never shown under reduced motion. */}
-      {state === "saved" && <span className="ow-row ow-savebar-leaving" aria-hidden="true" inert>
+      {afterSave && <span className="ow-row ow-savebar-leaving" aria-hidden="true" inert>
         {onDiscard && <span className="ow-btn ow-btn--secondary" aria-disabled="true">{discardLabel}</span>}
         <span className="ow-btn ow-btn--primary" aria-disabled="true">Speichern …</span>
       </span>}
