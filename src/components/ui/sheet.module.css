@@ -1,7 +1,8 @@
 .sheet {
   position: fixed; inset: auto 0 0 0; display: flex; flex-direction: column; width: 100%; max-width: 100%; max-height: min(88dvh, 720px);
   margin: 0; padding: 0; border: 0; border-radius: var(--radius-xl) var(--radius-xl) 0 0; background: var(--color-raised); color: var(--color-ink);
-  box-shadow: var(--shadow-overlay); transform: translateY(0);
+  /* The first shadow is the sheet's own colour, 24 px below its edge: dragged up (rubber band, at most 24) it still meets the screen's foot. */
+  box-shadow: 0 24px 0 var(--color-raised), var(--shadow-overlay); transform: translateY(0);
   transition: transform 260ms var(--ease-drawer), overlay 260ms allow-discrete, display 260ms allow-discrete;
 }
 /* Exits are shorter than entrances: 160 ms, --ease-out. */
