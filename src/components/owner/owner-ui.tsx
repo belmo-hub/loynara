@@ -1,7 +1,7 @@
 "use client";
 
 import { useLinkStatus } from "next/link";
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import { CalendarDays, Check, Eye, House, Info, Megaphone, Menu, Minus, Pencil, Plus, ScanLine, Settings, SlidersHorizontal, Smartphone, TriangleAlert, Users, X, type LucideIcon } from "lucide-react";
 import type { NavIconName } from "./nav";
 
@@ -35,6 +35,24 @@ export function OwnerDialog({ title, children, actions, onClose, tone = "default
     (first ?? box.current)?.focus({ preventScroll: true });
     return () => { if (previous && document.contains(previous)) previous.focus(); };
   }, []);
+  // Leave as it came (scale and fade, mirrored, a little faster): the caller unmounts the dialog at once, so a picture of
+  // it stays in its place for 160 ms, inert and hidden from assistive tech. Not under reduced motion or a keyboard
+  // action (owner-shell's data-keys), which show the change at once.
+  const scrim = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = scrim.current, parent = el?.parentElement;
+    return () => {
+      if (!el || !parent || !el.isConnected || el.closest("[data-keys]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const ghost = el.cloneNode(true) as HTMLElement;
+      const fields = el.querySelectorAll<HTMLInputElement>("input, textarea, select"), copies = ghost.querySelectorAll<HTMLInputElement>("input, textarea, select");
+      fields.forEach((field, i) => { if (copies[i]) copies[i].value = field.value; }); // a clone keeps markup, not what was typed
+      ghost.inert = true; ghost.setAttribute("aria-hidden", "true"); ghost.setAttribute("data-leaving", "");
+      parent.insertBefore(ghost, el.nextSibling);
+      const done = () => ghost.remove();
+      ghost.addEventListener("animationend", event => { if (event.target === ghost) done(); });
+      setTimeout(done, 400);
+    };
+  }, []);
   const shownView = useRef(view);
   useEffect(() => {
     if (shownView.current === view) return;
@@ -52,7 +70,7 @@ export function OwnerDialog({ title, children, actions, onClose, tone = "default
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
   return (
-    <div className="ow-dialog-scrim" onKeyDown={onKeyDown} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div ref={scrim} className="ow-dialog-scrim" onKeyDown={onKeyDown} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={box} className={scroll ? "ow-dialog ow-dialog--scroll" : "ow-dialog"} role={tone === "danger" ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <h2 id={titleId}>{title}</h2>
         <div key={view} className={view === undefined ? "ow-stack ow-stack--tight" : "ow-stack ow-stack--tight ow-dialog-view"}>{children}</div>
