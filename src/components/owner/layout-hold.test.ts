@@ -18,6 +18,9 @@ describe("owner pages hold still while they load", () => {
   it("folds the Ergebnisse period switch in instead of dropping the board", () => {
     expect(readFileSync(join(process.cwd(), "src/app/merchant/analytics/page.tsx"), "utf8")).toContain('<div className="ow-rowfold ow-segfold" data-added=""><div className="ow-seg" role="group" aria-label="Zeitraum">');
   });
+  it("lets the folding period switch fill a phone's line like any switch", () => {
+    expect(read("owner.css")).toContain(".ow-field:has(> .ow-seg), .ow-row:has(> .ow-seg), .ow-segfold { width: 100%; }");
+  });
   it("brings the team page's Rollen with the team's rows", () => {
     expect(readFileSync(join(process.cwd(), "src/app/merchant/staff/page.tsx"), "utf8")).toContain('{staff.state !== "loading" && <Rows title="Rollen">');
   });

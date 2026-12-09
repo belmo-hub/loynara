@@ -694,7 +694,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 @media (max-width: 640px) {
   .ow-seg { display: flex; width: 100%; }
   .ow-seg button { flex: 1 1 0; font-size: var(--text-14); line-height: 1.2; }
-  .ow-field:has(> .ow-seg), .ow-row:has(> .ow-seg) { width: 100%; }
+  .ow-field:has(> .ow-seg), .ow-row:has(> .ow-seg), .ow-segfold { width: 100%; } /* a folding switch fills it too */
 }
 
 /* Programm list (ENG-099, Wegweiser): section labels on the grey, one row per setting, the whole row one link. */
