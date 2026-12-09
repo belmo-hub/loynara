@@ -298,7 +298,10 @@ export class GoogleWalletClient {
       for (const key of ["issuerName", "programName", "hexBackgroundColor", "programLogo", "wideProgramLogo", "merchantLocations", "multipleDevicesAndHoldersAllowedStatus"] as const) {
         const observed = key === "multipleDevicesAndHoldersAllowedStatus"
           ? ({ oneUserAllDevices: "ONE_USER_ALL_DEVICES", oneUserOneDevice: "ONE_USER_ONE_DEVICE", multipleHolders: "MULTIPLE_HOLDERS" } as Record<string, string>)[String(current[key])] ?? current[key] : current[key];
-        if (comparableClassField(observed) !== comparableClassField(cls[key as keyof typeof cls])) {
+        // A hex colour differing only in letter case is the same colour; a PATCH for it would restart Google's review on every run.
+        const same = key === "hexBackgroundColor" ? String(observed).toLowerCase() === String(cls[key]).toLowerCase()
+          : comparableClassField(observed) === comparableClassField(cls[key as keyof typeof cls]);
+        if (!same) {
           const value = cls[key as keyof typeof cls];
           // A logo changed to square must drop the wide one, and a removed pin its location: Google clears both on a PATCH with null.
           if (value !== undefined || key === "wideProgramLogo" || key === "merchantLocations") patch[key] = value ?? null;
