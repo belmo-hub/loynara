@@ -1,9 +1,12 @@
 /** Home page body (website set, 10 Nov 2026): static HTML, German only. Every drawing is HTML and CSS (design/home.css);
  *  the starting state works without script, src/home-browser.ts adds the tap, the scroll scene, the calculator and the request draft. */
-import { GATES, RECOVERY_COPY, TERMIN_COPY } from './claims.js';
+import { GATES, RECOVERY_COPY, TERMIN_COPY, YEARLY_TERM } from './claims.js';
 import { SITE, industries, industryKeys } from './site.js';
 
 const price = `${SITE.price.amount} €`;
+const yearly = YEARLY_TERM !== '';
+const cents = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MONTH_TERM = 'Es läuft Monat für Monat. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats.';
 
 export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt springen</a>
 <svg class="defs" width="0" height="0" aria-hidden="true"><defs>
@@ -44,7 +47,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         </div>
       </div></div>
       <div class="side r">
-        <p><b>${price} pro Monat und Standort.</b><br>Keine Einrichtungsgebühr.<br>Antippen oder QR-Code, ohne App.</p>
+        <p><b>${price} pro Monat und Standort.</b><br>Antippen oder QR-Code, ohne App.</p>
       </div>
     </div>
     <div class="tapzone">
@@ -56,7 +59,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
     </div>
     <div class="mobile-acts" id="mobileActs">
       <a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen</a>
-      <p class="price">${price} pro Monat und Standort, ohne Einrichtungsgebühr.</p>
+      <p class="price">${price} pro Monat und Standort${yearly ? `, oder ${SITE.price.year} € im Jahr` : ''}.</p>
     </div>
   </div>
 </section>
@@ -157,7 +160,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         <div class="sl"><label for="z">Angenommene Zunahme der Käufe <output id="zo" for="z">10 %</output></label><input id="z" type="range" min="1" max="30" value="10" aria-valuetext="10 %"><small>Deine Annahme, kein Erfahrungswert von Loynara.</small></div>
       </form>
       <div class="result"><p>Zusätzlicher Monatsumsatz im Beispiel</p><p class="n" id="res">910 €</p>
-        <dl><dt>Loynara</dt><dd>${price} pro Monat</dd><dt>Nach Gebühr</dt><dd id="net">+861 €</dd></dl>
+        <dl><dt>Loynara</dt><dd>${price} pro Monat</dd><dt>Nach Gebühr</dt><dd id="net">+871 €</dd></dl>
         <p class="fine">Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose. Wareneinsatz, Prämien, zusätzliche Arbeitskosten und Steuern sind nicht berücksichtigt.</p>
         <p class="sr" aria-live="polite" id="calcSay"></p></div>
     </div>
@@ -166,11 +169,10 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
 
 <section class="block" id="preis" aria-labelledby="h-price">
   <div class="wrap">
-    <div class="head"><h2 id="h-price">${GATES.bookingLive ? 'Zwei Pakete pro Standort.' : 'Ein Preis pro Standort.'}</h2></div>
+    <div class="head"><h2 id="h-price">${GATES.bookingLive ? 'Zwei Pakete pro Standort.' : 'Ein Preis pro Standort.'}</h2></div>${yearly ? `
+    <fieldset class="billing"><legend>Abrechnung</legend><label><input type="radio" name="billing" id="billing-month" checked>Monatlich</label><label><input type="radio" name="billing" id="billing-year">Jährlich</label></fieldset>` : ''}
     <div class="price">
-      <div class="pcard"><p class="amt">${price}</p><p class="per">${GATES.bookingLive ? 'Treue, pro Monat und Standort' : 'pro Monat und Standort'}</p>
-        <div class="free"><i class="ck" aria-hidden="true"></i><div><b>Keine Einrichtungsgebühr.</b><span>Es läuft Monat für Monat. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats.</span></div></div>
-        <div class="acts"><a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen</a></div></div>
+      ${planCard(SITE.price.amount, SITE.price.year, GATES.bookingLive ? 'Treue, ' : '', `<i class="ck" aria-hidden="true"></i>`)}
       <ul class="incl" aria-label="Im Preis enthalten">
         <li>Stempel- oder Punktekarte mit deinen Prämien</li><li>NFC-Antippen und QR-Einstieg am Tresen</li><li>Bestätigung durch dein Team, mit Rollen</li><li>Apple Wallet auf Wunsch, mit Nachrichten an Kunden, die zugestimmt haben</li><li>Empfehlungen und Willkommen-zurück-Bonus</li><li>Happy Hour bei Punkten nach Einkaufswert, Geburtstags-Bonus mit Apple Wallet</li><li>Überblick, wie viele wiederkommen</li><li>Kunden, Karten und dein Team kosten nichts extra</li>
       </ul>${GATES.bookingLive ? terminPlan() : ''}
@@ -185,7 +187,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <details><summary>Müssen meine Kunden eine App installieren?</summary><p>Nein. Dein Kunde hält sein Handy an das NFC-Schild am Tresen oder scannt den QR-Code. Die Karte öffnet sich im Browser, ein Konto braucht er nicht.</p></details>
       <details><summary>Was macht mein Team an der Kasse?</summary><p>Dein Team sieht die Anfrage oder scannt die Karte und bestätigt den Besuch. Klappt der Scan nicht, findet dein Team die Karte über ihre kurze Kartennummer im Format K-XXXXXX. Erst dann gibt es einen Stempel, genau einmal. Bei Punkten nach Einkaufswert tippt dein Team den Betrag ein. Bezahlt wird wie bisher. Loynara ist keine Kassenanbindung und kein Bezahlsystem.</p></details>
       <details><summary>Und wenn ein Handy kein NFC kann?</summary><p>Dann scannt dein Kunde den QR-Code. Er öffnet dieselbe Karte und bleibt immer als Alternative.</p></details>
-      <details><summary>Was kostet Loynara?</summary><p>${price} pro Monat und Standort. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra. Es läuft Monat für Monat. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.</p></details>
+      <details><summary>Was kostet Loynara?</summary><p>${price} im Monat${yearly ? ` oder ${SITE.price.year} € im Jahr` : ''} pro Standort.${GATES.nfcAccepted ? ` Dazu kommen einmalig ${SITE.price.plate} € für die erste Plakette am Tresen.` : ''} Kunden, Karten und dein Team kosten nichts extra. Es läuft Monat für Monat. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.</p></details>
       <details><summary>Bekommen meine Kunden Werbung per E-Mail?</summary><p>Nein. Werbung bekommen deine Kunden nur auf Wunsch über Apple Wallet, und nur, wenn sie zugestimmt haben. Wer möchte, hinterlegt eine E-Mail-Adresse. Sie dient nur dazu, eine verlorene Karte wiederzufinden.</p></details>
       <details><summary>Was passiert, wenn jemand seine Karte nicht mehr findet?</summary><p>${RECOVERY_COPY.lostAnswer}</p></details>
       <details><summary>Was passiert bei einem falsch gebuchten Stempel?</summary><p>Eine falsche Buchung korrigierst du oder deine Leitung mit Begründung. Die ursprüngliche Buchung und die Korrektur bleiben im Verlauf nachvollziehbar.</p></details>
@@ -225,8 +227,19 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
  *  loyalty pcard (founder Q-115), and the house primary with data-want like the other home buttons. Only with bookingLive. */
 function terminPlan() {
   const T = TERMIN_COPY;
-  return `<div class="pcard"><p class="amt">${T.amount} €</p><p class="per">Termin + Treue, pro Monat und Standort</p>
-        <div class="free"><div><b>${T.planNote}</b><span>${T.fine}</span></div></div>
-        <div class="acts"><a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen</a></div></div>
+  return `${planCard(T.amount, T.year, 'Termin + Treue, ', '', `<b>${T.planNote}</b><span>${T.fine}</span>`)}
       <ul class="incl" aria-label="In Termin + Treue enthalten">${T.included.map(x => `<li>${x}</li>`).join('')}</ul>`;
+}
+
+/** One plan's price card (Design, 10 Dec): both billing states share one grid cell, so switching never moves the amount; the
+ *  yearly line shows only in Jährlich, so Monatlich keeps no empty gap (Design's mock); the plate line is the same in both and sits outside the check-marked free block, which would read as „included“. */
+function planCard(month: number, year: number, plan: string, check: string, free?: string) {
+  const state = (amt: string, per: string) => `<div class="ps"><p class="amt">${amt} €</p><p class="per">${plan}${per}</p></div>`;
+  const yearState = yearly ? state(String(year), 'im Jahr pro Standort') : '';
+  const yearLine = yearly ? `<p class="pyl">entspricht ${cents.format(year / 12)} € im Monat. Du sparst ${month * 12 - year} € gegenüber monatlich.</p>` : '';
+  const term = (head: string, text: string) => `<b>${head}</b><span>${text}</span>`;
+  return `<div class="pcard"><div class="pstates">${state(String(month), 'pro Monat und Standort')}${yearState}</div>${yearLine}
+        ${GATES.nfcAccepted ? `<p class="plate-fee">Dazu einmalig ${SITE.price.plate} € für die erste Plakette am Tresen.</p>` : ''}
+        <div class="free">${check}<div>${free ?? `<div class="pm">${term('Monatlich kündbar.', MONTH_TERM)}</div>${yearly ? `<div class="py">${term('Jährlich.', YEARLY_TERM)}</div>` : ''}`}</div></div>
+        <div class="acts"><a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen</a></div></div>`;
 }

@@ -34,8 +34,8 @@ test('price comes from the single source and the break-even line is plain arithm
   const src = readFileSync(resolve(import.meta.dirname, '../src/pages.ts'), 'utf8');
   assert.ok(!/(?<![#\d,.])\b39\b(?![\d,.;])/.test(src), 'the fee is never hard-coded in pages.ts');
   assert.equal(visitsToCoverFee(25), Math.ceil(SITE.price.amount / 25));
-  assert.match(visible(subPage(barber)), new RegExp(`Bei rund 25 € pro Haarschnitt entsprechen 49 € etwa ${visitsToCoverFee(25)} zusätzlichen Besuchen im Monat\\.`));
-  assert.match(visible(subPage(pizzeria)), new RegExp(`Bei rund 18 € pro Bestellung entsprechen 49 € etwa ${visitsToCoverFee(18)} zusätzlichen Besuchen im Monat\\.`));
+  assert.match(visible(subPage(barber)), new RegExp(`Bei rund 25 € pro Haarschnitt entsprechen 39 € etwa ${visitsToCoverFee(25)} zusätzlichen Besuchen im Monat\\.`));
+  assert.match(visible(subPage(pizzeria)), new RegExp(`Bei rund 18 € pro Bestellung entsprechen 39 € etwa ${visitsToCoverFee(18)} zusätzlichen Besuchen im Monat\\.`));
   for (const { p, text } of pages) {
     assert.match(text, new RegExp(`${SITE.price.amount} € / Monat / Standort`), p.path);
     if (p !== referrals && p !== salons) assert.match(text, /Rechenbeispiel, keine Prognose\. Wareneinsatz, Prämien und Arbeitszeit sind nicht berücksichtigt\./, p.path);
@@ -82,10 +82,10 @@ test('accessible structure: example pictures are labelled, FAQ uses native discl
   }
 });
 
-test('salon page: the loyalty price, the Termin plan at 69 €, no money-back promise, the iPhone limit and booking limits stated', () => {
+test('salon page: the loyalty price, the Termin plan at 59 €, no money-back promise, the iPhone limit and booking limits stated', () => {
   const t = visible(subPage(salons));
-  // Founder Q-115 (23 Nov): Termin + Treue is 69 €, beside the 49 € loyalty card.
-  assert.match(t, new RegExp(`${SITE.price.amount} € pro Monat und Standort`)); assert.match(t, /Termin \+ Treue: Alles aus dem 49‑€‑Paket, dazu Online-Termine\./); assert.match(t, /69 € pro Monat und Standort/); assert.equal(TERMIN_COPY.amount, 69);
+  // Founder Q-115 (23 Nov): Termin + Treue is 59 €, beside the 39 € loyalty card.
+  assert.match(t, new RegExp(`${SITE.price.amount} € pro Monat und Standort`)); assert.match(t, /Termin \+ Treue: Alles aus dem 39‑€‑Paket, dazu Online-Termine\./); assert.match(t, /59 € pro Monat und Standort/); assert.equal(TERMIN_COPY.amount, 59);
   assert.ok(t.includes('Push-Erinnerungen kommen an, wenn deine Kundschaft Mitteilungen erlaubt; auf dem iPhone nur, wenn die Karte auf dem Home-Bildschirm liegt. Zahlung oder Anzahlung online gehören nicht dazu.'));
   // D-021 and Legal (22 Nov): no guarantee; the contract has no such clause.
   assert.doesNotMatch(t, /Geld zurück|weniger als 70 €/); assert.ok(!('guarantee' in TERMIN_COPY));

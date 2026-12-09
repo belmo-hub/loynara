@@ -143,7 +143,7 @@ for (const [label, viewport, mobile] of [['desktop', { width: 1440, height: 900 
   // ---- calculator ----
   await page.locator('[data-calc-reset]').click(); await jump(page, '#rechner'); await settle(page);
   await page.locator('.more summary').click();
-  check(`${label}: calculator default: 910 / 9.100 / 49 / +861 / +10.332 / ratio 18,6×`, (await out$(page, 'additional')) === '910 €' && (await out$(page, 'baseline')) === '9.100 €' && (await out$(page, 'fee')) === '49 €' && (await out$(page, 'difference')) === '+861 €' && (await out$(page, 'annualised')) === '+10.332 €' && (await out$(page, 'ratio')) === '18,6×');
+  check(`${label}: calculator default: 910 / 9.100 / 39 / +871 / +10.452 / ratio 23,3×`, (await out$(page, 'additional')) === '910 €' && (await out$(page, 'baseline')) === '9.100 €' && (await out$(page, 'fee')) === '39 €' && (await out$(page, 'difference')) === '+871 €' && (await out$(page, 'annualised')) === '+10.452 €' && (await out$(page, 'ratio')) === '23,3×');
   check(`${label}: ratio is only inside the details`, await page.evaluate(() => !!document.querySelector('.more [data-out="ratio"]') && !document.querySelector('.result [data-out="ratio"]')));
   await page.locator('.more summary').click();
   check(`${label}: chart label "+10.920 € Zusatzumsatz" (before fee)`, /\+10\.920 € Zusatzumsatz/.test(await page.locator('[data-chart]').innerHTML()));
@@ -151,7 +151,7 @@ for (const [label, viewport, mobile] of [['desktop', { width: 1440, height: 900 
   await fill(page, 'basket', '7,50'); await settle(page);
   check(`${label}: comma decimals (975 € / +926 €)`, (await out$(page, 'additional')) === '975 €' && (await out$(page, 'difference')) === '+926 €');
   await fill(page, 'basket', '7'); await fill(page, 'gain', '0'); await settle(page);
-  check(`${label}: 0 % is not softened: 0 €, −49 €, −588 €, ratio 0×, fee-exceeds note shown, result card not green`, (await out$(page, 'additional')) === '0 €' && (await out$(page, 'difference')) === '−49 €' && (await out$(page, 'annualised')) === '−588 €' && (await out$(page, 'ratio')) === '0×' && await page.locator('[data-zero-note]').isVisible() && await page.evaluate(() => getComputedStyle(document.querySelector('.result')).backgroundColor !== 'rgb(20, 61, 46)') && (await page.locator('[data-calc].is-negative').count()) === 1 && (await page.locator('[data-chart] .gaplabel').count()) === 0);
+  check(`${label}: 0 % is not softened: 0 €, −39 €, −468 €, ratio 0×, fee-exceeds note shown, result card not green`, (await out$(page, 'additional')) === '0 €' && (await out$(page, 'difference')) === '−39 €' && (await out$(page, 'annualised')) === '−468 €' && (await out$(page, 'ratio')) === '0×' && await page.locator('[data-zero-note]').isVisible() && await page.evaluate(() => getComputedStyle(document.querySelector('.result')).backgroundColor !== 'rgb(20, 61, 46)') && (await page.locator('[data-calc].is-negative').count()) === 1 && (await page.locator('[data-chart] .gaplabel').count()) === 0);
   await page.screenshot({ path: `${out}/${label}-calc-zero.png` });
   await fill(page, 'visits', '1000'); await fill(page, 'basket', '500'); await fill(page, 'days', '31'); await fill(page, 'gain', '100'); await settle(page);
   check(`${label}: maximum values stay finite (15.500.000 €)`, (await out$(page, 'additional')) === '15.500.000 €' && !/NaN|Infinity/.test(await page.locator('[data-calc]').innerText() + await page.locator('[data-chart]').innerHTML()));
@@ -172,7 +172,7 @@ for (const [label, viewport, mobile] of [['desktop', { width: 1440, height: 900 
   // ---- offer + FAQ ----
   await jump(page, '#angebot'); await settle(page);
   const offer = await txt(page, '#angebot');
-  check(`${label}: offer shows price, qualifier, inclusions, outlook note and CTA`, /49 €/.test(offer) && /pro Monat und Standort/.test(offer) && /Kunden und Karten kosten nichts extra\./.test(offer) && /NFC-Antippen und QR-Einstieg am Tresen/.test(offer) && /Empfehlungen/.test(offer) && /als Ausblick und vereinbaren sie gesondert/.test(offer) && /Konditionen besprechen wir vor dem Start persönlich\./.test(offer) && !/Vorläufiger Einstiegspreis|Pilotangebot/.test(offer.slice(0, offer.indexOf("Gut zu wissen"))) && (await page.locator('.price-card .btn-primary').getAttribute('href')) === '#anfrage');
+  check(`${label}: offer shows price, qualifier, inclusions, outlook note and CTA`, /39 €/.test(offer) && /pro Monat und Standort/.test(offer) && /Kunden und Karten kosten nichts extra\./.test(offer) && /NFC-Antippen und QR-Einstieg am Tresen/.test(offer) && /Empfehlungen/.test(offer) && /als Ausblick und vereinbaren sie gesondert/.test(offer) && /Konditionen besprechen wir vor dem Start persönlich\./.test(offer) && !/Vorläufiger Einstiegspreis|Pilotangebot/.test(offer.slice(0, offer.indexOf("Gut zu wissen"))) && (await page.locator('.price-card .btn-primary').getAttribute('href')) === '#anfrage');
   check(`${label}: no invented trial, setup fee, cancellation, hardware, discount or VAT claim`, !/Einrichtungsgebühr|kostenlos|Testphase|Rabatt|Kündigung|MwSt|zzgl\.|inkl\.|unbegrenzt/i.test(offer));
   const d = page.locator('.faq details').first(); await d.locator('summary').click(); check(`${label}: FAQ opens`, await d.evaluate(e => e.open)); await d.locator('summary').click();
   await page.screenshot({ path: `${out}/${label}-offer.png` });
@@ -260,7 +260,7 @@ for (const [label, viewport, mobile] of [['desktop', { width: 1440, height: 900 
   await context.close(); }
 { const { page, context } = await newPage({ width: 390, height: 844 }, { js: false });
   const body = (await page.locator('body').innerText()).replace(/\s+/g, ' ');
-  check('no JS: headline, roles, counter flow, referral rule, price, calculator example and contact are present', /Ein guter Besuch/.test(body) && /Bestätigt den Besuch mit einem Tipp/.test(body) && /Karte öffnen/.test(body) && /keinen Bonus/.test(body) && /49 €/.test(body) && /910 €/.test(body) && /support@getloynara\.com/.test(body));
+  check('no JS: headline, roles, counter flow, referral rule, price, calculator example and contact are present', /Ein guter Besuch/.test(body) && /Bestätigt den Besuch mit einem Tipp/.test(body) && /Karte öffnen/.test(body) && /keinen Bonus/.test(body) && /39 €/.test(body) && /910 €/.test(body) && /support@getloynara\.com/.test(body));
   check('no JS: the product objects and the first owner view are rendered, no pause toggle', (await page.locator('.hero-clip video[poster]').count()) === 1 && (await page.locator('.clip-toggle:visible').count()) === 0 && (await page.locator('#studio .stand-obj').count()) === 1 && /12/.test(await page.locator('#owner').innerText()));
   await page.screenshot({ path: `${out}/nojs-top.png`, fullPage: true });
   await context.close(); }

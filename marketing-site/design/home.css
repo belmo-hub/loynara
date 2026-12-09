@@ -295,6 +295,7 @@ section.block{padding:var(--section) 0 0}
   .shops{display:block}
   .chips{display:flex;flex-wrap:wrap;gap:8px;padding:2px 0 20px}
   .chips button{flex:none;min-height:44px;padding:12px 16px;border-radius:var(--pill);border:0;background:var(--surface);box-shadow:inset 0 0 0 1.5px var(--line-strong);font:inherit;font-weight:720;font-size:15px;color:var(--ink);cursor:pointer}
+  .billing{border-color:CanvasText}.billing label:has(:checked){forced-color-adjust:none;background:Highlight;color:HighlightText}
   .chips button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
   .shops .shop{min-height:0}.shops .shop:not(.show){display:none}.shops .shop.show{display:flex}
 }
@@ -369,6 +370,22 @@ section.block{padding:var(--section) 0 0}
 .incl li{text-wrap:pretty;display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-bottom:1px solid var(--line);font-weight:650}
 .incl li:last-child{border:0}
 .incl li:before{content:"";flex:none;width:10px;height:18px;margin:2px 4px 0 6px;border:solid var(--action);border-width:0 3px 3px 0;transform:rotate(45deg)}
+/* Monatlich / Jährlich (Design, 10 Dec): a radio pair as one pill track; no script, #preis:has() switches. Both states of a card
+   share one grid cell so the amount never moves; the hidden one is visibility:hidden, so it is not read out. */
+.billing{display:inline-flex;gap:4px;padding:4px;margin:0 0 20px;border:1px solid var(--line-strong);border-radius:var(--pill)}
+.billing legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.billing label{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:var(--pill);font-size:14px;font-weight:720;cursor:pointer;transition:background-color 160ms var(--ease),color 160ms var(--ease)}
+.billing input{position:absolute;opacity:0;width:1px;height:1px}
+.billing label:has(:checked){background:var(--action);color:var(--on-action)}
+.billing label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.pstates{display:grid}.pstates>.ps{grid-area:1/1;transition:opacity 160ms var(--ease),visibility 160ms}
+.pstates>.ps+.ps,.free .py{visibility:hidden;opacity:0}
+.free .pm,.free .py{grid-area:1/1}.free>div:has(.pm){display:grid}
+#preis:has(#billing-year:checked) .pstates>.ps:first-child,#preis:has(#billing-year:checked) .free .pm{visibility:hidden;opacity:0}
+#preis:has(#billing-year:checked) .pstates>.ps+.ps,#preis:has(#billing-year:checked) .free .py{visibility:visible;opacity:1}
+.pcard .pyl{display:none;margin-top:8px;color:var(--muted);font-size:15px}#preis:has(#billing-year:checked) .pcard .pyl{display:block}
+.plate-fee{margin-top:12px;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){.pstates>.ps,.billing label{transition:none}}
 @media (max-width:1023px){.price{grid-template-columns:minmax(0,1fr)}.pcard,.incl{padding:32px}}
 @media (max-width:420px){.pcard,.incl{padding:24px}.pcard .acts .btn,.close .acts .btn,.form .btn{white-space:normal;text-align:center;width:100%}}
 
@@ -443,6 +460,7 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
 @media (forced-colors:active){
   .btn,.menu,.chips button{border:2px solid ButtonText}
   .menu span{background:ButtonText}
+  .billing{border-color:CanvasText}.billing label:has(:checked){forced-color-adjust:none;background:Highlight;color:HighlightText}
   .chips button[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;outline-color:CanvasText}
   .phone,.plate,.card,.tile,.sliders,.result,.pcard,.incl,.form,.st.on,.cashier .ok,.cashier .no,.cash .ok,.av{border:2px solid CanvasText}
   .bars i{background:CanvasText}.bars i.n{background:Highlight}.bars i.zu{background:none;border:1.5px solid CanvasText}
