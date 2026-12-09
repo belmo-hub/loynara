@@ -50,7 +50,7 @@ function builderMarkup(patch: Record<string, unknown>, step = 0) {
   return renderToStaticMarkup(createElement(CampaignsView));
 }
 function buttonMarkup(html: string, label: string) {
-  return html.match(new RegExp(`<button[^>]*>${label}</button>`))?.[0];
+  return html.match(new RegExp(`<button[^>]*>(?:<span class="ow-busy"><span>)?${label}<`))?.[0]; // a BusyLabel keeps the idle words in its first span
 }
 describe("campaign builder rejects invalid audience thresholds before API calls", () => {
   it.each([

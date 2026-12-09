@@ -6,7 +6,7 @@ import { ClientApiError, postJson, type PublicProgram } from "@/components/clien
 import { headStartFloor } from "@/lib/card-extras";
 import { useDirtyGuard } from "./owner-context";
 import { GuardedLink } from "./owner-shell";
-import { CardLinePreview, nf, Notice, NumberStepper, OwnerIcon } from "./owner-ui";
+import { BusyLabel, CardLinePreview, nf, Notice, NumberStepper, OwnerIcon } from "./owner-ui";
 import { minimumSpendText, otherRewardsHint, parseWholeNumber, REWARD_NAME_MISSING, SHORT_NAME, unitDative, unitName, WHOLE_NUMBER } from "./program-helpers";
 
 const TITLE_MAX = 180, COST_MAX = 100_000; // the server's limits for a reward's name and threshold
@@ -110,7 +110,7 @@ export function NewReward({ slug, program, onSaved }: { slug: string; program: P
           {error && <div ref={fail} className="ow-qfail"><Notice tone="danger" role="alert"><strong>Speichern fehlgeschlagen</strong>{error} Deine Eingaben sind noch da.</Notice></div>}
         </>}
         {/* Not disabled while saving: the button keeps the focus, and a second tap does nothing (`busy`). */}
-        <div className="ow-qsave"><button type="submit" className="ow-btn ow-btn--primary" aria-busy={busy}>{step < 3 ? "Weiter" : busy ? "Speichern …" : "Prämie speichern"}</button></div>
+        <div className="ow-qsave"><button type="submit" className="ow-btn ow-btn--primary" aria-busy={busy}>{step < 3 ? "Weiter" : <BusyLabel busy={busy} label="Prämie speichern" busyLabel="Speichern …" />}</button></div>
       </form>
     </div>
   );

@@ -762,6 +762,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 .ow-busy[data-busy] > span:first-child, .ow-busy:not([data-busy]) > span:last-child { opacity: 0; filter: blur(4px); }
 .ow-busy .ow-spinner { width: 1em; height: 1em; }
 .ow-busy:not([data-busy]) .ow-spinner { animation-play-state: paused; }
+.ow-busy[data-busy] > span { transition-delay: 300ms; } /* DESIGN.md Loading: a quicker answer is never seen; leaving busy is at once */
 @media (prefers-reduced-motion: reduce) { .ow-spinner { animation-duration: 2s !important; animation-iteration-count: infinite !important; } }
 /* Row add and remove (Design R3, 23 Nov): a row added in place opens by its height (0fr → 1fr) and fades in over
    --dur-ui; a removed one fades over --dur-press while its height closes over 160 ms. Instant under reduced motion. */

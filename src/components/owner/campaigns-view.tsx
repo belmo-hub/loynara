@@ -6,7 +6,7 @@ import { ChevronLeft } from "lucide-react";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "@/components/client-api";
 import { audienceDefinitionSchema, type AudienceDefinition } from "@/lib/audience-definition";
 import { useDirtyGuard, useOwner } from "./owner-context";
-import { germanDate, Notice, OwnerDialog, OwnerIcon, PageHead, Skeleton } from "./owner-ui";
+import { BusyLabel, germanDate, Notice, OwnerDialog, OwnerIcon, PageHead, Skeleton } from "./owner-ui";
 import { BackToActions } from "./actions-list";
 import { useLoad } from "./use-load";
 import { campaignSaveId } from "./campaign-save-response";
@@ -265,7 +265,7 @@ export function CampaignsView() {
           {e.kind === "frequent_visitors" && <div className="ow-field"><label htmlFor="c-min">Mindestens bestätigte Vorgänge</label><input id="c-min" className="ow-input ow-field--narrow" type="number" min={1} max={10000} value={e.minCheckouts} onChange={event => change({ minCheckouts: Number(event.target.value) })} /></div>}
           {e.kind === "close_to_reward" && <div className="ow-grid-2"><div className="ow-field"><label htmlFor="c-rem">Höchstens fehlende {unit}</label><input id="c-rem" className="ow-input" type="number" min={1} max={100000} value={e.maxRemaining} onChange={event => change({ maxRemaining: Number(event.target.value) })} /></div><div className="ow-field"><label htmlFor="c-rw">Prämie</label><select id="c-rw" className="ow-select" value={e.rewardId} onChange={event => change({ rewardId: event.target.value })}><option value="">Nächste aktive Prämie</option>{program.state === "ok" && program.data.rewards.map(reward => <option key={reward.rewardId} value={reward.rewardId}>{reward.title}</option>)}</select></div></div>}
           <div className="ow-readonly"><strong>{audienceSentence(e, unit)}.</strong>
-            <div className="ow-mt-2" style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-3)" }}><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}>{preview.state === "loading" ? "Wird berechnet …" : "Zielgruppe prüfen"}</button>{cardViewFor(e) && <a className="ow-link ow-link--block" href={cardViewFor(e)!} target="_blank" rel="noopener">Diese Karten ansehen (neuer Tab)</a>}
+            <div className="ow-mt-2" style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-3)" }}><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}><BusyLabel busy={preview.state === "loading"} label="Zielgruppe prüfen" busyLabel="Wird berechnet …" /></button>{cardViewFor(e) && <a className="ow-link ow-link--block" href={cardViewFor(e)!} target="_blank" rel="noopener">Diese Karten ansehen (neuer Tab)</a>}
               <div role="status" aria-live="polite" className="ow-live-under">{preview.state === "ok" && p && <span><strong className="ow-num">{p.total}</strong> {p.total === 1 ? "Karte" : "Karten"}, davon <strong className="ow-num">{p.eligibleCount}</strong> per E-Mail erreichbar. Stand {germanDate(p.asOf, "feed")}.</span>}{preview.state === "error" && <span className="ow-error">{preview.message}</span>}</div></div>
           </div>
         </>}
@@ -286,7 +286,7 @@ export function CampaignsView() {
             <dt>Betreff</dt><dd>{e.subject}</dd>
           </dl>
           <div className="ow-readonly" aria-live="polite">
-            <div className="ow-row" style={{ justifyContent: "space-between" }}><strong>Wer wird erreicht?</strong><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}>{preview.state === "loading" ? "Wird berechnet …" : p ? "Neu berechnen" : "Berechnen"}</button></div>
+            <div className="ow-row" style={{ justifyContent: "space-between" }}><strong>Wer wird erreicht?</strong><button type="button" className="ow-btn ow-btn--secondary ow-btn--sm" onClick={() => void inspect()} disabled={preview.state === "loading" || !okStep0}><BusyLabel busy={preview.state === "loading"} label={p ? "Neu berechnen" : "Berechnen"} busyLabel="Wird berechnet …" /></button></div>
             {preview.state === "error" && <p className="ow-error" role="alert">{preview.message}</p>}
             {p && <>
               <p className="ow-mt-2"><strong className="ow-num">{p.total}</strong> {p.total === 1 ? "Karte" : "Karten"} in der Zielgruppe, <strong className="ow-num">{p.eligibleCount}</strong> kontaktierbar. Stand {germanDate(p.asOf, "feed")}. Das ist eine Vorschau, keine Zusage für die Zustellung.</p>
@@ -315,7 +315,7 @@ export function CampaignsView() {
         <div className="ow-row" style={{ justifyContent: "space-between" }}>
           <span className="ow-row"><button type="button" className="ow-btn ow-btn--secondary" onClick={() => { if (builder.step === 0) { closeBuilder(); } else setBuilder({ ...builder, step: builder.step - 1 }); }}>{builder.step === 0 ? "Abbrechen" : "Zurück"}</button></span>
           <span className="ow-row">
-            {builder.step === 2 && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => void saveDraft()} disabled={busy || !okStep0 || !okStep1} aria-busy={busy}>{busy ? "Speichern …" : builder.savedId ? "Entwurf aktualisieren" : "Entwurf speichern"}</button>}
+            {builder.step === 2 && <button type="button" className="ow-btn ow-btn--secondary" onClick={() => void saveDraft()} disabled={busy || !okStep0 || !okStep1} aria-busy={busy}><BusyLabel busy={busy} label={builder.savedId ? "Entwurf aktualisieren" : "Entwurf speichern"} busyLabel="Speichern …" /></button>}
             {builder.step === 2 && builder.savedId && mode !== "disabled" && <button type="button" className="ow-btn ow-btn--primary" disabled={busy || dirty || senderMissing || !okStep0 || !when[builder.savedId]} onClick={() => void act(builder.savedId!, "schedule")}>Planen</button>}
             {builder.step < 2 && <button type="button" className="ow-btn ow-btn--primary" disabled={builder.step === 0 ? !okStep0 : !okStep0 || !okStep1} onClick={() => { const next = builder.step + 1; setBuilder({ ...builder, step: next }); if (next === 2 && preview.state === "idle") void inspect(); }}>Weiter</button>}
           </span>

@@ -135,13 +135,13 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
       {/* Saved (Design, #426): the status alone, „Gespeichert“ with its check, until the next edit. */}
       {state !== "saved" && <span className="ow-row">
         {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy}>{discardLabel}</button>}
-        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={() => { pressed.current = true; if (!asSubmit) onSave?.(); }} disabled={busy || !canSave} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
+        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={() => { pressed.current = true; if (!asSubmit) onSave?.(); }} disabled={busy || !canSave} aria-busy={busy}><BusyLabel busy={busy} label={saveLabel} busyLabel="Speichern …" /></button>
       </span>}
       {/* The buttons as they stood while saving, a picture only: they blur out in place while „Gespeichert“ blurs in where
           the save button was (owner.css, Saved). Never shown under reduced motion. */}
       {afterSave && <span className="ow-row ow-savebar-leaving" aria-hidden="true" inert>
         {onDiscard && <span className="ow-btn ow-btn--secondary" aria-disabled="true">{discardLabel}</span>}
-        <span className="ow-btn ow-btn--primary" aria-disabled="true">Speichern …</span>
+        <span className="ow-btn ow-btn--primary" aria-disabled="true"><BusyLabel busy label={saveLabel} busyLabel="Speichern …" /></span>
       </span>}
     </div>
   );
