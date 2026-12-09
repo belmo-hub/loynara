@@ -44,10 +44,15 @@ export function OwnerDialog({ title, children, actions, onClose, tone = "default
     return () => {
       if (!el || !parent || !el.isConnected || el.closest("[data-keys]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       const ghost = el.cloneNode(true) as HTMLElement;
-      const fields = el.querySelectorAll<HTMLInputElement>("input, textarea, select"), copies = ghost.querySelectorAll<HTMLInputElement>("input, textarea, select");
-      fields.forEach((field, i) => { if (copies[i]) copies[i].value = field.value; }); // a clone keeps markup, not what was typed
+      // A clone carries what was typed into inputs, not a select's pick; its ids go, so labels never point into the copy.
+      const picks = el.querySelectorAll("select"), copies = ghost.querySelectorAll("select");
+      picks.forEach((pick, i) => { if (copies[i]) copies[i].value = pick.value; });
+      ghost.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
       ghost.inert = true; ghost.setAttribute("aria-hidden", "true"); ghost.setAttribute("data-leaving", "");
       parent.insertBefore(ghost, el.nextSibling);
+      // A real close removes the dialog in this same commit; one still here (Strict Mode's second mount in dev, a Suspense
+      // hide) was never closed, so its copy goes before it is painted.
+      queueMicrotask(() => { if (el.isConnected) ghost.remove(); });
       const done = () => ghost.remove();
       ghost.addEventListener("animationend", event => { if (event.target === ghost) done(); });
       setTimeout(done, 400);

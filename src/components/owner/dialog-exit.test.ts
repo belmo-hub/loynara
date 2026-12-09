@@ -12,6 +12,11 @@ describe("OwnerDialog's exit", () => {
     expect(ui).toContain('ghost.inert = true; ghost.setAttribute("aria-hidden", "true"); ghost.setAttribute("data-leaving", "");');
     expect(ui).toContain("setTimeout(done, 400);");
   });
+  it("drops the picture of a dialog that was never closed, and gives the picture no ids", () => {
+    expect(ui).toContain("queueMicrotask(() => { if (el.isConnected) ghost.remove(); });");
+    expect(ui).toContain('ghost.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));');
+    expect(ui).not.toContain('querySelectorAll<HTMLInputElement>("input, textarea, select")'); // a file input's value cannot be set
+  });
   it("mirrors the entry: the scrim fades and the card scales back to .96 in 160 ms, and the picture takes no pointer", () => {
     expect(css).toContain(".ow-dialog-scrim[data-leaving] { pointer-events: none; animation: ow-leave 160ms linear forwards; }");
     expect(css).toContain(".ow-dialog-scrim[data-leaving] > .ow-dialog { animation: ow-out 160ms var(--ease-out) forwards; }");
