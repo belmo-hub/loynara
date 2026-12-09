@@ -26,7 +26,7 @@ import { DemoDataChip, type Tile } from "./overview-board";
 import { useOwner } from "./owner-context";
 import { freshFade } from "./owner-shell";
 import styles from "./customers-view.module.css";
-import { ErrorNotice, LinkPending, LoadingBlock, nf, OwnerIcon } from "./owner-ui";
+import { ErrorNotice, LinkPending, LoadingBlock, nf, OwnerIcon, Skeleton } from "./owner-ui";
 import { WINBACK_HREF } from "./retention-insights";
 import { useLoad } from "./use-load";
 import type { Winback } from "./winback-card";
@@ -246,6 +246,8 @@ function ListScreen({ fresh }: { fresh: Record<string, MerchantMember> }) {
             </Link></li>)}</ul>}
         </section>
         <div className={styles.main}>
+          {/* The picker's place is kept while the groups load, so the cards do not drop 68 when it comes. */}
+          {!searched && summary.state === "loading" && <div className={styles.pickerHold}><Skeleton height={52} /></div>}
           {!searched && tiles.length > 0 && <label className={styles.picker}>
             <span className="ow-sr">Gruppe</span>
             <select value={current?.key} onChange={event => router.push(tiles.find(tile => tile.key === event.target.value)!.href!)}>

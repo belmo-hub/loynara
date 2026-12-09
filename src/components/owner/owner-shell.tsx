@@ -318,7 +318,8 @@ export function OwnerShell({ children, notice }: { children: ReactNode; notice?:
           <Link href="/cashier" className="ow-utility" onClick={openCashier}><OwnerIcon name="till" size={20} />Kasse öffnen</Link>
           {/* Who is signed in, and the rare way out: one quiet block under the daily till button (I-15, F-22). */}
           <div className="ow-side-who">
-            {me && <p className="ow-who">{me.businessName}<br />{me.role === "owner" ? "Inhaber:in" : "Manager:in"}</p>}
+            {/* Before the account is read, its two lines stand empty, so the block does not grow 50 under the nav. */}
+            {me ? <p className="ow-who">{me.businessName}<br />{me.role === "owner" ? "Inhaber:in" : "Manager:in"}</p> : <p className="ow-who" aria-hidden="true">{"\u00a0"}<br />{"\u00a0"}</p>}
             <LogoutButton className="ow-btn ow-btn--ghost" onSignedOut={owner.resetAfterSignOut} />
           </div>
         </div>

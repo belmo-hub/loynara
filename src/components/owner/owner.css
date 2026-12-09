@@ -86,7 +86,8 @@ html:has(.ow-subnav) { scroll-padding-top: 49px; }
   /* The bottom bar and the „Mehr“ page take over (ENG-122c). */
   .ow-side { display: none; }
   .ow-topbar { position: sticky; top: 0; z-index: var(--z-nav); display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0 var(--space-4); background: var(--color-raised); border-bottom: 1px solid var(--color-line); }
-  .ow-topbar-loc { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+  /* Two lines tall before the shop's name and place arrive, so the placeholder's one line does not grow 24 under them. */
+  .ow-topbar-loc { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; min-height: calc(1.25 * (var(--text-16) + var(--text-14))); }
   /* The shop over its location, as in the approved mocks (A-22, F-22). */
   .ow-topbar-loc strong { font-size: var(--text-16); font-weight: var(--weight-heavy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ow-topbar-loc span { font-size: var(--text-14); font-weight: var(--weight-body); color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -430,7 +431,8 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
   .ow-savebar:not(.ow-card *, .ow-studio + *) { width: 100%; max-width: 40rem; }
 }
 /* A segmented control is as wide as its options, not the page (founder, 13 Nov); on a phone it still fills the line. */
-.ow-page > .ow-seg { align-self: flex-start; }
+.ow-page > :is(.ow-seg, .ow-segfold) { align-self: flex-start; }
+.ow-segfold > .ow-seg { overflow: clip; overflow-clip-margin: var(--space-1); } /* the fold clips, never the focus ring */
 /* Aktionen's rows keep the 40rem column of the other list pages (Kundenkarten, Programm). */
 .ow-actions > .ow-rows-section { max-width: 40rem; }
 /* So do Ergebnisse, Beratung and the manager's read-only Programm, and a page's loading rows, so the content does not
