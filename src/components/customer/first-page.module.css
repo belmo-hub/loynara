@@ -52,7 +52,13 @@
 .reward { color: var(--color-accent-text); }
 /* A running Happy Hour: the same kind of line as the gift, 8 under the goal. */
 .happy { display: flex; align-items: center; gap: var(--space-2); margin: calc(var(--space-2) - var(--space-4)) 0 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
-.happy svg, .start svg { flex: none; color: var(--color-accent-text); }
+/* The icon sits on the first line when a line wraps (a 360 px phone). The accent stays on the gift and the reward. */
+.start, .happy { align-items: flex-start; }
+.start svg, .happy svg { flex: none; margin-top: 2px; }
+.start svg { color: var(--color-accent-text); }
+.happy svg { color: var(--color-ink-muted); }
+/* The track starts at the card's padding: the ladder's inset is for the goal dot that hangs past its right end. */
+.card .ladder { margin-inline-start: 0; }
 /* The counter line belongs to the button: 8 under it. */
 .form > .next { margin-top: calc(var(--space-2) - var(--space-4)); }
 .next { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); text-wrap: pretty; }

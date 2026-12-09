@@ -19,7 +19,7 @@ export function FirstCard({ program, label, promised = 0, filled = 0, created = 
   const points = program.programType === "points", note = promised > 0 ? HEAD_START_DRAFT.spoken(promised) : undefined;
   return <section className={`join-hero ${first.card}`} aria-label={label} data-created={created || undefined} data-promised={(!points && Math.min(promised, 2)) || undefined}>
     {points
-      ? <PointsLadder balance={filled} landedFrom={filled > 0 ? 0 : undefined} rewards={(program.rewards?.length ? program.rewards : [{ title: program.rewardTitle, cost: program.rewardCost }]).map(item => ({ title: item.title, cost: item.cost }))} locale="de" note={note} />
+      ? <PointsLadder balance={filled} landedFrom={filled > 0 ? 0 : undefined} rewards={(program.rewards?.length ? program.rewards : [{ title: program.rewardTitle, cost: program.rewardCost }]).map(item => ({ title: item.title, cost: item.cost }))} locale="de" note={note} className={first.ladder} />
       : <StampGrid earned={filled} landed={filled > 0 ? filled : undefined} landedCount={filled || 1} total={program.rewardCost} locale="de" reward={<Gift size={22} />} className={first.stamps} note={note} />}
     {foot && <p className={`join-reward ${first.foot}`}><Gift size={20} aria-hidden="true" /><span><strong>{program.rewardTitle}</strong> für {withUnit(program.rewardCost, program.programType, "de")}{bonus && <span className={first.bonus}> · Startbonus</span>}</span></p>}
   </section>;
