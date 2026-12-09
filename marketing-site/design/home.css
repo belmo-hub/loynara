@@ -266,7 +266,7 @@ p{text-wrap:pretty}
   html{scroll-behavior:auto}
   .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
-  .faq summary:after{transition:none}
+  .faq details summary:after{transition:none}
   .scene{height:auto}
   .stage{position:relative;height:auto;background:none!important;overflow:visible}
   .stage>.wrap{display:block;height:auto}
