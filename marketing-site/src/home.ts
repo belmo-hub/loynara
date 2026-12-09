@@ -46,7 +46,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         </div>
       </div></div>
       <div class="side r">
-        <p><b>${price} pro Monat und Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}.</b><br>Antippen oder QR-Code, ohne App.</p>
+        <p><b>${price} pro Monat und Standort</b>${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}.<br>Antippen oder QR-Code, ohne App.</p>
       </div>
     </div>
     <div class="tapzone">
