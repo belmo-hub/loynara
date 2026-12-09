@@ -104,10 +104,17 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
   useLayoutEffect(() => {
     const el = bar.current, row = el?.querySelector<HTMLElement>(":scope > .ow-row"), save = row?.lastElementChild;
     if (!el) return;
-    if (state === "saved") { if (held.current) el.style.minHeight = `${held.current}px`; return; }
+    if (state === "saved") {
+      if (held.current) el.style.minHeight = `${held.current}px`;
+      // On phones the pinned bar then settles to the status's own line once the check has rung (owner.css, Saved), so
+      // it does not cover the page at its full height until the next edit. shortcut: 900 ms is the ring's end
+      // (--dur-press + --dur-ui + --dur-reward); change both together.
+      const settle = window.setTimeout(() => { el.dataset.settled = ""; }, 900);
+      return () => { window.clearTimeout(settle); delete el.dataset.settled; };
+    }
     el.style.minHeight = ""; held.current = el.offsetHeight;
     if (!row || !(save instanceof HTMLElement)) return;
-    const place = { "--ow-row-x": row.offsetLeft, "--ow-row-y": row.offsetTop, "--ow-save-x": save.offsetLeft, "--ow-save-y": save.offsetTop, "--ow-save-w": save.offsetWidth };
+    const place = { "--ow-row-x": row.offsetLeft, "--ow-row-y": row.offsetTop, "--ow-save-x": save.offsetLeft, "--ow-save-y": save.offsetTop, "--ow-save-w": save.offsetWidth, "--ow-save-h": save.offsetHeight, "--ow-save-b": el.offsetHeight - save.offsetTop - save.offsetHeight };
     for (const [name, px] of Object.entries(place)) el.style.setProperty(name, `${px}px`);
   }, [state]);
   // After a save pressed here the buttons go: focus moves to the status line, so it is not lost with them. „Speichern“ is
