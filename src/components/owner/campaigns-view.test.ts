@@ -11,7 +11,7 @@ vi.mock("react", async original => {
 });
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query), useRouter: () => ({ push: () => {} }) }));
 vi.mock("./owner-context", () => ({ useDirtyGuard: () => {}, useOwner: () => ({ me: { role: state.role, businessName: "Synthetic Café", locationName: "Berlin", programSlug: "synthetic", programType: "stamp", hiddenSurfaces: [] }, locations: [], announce: () => {} }) }));
-vi.mock("./use-load", () => ({ useLoad: (url: string) => [{ state: "ok", data: url.startsWith("/api/merchant/campaigns") ? { deliveryMode: state.mode, campaigns: state.campaigns } : { rewards: [{ id: "version", rewardId: "75e35319-6a75-4377-bb91-a6c5ce1bcd00", title: "Coffee", cost: 8 }] } }, () => {}] }));
+vi.mock("./use-load", () => ({ useLoad: (url: string) => [{ state: "ok", at: 2, data: url.startsWith("/api/merchant/campaigns") ? { deliveryMode: state.mode, campaigns: state.campaigns } : { rewards: [{ id: "version", rewardId: "75e35319-6a75-4377-bb91-a6c5ce1bcd00", title: "Coffee", cost: 8 }] } }, () => {}] }));
 
 import { CampaignsView } from "./campaigns-view";
 import MerchantAudiencesPage from "@/app/merchant/audiences/page";
@@ -86,12 +86,15 @@ describe("the row an action just changed (O3)", () => {
   it("marks only that row, and the mark fades once over 1.2 s", () => {
     const row = (id: string) => ({ id, title: `Synthetic ${id}`, subject: "Subject", status: "scheduled", audienceCount: 0, queuedCount: 0, scheduledAt: null });
     state.campaigns = [row("a"), row("b")];
-    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, "b"];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "b", at: 1 }];
     const html = renderToStaticMarkup(createElement(CampaignsView));
     expect(html.match(/data-changed="true"/g)).toHaveLength(1);
     expect(html.indexOf('data-changed="true"')).toBeGreaterThan(html.indexOf("Synthetic a"));
+    // The mark waits for the list read after the action: on the old list (read before the action) it never shows.
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "b", at: 3 }];
+    expect(renderToStaticMarkup(createElement(CampaignsView))).not.toContain("data-changed");
     const css = readFileSync(join(__dirname, "owner.css"), "utf8");
-    expect(css).toMatch(/\.ow-reward\[data-changed\]::before \{[^}]*animation: ow-changed 1200ms [^;}]*;[^}]*\}/);
+    expect(css).toMatch(/\.ow-reward\[data-changed\]::before \{[^}]*animation: ow-changed 1200ms var\(--ease-in-out\);[^}]*\}/);
     expect(css).toMatch(/@keyframes ow-changed \{ 0%, 35% \{ opacity: 1; \} \}/);
   });
 });

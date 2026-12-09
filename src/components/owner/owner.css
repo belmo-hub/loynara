@@ -608,8 +608,9 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
    global reduced-motion rule ends it at once there. The tint bleeds 8 past the row's edges behind its content, so
    neither the text nor the rule above moves. Neutral fill, as a selected row: green is the next step only (D-020). */
 .ow-reward[data-changed] { position: relative; isolation: isolate; }
-.ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-fill); opacity: 0; pointer-events: none; animation: ow-changed 1200ms ease-in-out; }
+.ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-fill); opacity: 0; pointer-events: none; animation: ow-changed 1200ms var(--ease-in-out); }
 @keyframes ow-changed { 0%, 35% { opacity: 1; } } /* held, then fades: ease-out alone left it almost gone by 400 ms */
+@media (prefers-reduced-motion: reduce) { .ow-reward[data-changed]::before { animation: none; } } /* not even one frame */
 .ow-reward-head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; flex: 1 1 260px; }
 .ow-reward-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
 .ow-reward-main > strong { font-size: var(--text-16); }
