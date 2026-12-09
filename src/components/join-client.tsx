@@ -10,7 +10,7 @@ import { changeLines } from "@/lib/change-lines";
 import { withUnit } from "@/lib/units";
 import { consentLines } from "./card-wallet-messages";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "./client-api";
-import { CalendarClock, Gift, TriangleAlert } from "lucide-react";
+import { CalendarClock, Clock, Gift, TriangleAlert } from "lucide-react";
 import { markJoined } from "./customer/booking-moment";
 import { BookingPill } from "./customer/customer-card";
 import { FirstCard } from "./customer/first-card";
@@ -104,8 +104,14 @@ export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "r
 export const firstPage = (flag: boolean, locale: "de" | "fr") => flag && locale === "de";
 export const joinNeedsTick = (locale: "de" | "fr", accepted: boolean) => locale === "fr" && !accepted;
 
+/** After a tag tap, under the card: what the guest gets at the counter now (after a Startbonus, the next one). */
+export const atCounterLine = (type: "stamp" | "points", startbonus: number) => `${type === "points" ? startbonus > 0 ? "Weitere Punkte" : "Die ersten Punkte" : startbonus > 0 ? "Den nächsten Stempel" : "Den ersten Stempel"} gibt es gleich an der Kasse.`;
+
 export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?: boolean }) {
   const router = useRouter();
+  // A tag tap that found no card stored its path. Read once on mount (the page shows its placeholder until the
+  // programme loads), so the submit clearing it does not take the line away mid-page.
+  const [fromTap] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("loynara_tap_return") !== null);
   const [program, setProgram] = useState<PublicProgram | null>(null);
   const [loading, setLoading] = useState(true);
   const [returning, setReturning] = useState<Returning>({ state: "checking" });
@@ -249,6 +255,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   // ENG-207: what the button on screen gives the new card (the owner's Startbonus at sign-up, as the server caps it).
   // Shown once the returning check has answered, and only on the plain join: a further card gets none.
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
+  // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
+  const goal = program.rewardTitle ? `${withUnit(program.rewardCost, program.programType, "de")}, dann ${program.rewardTitle.replace(/[.!?]+$/, "")}` : null;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
@@ -257,8 +265,15 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       <span className={first.tile} aria-hidden="true">{Array.from(program.businessName)[0]}</span>
       <div><h1 className={first.name}>{program.businessName}</h1><p className={first.location}>{program.locationName}</p></div>
     </div>
+    {/* The goal before the card (Pitch Coach and Knowledge System, 9 Dec): the shop's own reward, then the gift, then a Happy Hour that is running. */}
+    {goal && <p className={first.goal}>{goal}</p>}
+    {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so nothing below it moves. */}
+    {offer > 0 && <p className={first.start} data-wait={!offerShown || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
+    {program.happyHourUntil && <p className={first.happy}><Clock size={20} aria-hidden="true" />Doppelte Punkte bis {program.happyHourUntil === "24:00" ? "Mitternacht" : program.happyHourUntil}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
-    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} />
+    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
+    {/* Only after a tag tap: the stamp it is for comes at the counter once the card exists. */}
+    {fromTap && <p className={first.next} data-wait={(offer > 0 && !offerShown) || undefined}>{atCounterLine(program.programType, offer)}</p>}
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
@@ -325,8 +340,6 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {top}
     {createdLine}
     <div className={first.blocks} data-leaving={created || undefined}>
-      {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so the button does not move. */}
-      {offer > 0 && <p className={first.start} data-wait={!offerShown || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
       {iphone && <ol className={styles.steps}>
         <li><span aria-hidden="true">1</span><p><strong>Karte erstellen</strong>Ohne App und ohne Konto</p></li>
         <li><span aria-hidden="true">2</span><p><strong>In Apple Wallet legen</strong>Dann ist sie bei deinen Karten</p></li>

@@ -177,6 +177,8 @@ export type EndedAccountResponse = { userId: string; tenantId: string; publicBas
 export type PublicProgram = {
   /** A confirmed programme end (YYYY-MM-DD). */
   endsOn?: string;
+  /** End (HH:MM, shop time) of a Happy Hour running now; points by purchase only. */
+  happyHourUntil?: string;
   businessName: string;
   locationName: string;
   programName: string;

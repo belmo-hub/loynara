@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProgram } from "./client-api";
-import { FIRST_TAP_PILL_MS, FIRST_TAP_STEP_MS, firstCardHeight, firstPage, firstTapHold, joinEndLine, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
+import { atCounterLine, FIRST_TAP_PILL_MS, FIRST_TAP_STEP_MS, firstCardHeight, firstPage, firstTapHold, joinEndLine, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
 
 describe("a join refused because the shop changed the programme (ENG-100 W58)", () => {
   const shown = { programName: "Alt" } as PublicProgram, fresh = { programName: "Neu" } as PublicProgram;
@@ -195,7 +195,7 @@ describe("the Startbonus on the first page (ENG-207)", () => {
     const source = await read("src/components/join-client.tsx");
     expect(source.match(/setCredited\(/g)).toHaveLength(1);
     expect(source).toContain("const bonus = result.headStart ?? 0, still = matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n        setCredited(bonus);");
-    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} />");
+    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />");
     // The rings stay through the card's press; the booked places take their place at the step and land with no delay.
     expect(source).toContain("const filled = landedBonus ? credited : 0;");
     expect(source).toContain("if (bonus > 0) { if (still) setLandedBonus(true); else setTimeout(() => setLandedBonus(true), FIRST_TAP_STEP_MS); }");
@@ -227,5 +227,22 @@ describe("the Startbonus on the first page (ENG-207)", () => {
     // One mark, in the page's memory: what the pill says and when it dropped in. Never the card link.
     expect(source.match(/markJoined\(/g)).toHaveLength(1);
     expect(source).toContain('markJoined(Date.now(), pillAt ? { credited: bonus, points: program?.programType === "points", at: pillAt } : undefined);');
+  });
+});
+
+describe("the first page after a tag tap (9 Dec)", () => {
+  it("says what the guest gets at the counter now, the next one after a Startbonus", () => {
+    expect(atCounterLine("stamp", 0)).toBe("Den ersten Stempel gibt es gleich an der Kasse.");
+    expect(atCounterLine("stamp", 2)).toBe("Den nächsten Stempel gibt es gleich an der Kasse.");
+    expect(atCounterLine("points", 0)).toBe("Die ersten Punkte gibt es gleich an der Kasse.");
+    expect(atCounterLine("points", 25)).toBe("Weitere Punkte gibt es gleich an der Kasse.");
+  });
+  it("leads with the shop's reward and puts the Startbonus and a running Happy Hour above the card", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
+    const top = source.slice(source.indexOf("const top = newPage &&"), source.indexOf("<FirstCard program={program} label={t.cardPreview}"));
+    expect(source).toContain("`${withUnit(program.rewardCost, program.programType, \"de\")}, dann ${program.rewardTitle.replace(/[.!?]+$/, \"\")}`");
+    expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
+    expect(top).toContain("Zum Start bekommst du {withUnit(offer, program.programType, \"de\")} geschenkt.");
+    expect(top).toContain("Doppelte Punkte bis {program.happyHourUntil === \"24:00\" ? \"Mitternacht\" : program.happyHourUntil}");
   });
 });
