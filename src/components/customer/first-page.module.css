@@ -44,14 +44,14 @@
 /* The gift leads, 8 above the goal (the approved mock, case 2): Legal's whole sentence fits one line on a 390 phone without a chip's padding, so no box. */
 .start { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 calc(var(--space-2) - var(--space-4)); font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); color: var(--color-ink); text-wrap: pretty; }
 /* Hidden lines keep their place and leave the accessibility tree, so a gift that may not come is never announced. */
-.start[data-wait], .next[data-wait] { opacity: 0; visibility: hidden; }
-.start, .next { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
-@media (prefers-reduced-motion: reduce) { .start, .next { transition: none; } }
+.start[data-wait], .next[data-wait], .left[data-wait] { opacity: 0; visibility: hidden; }
+.start, .next, .left { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
+@media (prefers-reduced-motion: reduce) { .start, .next, .left, .goalFill { transition: none; } }
 /* The goal leads (9 Dec): the shop's reward as the page's largest words, the gift and a running Happy Hour under it. */
 .goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; hyphens: auto; hyphenate-limit-chars: 12 5 5; overflow-wrap: anywhere; }
 .reward { color: var(--color-accent-text); }
-/* A running Happy Hour: the same kind of line as the gift, 8 under the goal. */
-.happy { display: flex; align-items: center; gap: var(--space-2); margin: calc(var(--space-2) - var(--space-4)) 0 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
+/* A running Happy Hour: the same kind of line as the gift, under the card it speeds up. */
+.happy { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
 /* The icon sits on the first line when a line wraps (a 360 px phone). The accent stays on the gift and the reward. */
 .start, .happy { align-items: flex-start; }
 .start svg, .happy svg { flex: none; margin-top: 2px; }
@@ -113,3 +113,17 @@
   /* No transition either: the house rule gives every change .01 ms, which left the place empty for a frame. */
   .card .stamps li[data-new] { animation: none; transition-property: none; }
 }
+
+/* The points card toward its nearest reward (9 Dec): labels above the bar, the remaining line under it, so the bar sits
+   in the middle of the card. The scale is the reward's own cost, so the share drawn is the true share. */
+.goalBar { display: grid; gap: var(--space-3); }
+.goalBar p { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin: 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
+.goalTrack { position: relative; display: block; height: 10px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--merchant-ink) 45%, transparent); }
+/* Booked points only; it grows from its old value when the server books the Startbonus. */
+.goalFill { position: absolute; inset: 0; border-radius: inherit; background: var(--merchant-ink); transform: scaleX(var(--to)); transform-origin: left; transition: transform var(--dur-reward) var(--ease-in-out); }
+/* The promised stretch: an outline in the card's ink, never a fill before the server books it (ENG-207). */
+.goalPromise { position: absolute; inset-block: 0; left: 0; width: calc(var(--to) * 100%); min-width: 8px; border: 2px solid var(--merchant-ink); border-radius: inherit; }
+/* What is left with the Startbonus, in the card's ink. */
+.left { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--merchant-ink); }
+/* The shop's other rewards, regular weight under the bold labels, set apart from the bar's group. Full ink: only that is 4.5:1 on every brand colour. */
+.more { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--merchant-ink); }

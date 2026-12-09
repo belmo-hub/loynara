@@ -95,13 +95,23 @@ export const FIRST_TAP_STEP_MS = 300;
 /** ENG-207: the pill drops in this long after the answer, as the card comes back from its press; its 6 s start then. */
 export const FIRST_TAP_PILL_MS = 220;
 export const firstTapHold = (step: boolean, still: boolean, bonus = false) => still ? 400 : bonus ? 820 : step ? 220 : 400;
-/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, places up to 56 px 12 apart, 12, a 20 px footer, 16). */
-export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost">, foot = true) {
-  if (program?.programType === "points" || (program && program.rewardCost > STAMP_GRID_MAX)) return foot ? 120 : 88;
-  const rows = program ? Math.ceil(program.rewardCost / stampColumns(program.rewardCost)) : 2;
+/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, places up to 56 px 12 apart, 12, a 20 px footer, 16).
+ *  The guest's page (foot off) adds the line of what is left (12 + 20) and the other rewards (20 + 24 a line - 4). */
+export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards" | "headStart">>, foot = true) {
+  const bonus = program?.headStart ?? 0, cost = foot || !program ? program?.rewardCost ?? 8 : leadReward(program, bonus).cost;
+  const others = foot ? 0 : Math.max((program?.rewards?.length ?? 0) - 1, 0);
+  const extra = (bonus > 0 && !foot ? 32 : 0) + (others > 0 ? 20 + 24 * others - 4 : 0);
+  if (program?.programType === "points" || cost > STAMP_GRID_MAX) return (foot ? 120 : 74) + extra;
+  const rows = Math.ceil(cost / stampColumns(cost));
   // Places as on the card page: up to 56 px across a 326 px row (390 phone), 12 apart.
-  const place = Math.min(56, (326 - 12 * (stampColumns(program?.rewardCost ?? 8) - 1)) / stampColumns(program?.rewardCost ?? 8));
-  return Math.round(16 + rows * place + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16);
+  const place = Math.min(56, (326 - 12 * (stampColumns(cost) - 1)) / stampColumns(cost));
+  return Math.round(16 + rows * place + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16) + extra;
+}
+/** The reward the first page leads with (Pitch Coach and Knowledge System, 9 Dec, goal gradient): the nearest one the
+ *  guest can reach, the cheapest above the Startbonus; the shop's main reward when it has only one. */
+export function leadReward(program: Pick<PublicProgram, "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards">>, startbonus = 0) {
+  const nearest = [...(program.rewards ?? [])].sort((a, b) => a.cost - b.cost).find(item => item.cost > startbonus);
+  return nearest ? { title: nearest.title, cost: nearest.cost } : { title: program.rewardTitle ?? "", cost: program.rewardCost };
 }
 /** ENG-205: the new first page shows for German programmes while the flag is on; French keeps today's page (no French copy). */
 export const firstPage = (flag: boolean, locale: "de" | "fr") => flag && locale === "de";
@@ -262,7 +272,9 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
   // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
   // The reward in the warm accent (the approved mock, 9 Dec): the one word that should pull.
-  const goal = program.rewardTitle ? <>{keepUnits(withUnit(program.rewardCost, program.programType, "de"))}, dann <span className={first.reward}>{program.rewardTitle.replace(/[.!?]+$/, "")}</span></> : null;
+  // The nearest reward leads; read from the programme, not from the returning check, so the words never swap.
+  const lead = leadReward(program, program.headStart ?? 0);
+  const goal = lead.title ? <>{keepUnits(withUnit(lead.cost, program.programType, "de"))}, dann <span className={first.reward}>{lead.title.replace(/[.!?]+$/, "")}</span></> : null;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
@@ -274,9 +286,14 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {/* The gift leads, as in the approved mock's case 2: Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
     {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.</p>}
     {goal && <p className={first.goal}>{goal}</p>}
-    {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
-    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
+    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} lead={goal ? lead : undefined}
+      more={goal ? [...(program.rewards ?? [])].filter(item => !(item.title === lead.title && item.cost === lead.cost)).sort((a, b) => a.cost - b.cost) : undefined}>
+      {/* What is left once the gift is on the card, said as the remaining part (Knowledge System: the smaller number moves). Marketing confirms. */}
+      {offer > 0 && <p className={first.left} data-wait={!offerShown || created || undefined}>Mit dem Startbonus fehlen dir noch {keepUnits(withUnit(lead.cost - offer, program.programType, "de"))}.</p>}
+    </FirstCard>
+    {/* A running Happy Hour sits with the progress it speeds up. */}
+    {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
@@ -344,7 +361,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {top}
     {createdLine}
     <div className={first.blocks} data-leaving={created || undefined}>
-      {program.rewards?.length > 1 && <ul className={styles.rewardList} aria-label="Weitere Prämien">{program.rewards.slice(1).map(item => <li key={item.id}><strong>{item.title}</strong><span>{withUnit(item.cost, program.programType, "de")}</span></li>)}</ul>}
+      {/* The other rewards are named on the card (9 Dec); the list stays for a page without the reward headline. */}
+      {!goal && program.rewards?.length > 1 && <ul className={styles.rewardList} aria-label="Weitere Prämien">{program.rewards.slice(1).map(item => <li key={item.id}><strong>{item.title}</strong><span>{withUnit(item.cost, program.programType, "de")}</span></li>)}</ul>}
       <div className={first.rules}>{rulesBlock}{referralLines}</div>
       {errorLine("rules")}
       <form className={first.form} onSubmit={submit} noValidate>
