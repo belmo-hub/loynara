@@ -443,7 +443,15 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-savestate-label { flex: 1 1 min(12rem, calc(100% - 8px - var(--space-2))); min-width: 0; } /* never on a line without its dot */
 .ow-savestate-detail { font-weight: var(--weight-body); }
 .ow-savestate > .ow-dot { align-self: flex-start; margin-top: calc((1lh - 8px) / 2); } /* on the first line, not between two */
-.ow-savestate > svg { flex: none; align-self: flex-start; margin: calc((1lh - 16px) / 2) calc(var(--space-1) * -1) 0; } /* in the dot's 8 px, so the line does not shift */
+.ow-savestate > .ow-savecheck { position: relative; display: inline-grid; place-items: center; flex: none; align-self: flex-start; margin: calc((1lh - 16px) / 2) calc(var(--space-1) * -1) 0; } /* in the dot's 8 px, so the line does not shift */
+.ow-savecheck::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)); border-radius: 50%; box-shadow: 0 0 0 2px currentColor; opacity: 0; pointer-events: none; }
+/* Saved (O1, founder's motion map 9 Dec, #426 kept): the status alone, standing in the save button's box as SaveBar
+   measured it before the save; the bar holds its height. A status with a detail line stays in the flow, as before. The
+   leaving buttons are a picture where the buttons stood. Without a measurement both fall back to their place in the flow. */
+.ow-savebar[data-state="saved"] > .ow-savestate:not(:has(.ow-savestate-detail)) { position: absolute; left: var(--ow-save-x, auto); top: var(--ow-save-y, auto); width: var(--ow-save-w, auto); min-height: 52px; margin: 0; justify-content: center; }
+.ow-savebar[data-state="saved"] > .ow-savestate:not(:has(.ow-savestate-detail)) > .ow-savecheck { align-self: center; margin-top: 0; }
+.ow-savebar[data-state="saved"] > .ow-savestate:not(:has(.ow-savestate-detail)) > .ow-savestate-label { flex: none; }
+.ow-savebar-leaving { display: none; position: absolute; left: var(--ow-row-x, auto); top: var(--ow-row-y, auto); }
 .ow-savestate[data-state="dirty"] { color: var(--color-warning); }
 .ow-savestate[data-state="saving"] { color: var(--color-ink-muted); }
 .ow-savestate[data-state="saved"] { color: var(--color-success); }
@@ -1476,8 +1484,19 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
      itself (on „Gespeichert“ and on a picked answer). */
   .ow-savebar { animation: ow-arrive var(--dur-ui) var(--ease-out) backwards; }
   .ow-savestate-label { animation: ow-fade var(--dur-ui) var(--ease-out) backwards; }
-  :is(.ow-savestate, .ow-qchoice) > svg path { stroke-dasharray: 24; animation: ow-draw var(--dur-ui) var(--ease-out) backwards; }
+  :is(.ow-savecheck, .ow-qchoice) > svg path { stroke-dasharray: 24; animation: ow-draw var(--dur-ui) var(--ease-out) backwards; }
+  /* The save button morphs into the status: the buttons blur out in place over 200 ms while „Gespeichert“ blurs in where
+     the save button was; once its check is drawn, one ring leaves it (once). */
+  /* After a real save: the buttons blur out over --dur-press while the status blurs in over --dur-ui; the check draws once
+     the status reads, then one ring (to 1.25, clear of the label) over --dur-reward. */
+  .ow-savebar-leaving { display: flex; pointer-events: none; animation: ow-blur-out var(--dur-press) var(--ease-out) forwards; }
+  .ow-savebar[data-from-save] > .ow-savestate { animation: ow-blur-in var(--dur-ui) var(--ease-out) backwards; }
+  .ow-savebar[data-from-save] .ow-savecheck > svg path { animation-delay: var(--dur-press); }
+  .ow-savebar[data-from-save] .ow-savecheck::after { animation: ow-ring var(--dur-reward) var(--ease-out) calc(var(--dur-press) + var(--dur-ui)); }
 }
+@keyframes ow-blur-out { to { opacity: 0; filter: blur(4px); } }
+@keyframes ow-blur-in { from { opacity: 0; filter: blur(4px); } }
+@keyframes ow-ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.25); } }
 /* Disclosure: „Mehr dazu“ opens and closes by its row height (0fr → 1fr) over --dur-ui where the browser exposes the
    fold's content box; elsewhere it opens at once. The body's foot is a block, not padding, so the row can close to nothing. */
 .ow-more::details-content { display: grid; grid-template-rows: 0fr; }
@@ -1491,7 +1510,8 @@ button.ow-back { border: 0; background: none; font: inherit; font-weight: var(--
 @media (hover: hover) { :is(a, button).ow-prog-row:hover { background-color: color-mix(in oklab, var(--color-fill) 55%, transparent); } }
 .ow-input:focus-visible, .ow-select:focus-visible, .ow-textarea:focus-visible { border-color: var(--color-ink); }
 /* A keyboard action shows the same change at once (owner-shell sets data-keys from a key press to the next pointer press). */
-[data-keys] .ow-check input, [data-keys] .ow-check input::before, [data-keys] .ow-radio-card input::before, [data-keys] .ow-more::details-content, [data-keys] .ow-more > summary::after, [data-keys] .ow-qchoice, [data-keys] :is(.ow-savestate, .ow-qchoice) > svg path, [data-keys] .ow-savestate-label { transition: none !important; animation: none !important; }
+[data-keys] .ow-check input, [data-keys] .ow-check input::before, [data-keys] .ow-radio-card input::before, [data-keys] .ow-more::details-content, [data-keys] .ow-more > summary::after, [data-keys] .ow-qchoice, [data-keys] :is(.ow-savecheck, .ow-qchoice) > svg path, [data-keys] .ow-savestate-label, [data-keys] .ow-savestate, [data-keys] .ow-savecheck::after { transition: none !important; animation: none !important; }
+[data-keys] .ow-savebar-leaving { display: none; }
 /* Toggle: a house box and dot in the native ones' colours, so the check can draw itself and the dot can grow. */
 .ow-check input[type="checkbox"]:not([role="switch"]), .ow-radio-card input { appearance: none; display: grid; place-items: center; flex: none; border: 1.5px solid var(--color-ink-muted); background: var(--color-raised); cursor: pointer; transition: background-color var(--dur-press) var(--ease-out), border-color var(--dur-press) var(--ease-out); }
 .ow-check input[type="checkbox"]:not([role="switch"]) { margin: 0; border-radius: calc(var(--radius-sm) / 2); }
