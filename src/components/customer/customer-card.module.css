@@ -246,25 +246,31 @@ section.ticket { container: ticket / inline-size; }
   .mix [role="img"] > span[data-new]:not([data-reached])::before,
   .mix [role="img"] > span[data-new]:not([data-reached])::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; }
   .mix [role="img"] > span[data-new]:not([data-reached])::before { z-index: -1; background: var(--stamp-fill, var(--color-stamp)); animation: land-fill var(--land) var(--ease-out) var(--at) both; }
-  .mix [role="img"] > span[data-new]:not([data-reached])::after { box-shadow: 0 0 0 2px var(--stamp-fill, var(--color-stamp)); animation: land-ring calc(var(--land) * 1.4) var(--ease-out) var(--at) both; }
+  .mix [role="img"] > span[data-new]:not([data-reached])::after { box-shadow: 0 0 0 1.5px var(--stamp-fill, var(--color-stamp)); animation: land-ring calc(var(--land) * 1.4) var(--ease-out) var(--at) both; }
   .mix [role="img"] > span[data-new]:not([data-reached]) > svg { animation: land-check var(--land) var(--ease-out) var(--at) both; }
 }
 @keyframes land {
   0% { transform: scale(1); animation-timing-function: var(--ease-in-out); }
   18% { transform: scale(.84); animation-timing-function: var(--ease-out); }
-  45% { transform: scale(1.16); }
-  56% { transform: scale(1.14, .86); }
-  70% { transform: scale(.94, 1.06); }
-  84% { transform: scale(1.02); }
+  45% { transform: scale(1.16); animation-timing-function: var(--ease-in-out); }
+  56% { transform: scale(1.08, .92); animation-timing-function: var(--ease-in-out); }
+  70% { transform: scale(.97, 1.03); animation-timing-function: var(--ease-in-out); }
+  84% { transform: scale(1.02); animation-timing-function: var(--ease-out); }
   100% { transform: scale(1); }
 }
-@keyframes land-fill { 0%, 18% { clip-path: circle(0% at 50% 50%); } 45%, 100% { clip-path: circle(71% at 50% 50%); } }
+@keyframes land-fill { 0%, 18% { clip-path: circle(0% at 50% 50%); animation-timing-function: cubic-bezier(.3, .6, .3, 1); } 45%, 100% { clip-path: circle(71% at 50% 50%); } }
 @keyframes land-check { 0%, 30% { opacity: 0; filter: blur(4px); transform: scale(.5); } 62%, 100% { opacity: 1; filter: blur(0); transform: none; } }
-@keyframes land-ring { 0%, 32% { opacity: 0; transform: scale(1); } 33% { opacity: .9; transform: scale(1); } 100% { opacity: 0; transform: scale(1.9); } }
+@keyframes land-ring { 0%, 32% { opacity: 0; transform: scale(1); } 33% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
 @keyframes halo {
-  0%, 15% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 38%, transparent); }
-  28%, 70% { box-shadow: 0 0 0 6px color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 38%, transparent); }
-  100% { box-shadow: 0 0 0 6px transparent; }
+  0%, 15% { box-shadow: 0 0 0 0 color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 28%, transparent); }
+  28%, 55% { box-shadow: 0 0 8px 3px color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 28%, transparent); }
+  100% { box-shadow: 0 0 8px 3px transparent; }
+}
+/* Forced colours: the new stamp is a CanvasText disc like every earned one; no ring, no halo. */
+@media (forced-colors: active) {
+  .mix [role="img"] > span[data-new]:not([data-reached]) { animation-name: land; }
+  .mix [role="img"] > span[data-new]:not([data-reached])::before { background: CanvasText; }
+  .mix [role="img"] > span[data-new]:not([data-reached])::after { content: none; }
 }
 /* A return from the join page (ENG-205): the card was just seen there, so it does not arrive again and no
    placeholder stands in between unless its read is slow. The page fades in once, over --dur-ui. */

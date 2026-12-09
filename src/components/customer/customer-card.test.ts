@@ -220,7 +220,7 @@ describe("the card page's parts (mocks 23–26, ENG-148)", () => {
     // Impact is the 45 % frame of --land (4/3 of --dur-reward): 0.45 * 4/3 = 0.6, the card press's delay.
     expect(css).toContain("--land: calc(var(--dur-reward) * 4 / 3)");
     const land = css.slice(css.indexOf("@keyframes land {"), css.indexOf("@keyframes land-fill"));
-    expect(land).toContain("45% { transform: scale(1.16); }");
+    expect(land).toContain("45% { transform: scale(1.16);");
     expect(css).toContain("animation: card-press calc(var(--dur-press) + var(--dur-ui)) var(--ease-out) calc(.6 * var(--dur-reward))");
     // Every part of the landing sits in the no-preference block, so reduced motion shows the earned stamp at once.
     const start = css.indexOf("Pop in (ENG-008)");
