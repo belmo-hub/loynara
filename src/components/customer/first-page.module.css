@@ -5,16 +5,18 @@
 .placeholder, .top { display: grid; gap: var(--space-4); }
 /* The headline's two lines and the card, as tall as on the page (join-client sets both card heights). */
 .placeholder { --goal-h: 64px; --card-h: var(--card-tall); }
+/* The gift line's row, with the same pull toward the headline as the line itself. */
+.startSkel { margin: 0 0 calc(var(--space-2) - var(--space-4)); }
 /* Before the card page opens the card fades out (the last 160 ms of the hold); the footer goes with the form. */
 .top, .foot2 { transition: opacity 160ms var(--ease-out); }
 .top[data-leaving], .foot2[data-leaving] { opacity: 0; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 .wait { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.shop { display: flex; align-items: center; gap: var(--space-3); min-height: 2.5rem; }
+.shop { display: flex; align-items: center; gap: var(--space-3); min-height: min(2.5rem, 56px); }
 .shop > div { display: grid; gap: var(--space-1); flex: 1; min-width: 0; }
 /* Fixed box, so nothing shifts: the shop's initial on its colour, the same in both themes. */
-.tile { display: grid; place-items: center; flex: none; width: 2.5rem; height: 2.5rem; border-radius: var(--radius-md); background: var(--merchant); color: var(--merchant-ink); font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-18); line-height: 1; overflow: hidden; }
+.tile { display: grid; place-items: center; flex: none; width: min(2.5rem, 56px); height: min(2.5rem, 56px); border-radius: var(--radius-md); background: var(--merchant); color: var(--merchant-ink); font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-18); line-height: 1; overflow: hidden; }
 .name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-18); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 .location { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 
@@ -132,14 +134,18 @@
 /* The shop's other rewards, regular weight under the bold labels, set apart from the bar's group. Full ink: only that is 4.5:1 on every brand colour. */
 .more { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--merchant-ink); }
 /* Shorter phones (Head of Design, 9 Dec: a 360 x 640 phone pushed the button off the first screen): smaller places,
-   a smaller headline and the other rewards closer, so the button and the counter line stay on the first screen. */
+   tighter gaps and the other rewards closer, so the button and the counter line stay on the first screen. */
 @media (max-height: 700px) {
   .card .stamps li { max-width: 48px; }
-  .goal { font-size: var(--text-22); }
   .more { margin-top: 0; }
   .placeholder, .top { gap: var(--space-3); }
-  .placeholder { --goal-h: 51px; --card-h: var(--card-short); }
-  .start { margin-bottom: calc(var(--space-2) - var(--space-3)); }
+  .placeholder { --card-h: var(--card-short); }
+  .start, .startSkel { margin-bottom: calc(var(--space-2) - var(--space-3)); }
+}
+/* Narrow and short phones only (Head of Design, 10 Dec): a 390 phone keeps the full headline. */
+@media (max-height: 700px) and (max-width: 374px) {
+  .goal { font-size: var(--text-22); }
+  .placeholder { --goal-h: 51px; }
 }
 /* Forced colours (Head of Design, 9 Dec): backgrounds drop, so the track gets a line, the booked fill keeps its
    ink, and the promised outline, the gift and the tile take the system's text colour. */

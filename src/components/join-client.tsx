@@ -260,10 +260,11 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const cardNumber = existing && <p className={`join-card-number ${styles.cardNumber}`}><span>{t.cardNumber}</span><strong>{existing.cardLocator}</strong></p>;
 
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
-  // The heights for both phone sizes; the stylesheet picks one, so the placeholder never differs from the page under it.
+  // The card heights for both phone sizes; the stylesheet picks one. Text that wraps differently (a 360 phone) can still leave a few pixels.
   const placeholder = <div className={first.placeholder} style={{ "--card-tall": `${firstCardHeight(program ?? undefined, false)}px`, "--card-short": `${firstCardHeight(program ?? undefined, false, true)}px` } as CSSProperties}>
-    <div className={first.shop}><Skeleton width="2.5rem" height="2.5rem" radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
+    <div className={first.shop}><Skeleton width="min(2.5rem, 56px)" height="min(2.5rem, 56px)" radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
     {/* The reward headline's two lines (9 Dec); the card under it has no footer. */}
+    {(program?.headStart ?? 0) > 0 && <Skeleton width="80%" height={20} className={first.startSkel} />}
     <Skeleton width="85%" height="var(--goal-h)" />
     <Skeleton height="var(--card-h)" radius="var(--radius-xl)" />
   </div>;
