@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import { signUpRules } from "@/lib/card-extras";
 import { JOIN_CONSENT_TEXT_VERSION, joinConsentText } from "@/lib/wallet-message-rules";
 import { DEMO_JOIN_PRIVACY, demoJoinLine } from "@/lib/demo-texts";
@@ -96,17 +96,18 @@ export const FIRST_TAP_STEP_MS = 300;
 export const FIRST_TAP_PILL_MS = 220;
 export const firstTapHold = (step: boolean, still: boolean, bonus = false) => still ? 400 : bonus ? 820 : step ? 220 : 400;
 /** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, places up to 56 px 12 apart, 12, a 20 px footer, 16).
- *  The guest's page (foot off) adds the line of what is left (12 + 20) and the other rewards (20 + 24 a line - 4). */
-export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards" | "headStart">>, foot = true) {
+ *  The guest's page (foot off) adds the line of what is left (12 + 20) and the other rewards (20 + 24 a line - 4).
+ *  `short`: a phone under 700 px tall, where places stop at 48 px and the other rewards lose their 8 px (first-page.module.css). */
+export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards" | "headStart">>, foot = true, short = false) {
   const bonus = program?.headStart ?? 0, cost = foot || !program ? program?.rewardCost ?? 8 : leadReward(program, bonus).cost;
   const others = foot ? 0 : Math.max((program?.rewards?.length ?? 0) - 1, 0);
   // shortcut: a character count guesses when the line of what is left wraps (about 44 fit at 390 px); measure it if titles vary more.
   const left = bonus > 0 && !foot ? `Noch ${cost - bonus} ${unitWord(cost - bonus, program?.programType ?? "stamp", "de")}, dann ${leadReward(program!, bonus).title}` : "";
-  const extra = (left ? (left.length > 44 ? 52 : 32) : 0) + (others > 0 ? 20 + 24 * others - 4 : 0);
+  const extra = (left ? (left.length > 44 ? 52 : 32) : 0) + (others > 0 ? (short ? 12 : 20) + 24 * others - 4 : 0);
   if (program?.programType === "points" || cost > STAMP_GRID_MAX) return (foot ? 120 : 74) + extra;
   const rows = Math.ceil(cost / stampColumns(cost));
-  // Places as on the card page: up to 56 px across a 326 px row (390 phone), 12 apart.
-  const place = Math.min(56, (326 - 12 * (stampColumns(cost) - 1)) / stampColumns(cost));
+  // Places as on the card page: up to 56 px (48 on a short phone) across a 326 px row (390 phone), 12 apart.
+  const place = Math.min(short ? 48 : 56, (326 - 12 * (stampColumns(cost) - 1)) / stampColumns(cost));
   return Math.round(16 + rows * place + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16) + extra;
 }
 /** The reward the first page leads with (Pitch Coach and Knowledge System, 9 Dec, goal gradient): the nearest one the
@@ -259,11 +260,12 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const cardNumber = existing && <p className={`join-card-number ${styles.cardNumber}`}><span>{t.cardNumber}</span><strong>{existing.cardLocator}</strong></p>;
 
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
-  const placeholder = <div className={first.placeholder}>
-    <div className={first.shop}><Skeleton width={40} height={40} radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
+  // The heights for both phone sizes; the stylesheet picks one, so the placeholder never differs from the page under it.
+  const placeholder = <div className={first.placeholder} style={{ "--card-tall": `${firstCardHeight(program ?? undefined, false)}px`, "--card-short": `${firstCardHeight(program ?? undefined, false, true)}px` } as CSSProperties}>
+    <div className={first.shop}><Skeleton width="2.5rem" height="2.5rem" radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
     {/* The reward headline's two lines (9 Dec); the card under it has no footer. */}
-    <Skeleton width="85%" height={64} />
-    <Skeleton height={firstCardHeight(program ?? undefined, false)} radius="var(--radius-xl)" />
+    <Skeleton width="85%" height="var(--goal-h)" />
+    <Skeleton height="var(--card-h)" radius="var(--radius-xl)" />
   </div>;
   const cover = newPage && covered ? { main: placeholder } : undefined;
   if (loading && firstTap) return <CustomerShell locale="de"><div aria-busy="true"><span className={first.wait} role="status">{t.loadingTitle}</span>{placeholder}</div></CustomerShell>;

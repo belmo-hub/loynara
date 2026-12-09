@@ -153,6 +153,8 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     const pizzeria = { programType: "points" as const, rewardTitle: "Pizza gratis", rewardCost: 100, headStart: 7, rewards: [{ id: "a", rewardId: "a", title: "Pizza gratis", cost: 100, sortOrder: 0 }, { id: "b", rewardId: "b", title: "Cola gratis", cost: 30, sortOrder: 1 }] };
     const barber = { programType: "stamp" as const, rewardTitle: "Haarschnitt mit Bartpflege gratis", rewardCost: 10, headStart: 2 };
     expect([firstCardHeight(pizzeria, false), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false), firstCardHeight(barber, false)]).toEqual([146, 188, 207]);
+    // A phone under 700 px tall: places stop at 48 px and the other rewards sit 8 px closer.
+    expect([firstCardHeight(pizzeria, false, true), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false, true), firstCardHeight(barber, false, true)]).toEqual([138, 172, 192]);
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("const cover = newPage && covered ? { main: placeholder } : undefined;");
     expect(source.match(/role="status">\{created \? /g)).toHaveLength(1);
