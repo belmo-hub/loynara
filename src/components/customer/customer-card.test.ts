@@ -215,6 +215,18 @@ describe("the card page's parts (mocks 23–26, ENG-148)", () => {
     const ladder = (await import("node:fs")).readFileSync("src/components/ui/points-ladder.module.css", "utf8");
     expect(ladder).toContain(".mark[data-new] .dot { animation: land var(--dur-reward) var(--ease-out) calc(var(--dur-ui) + var(--land-stagger, 0ms)) both; }");
   });
+  it("lands a new stamp with its impact where the card's press expects it, and only when motion is allowed", async () => {
+    const css = (await import("node:fs")).readFileSync("src/components/customer/customer-card.module.css", "utf8");
+    // Impact is the 45 % frame of --land (4/3 of --dur-reward): 0.45 * 4/3 = 0.6, the card press's delay.
+    expect(css).toContain("--land: calc(var(--dur-reward) * 4 / 3)");
+    const land = css.slice(css.indexOf("@keyframes land {"), css.indexOf("@keyframes land-fill"));
+    expect(land).toContain("45% { transform: scale(1.16); }");
+    expect(css).toContain("animation: card-press calc(var(--dur-press) + var(--dur-ui)) var(--ease-out) calc(.6 * var(--dur-reward))");
+    // Every part of the landing sits in the no-preference block, so reduced motion shows the earned stamp at once.
+    const start = css.indexOf("Pop in (ENG-008)");
+    const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", start), css.indexOf("@keyframes land {"));
+    for (const part of ["land var(--land)", "halo calc(", "land-fill var(--land)", "land-ring calc(", "land-check var(--land)"]) expect(block).toContain(part);
+  });
   it("skips the goal-change crossfade for points: only the foot's words change (Design, 19 Nov §1.2)", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/customer/customer-card.tsx", "utf8");
     expect(source).toMatch(/if \(!box \|\| !face \|\| !before \|\| before\.id === goalId \|\| card\.programType === "points"\) return;/);
