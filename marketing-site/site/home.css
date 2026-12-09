@@ -143,7 +143,7 @@ p{text-wrap:pretty}
 .hero h1{font-size:clamp(30px,9.6vw,40px);line-height:1.04;text-align:center;margin:0 auto;position:relative;z-index:1}
 .hero h1 .ln{display:block}
 .hero h1 .g{color:var(--action)}
-/* The page's one authored entrance: each headline phrase rises out of its own mask on first paint, 40 ms apart (Arrive). */
+/* The page's one authored entrance: each headline line rises out of a mask on first paint, the second 40 ms later; a wrapped line's phrases rise in their own masks (Arrive). */
 .hero h1 .ln>span{display:inline-block}
 @media (prefers-reduced-motion:no-preference){.hero h1 .ln>span{animation:rise var(--t-reward) var(--ease) backwards}.hero h1 .ln+.ln>span{animation-delay:40ms}}
 @keyframes rise{from{clip-path:inset(-100% -.3em 100% -.3em);transform:translateY(100%)}to{clip-path:inset(-.3em)}}
