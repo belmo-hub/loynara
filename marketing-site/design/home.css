@@ -313,6 +313,7 @@ section.block{padding:var(--section) 0 0}
   /* Screen change in place (DESIGN.md): the old example leaves at once, the picked one fades in; only after a pick. */
   @media (prefers-reduced-motion:no-preference){.shops.picked .shop.show{transition:opacity var(--t-ui) var(--ease) 60ms}@starting-style{.shops.picked .shop.show{opacity:0}}.chips:has(:focus-visible)~.shops .shop.show{transition:none}}
   @media (prefers-reduced-motion:reduce){.chips button{transition:none}}
+  .chips button:focus-visible{transition:none}
 }
 
 /* Bento */
