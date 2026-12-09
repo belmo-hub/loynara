@@ -58,7 +58,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
     </div>
     <div class="mobile-acts" id="mobileActs">
       <a class="btn btn-pri" href="#rq" data-want="demo">Demo anfragen</a>
-      <p class="price">${price} pro Monat und Standort oder ${SITE.price.year} € im Jahr${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}.</p>
+      <p class="price">${price} pro Monat und Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}.</p>
     </div>
   </div>
 </section>
@@ -187,7 +187,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <details><summary>Müssen meine Kunden eine App installieren?</summary><p>Nein. Dein Kunde hält sein Handy an das NFC-Schild am Tresen oder scannt den QR-Code. Die Karte öffnet sich im Browser, ein Konto braucht er nicht.</p></details>
       <details><summary>Was macht mein Team an der Kasse?</summary><p>Dein Team sieht die Anfrage oder scannt die Karte und bestätigt den Besuch. Klappt der Scan nicht, findet dein Team die Karte über ihre kurze Kartennummer im Format K-XXXXXX. Erst dann gibt es einen Stempel, genau einmal. Bei Punkten nach Einkaufswert tippt dein Team den Betrag ein. Bezahlt wird wie bisher. Loynara ist keine Kassenanbindung und kein Bezahlsystem.</p></details>
       <details><summary>Und wenn ein Handy kein NFC kann?</summary><p>Dann scannt dein Kunde den QR-Code. Er öffnet dieselbe Karte und bleibt immer als Alternative.</p></details>
-      <details><summary>Was kostet Loynara?</summary><p>${price} im Monat oder ${SITE.price.year} € im Jahr pro Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}. ${VAT_LINE} Kunden, Karten und dein Team kosten nichts extra. Es läuft Monat für Monat. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher.</p></details>
+      <details><summary>Was kostet Loynara?</summary><p>${price} im Monat oder ${SITE.price.year} € im Jahr pro Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}. ${VAT_LINE} Kunden, Karten und dein Team kosten nichts extra. Monatlich kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher. Jährlich: ${YEARLY_TERM.head} ${YEARLY_TERM.text}</p></details>
       <details><summary>Bekommen meine Kunden Werbung per E-Mail?</summary><p>Nein. Werbung bekommen deine Kunden nur auf Wunsch über Apple Wallet, und nur, wenn sie zugestimmt haben. Wer möchte, hinterlegt eine E-Mail-Adresse. Sie dient nur dazu, eine verlorene Karte wiederzufinden.</p></details>
       <details><summary>Was passiert, wenn jemand seine Karte nicht mehr findet?</summary><p>${RECOVERY_COPY.lostAnswer}</p></details>
       <details><summary>Was passiert bei einem falsch gebuchten Stempel?</summary><p>Eine falsche Buchung korrigierst du oder deine Leitung mit Begründung. Die ursprüngliche Buchung und die Korrektur bleiben im Verlauf nachvollziehbar.</p></details>
@@ -234,9 +234,9 @@ function terminPlan() {
 /** One plan's price card (Design, 10 Dec): both billing states share one grid cell, so switching never moves the amount; the
  *  yearly line shows only in Jährlich, so Monatlich keeps no empty gap (Design's mock); the plate line is the same in both and sits outside the check-marked free block, which would read as „included“. */
 function planCard(month: number, year: number, plan: string, check: string, free?: string) {
-  const state = (amt: string, per: string) => `<div class="ps"><p class="amt">${amt} €</p><p class="per">${plan}${per}</p></div>`;
+  const state = (amt: string, per: string) => `<div class="ps"><p class="amt">${amt}\u00a0€</p><p class="per">${plan}${per}</p></div>`;
   const yearState = state(String(year), 'im Jahr pro Standort');
-  const yearLine = `<p class="pyl">entspricht ${cents.format(year / 12)} € im Monat. Du sparst ${month * 12 - year} € gegenüber monatlich.</p>`;
+  const yearLine = `<p class="pyl">entspricht ${cents.format(year / 12)}\u00a0€ im Monat. Du sparst ${month * 12 - year}\u00a0€ gegenüber monatlich.</p>`;
   const term = (head: string, text: string) => `<b>${head}</b><span>${text}</span>`;
   return `<div class="pcard"><div class="pstates">${state(String(month), 'pro Monat und Standort')}${yearState}</div>${yearLine}
         ${GATES.nfcAccepted ? `<p class="plate-fee">${PLATE_TEXT[0].toUpperCase()}${PLATE_TEXT.slice(1)}.</p>` : ''}

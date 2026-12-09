@@ -95,5 +95,5 @@ export const TERMIN_COPY = {
 /** Legal, 10 Dec (founder Q-132: renewal option A, plate sold and required). A yearly price never stands without its term,
  *  and the plate charge stands beside every price (§ 5a UWG); the VAT line stays true in every BILLING_VAT_MODE. */
 export const YEARLY_TERM = { head: 'Ein Jahr Laufzeit, im Voraus bezahlt.', text: 'Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst. Wir erinnern dich vier Wochen vorher.' };
-export const PLATE_TEXT = 'zzgl. 30 € einmalig für das NFC-Schild mit QR-Code';
+export const PLATE_TEXT = 'zzgl. 30\u00a0€ einmalig für das NFC-Schild mit QR-Code';
 export const VAT_LINE = 'Alle Preise netto. Umsatzsteuer kommt hinzu, falls sie anfällt.';
