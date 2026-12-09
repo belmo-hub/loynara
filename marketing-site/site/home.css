@@ -88,7 +88,7 @@ p{text-wrap:pretty}
   .sheet:popover-open{display:block;opacity:1;transform:none;visibility:visible;transition-delay:0s}
   @starting-style{.sheet:popover-open{opacity:0;transform:scale(.96)}}
   /* No motion on keyboard actions (DESIGN.md): a menu opened from the keyboard is there at once. */
-  .top:has(.menu:focus-visible) .sheet{transition:none}
+  .top:has(:focus-visible) .sheet,.top:has(:focus-visible) .menu span{transition:none}
   /* Without the popover attribute the header offers the demo request only; every section is still one scroll away. */
   @supports not selector(:popover-open){.menu{display:none}}
   .sheet a{display:flex;align-items:center;min-height:56px;font-weight:800;font-size:22px;letter-spacing:-.02em;text-decoration:none;border-bottom:1px solid var(--line)}
@@ -266,6 +266,7 @@ p{text-wrap:pretty}
   html{scroll-behavior:auto}
   .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
+  .faq summary:after{transition:none}
   .scene{height:auto}
   .stage{position:relative;height:auto;background:none!important;overflow:visible}
   .stage>.wrap{display:block;height:auto}
