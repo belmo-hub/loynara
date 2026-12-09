@@ -1,4 +1,6 @@
 import { createElement as h } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { awardDelta, awardParts, bookedAward, CashierAccessState, cashierCard, CashierView, kasseGoal, purchasePreviewOf, type CashierCard, type CashierLookup } from "./cashier-view";
@@ -294,5 +296,26 @@ describe("a booking on the open card seconds ago (sales review 10)", () => {
 
   it("a really pending result keeps „Ausstehend“", () => {
     expect(open({})).toContain("<strong>Ausstehend</strong>");
+  });
+});
+
+// The founder's motion layer (9 Dec): only transform, opacity, filter, clip-path and colour move, nothing loops, and
+// reduced motion shows the end state at once.
+describe("the Kasse's motion layer", () => {
+  const css = readFileSync(join(__dirname, "cashier-view.module.css"), "utf8");
+  const layer = ["stamp", "stamp-mark", "stamp-ring", "tint", "morph", "morph-fade", "turn", "blur-out", "blur-in"];
+  it("moves only transform, opacity, filter, clip-path and colour", () => {
+    for (const name of layer) {
+      const body = css.match(new RegExp(`@keyframes ${name} \\{([\\s\\S]*?\\})\\s*\\}`))?.[1];
+      expect(body, name).toBeTruthy();
+      const moved = new Set([...body!.matchAll(/([a-z-]+)\s*:/g)].map(match => match[1]));
+      for (const property of moved) expect(["transform", "opacity", "filter", "clip-path", "color", "background-color", "animation-timing-function"], `${name}: ${property}`).toContain(property);
+    }
+    expect(css).not.toMatch(/(stamp|tint|morph|blur-in|blur-out|turn)[^;{}]*infinite/);
+  });
+  it("turns the landing, the tint and the morph off under reduced motion", () => {
+    const reduce = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map(match => match[1]).join("\n");
+    for (const selector of [".kasse :global([data-on]) > svg", ".kasse :global([data-on])::after", ".kasse :global([data-figure])", ".booked[data-morph]"]) expect(reduce).toContain(selector);
+    expect(reduce).toMatch(/\.morph \{ display: none; \}/);
   });
 });
