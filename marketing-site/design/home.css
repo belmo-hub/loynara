@@ -87,6 +87,8 @@ p{text-wrap:pretty}
   .sheet:not(:popover-open){visibility:hidden}
   .sheet:popover-open{display:block;opacity:1;transform:none;visibility:visible;transition-delay:0s}
   @starting-style{.sheet:popover-open{opacity:0;transform:scale(.96)}}
+  /* No motion on keyboard actions (DESIGN.md): a menu opened from the keyboard is there at once. */
+  .top:has(.menu:focus-visible) .sheet{transition:none}
   /* Without the popover attribute the header offers the demo request only; every section is still one scroll away. */
   @supports not selector(:popover-open){.menu{display:none}}
   .sheet a{display:flex;align-items:center;min-height:56px;font-weight:800;font-size:22px;letter-spacing:-.02em;text-decoration:none;border-bottom:1px solid var(--line)}
@@ -311,7 +313,7 @@ section.block{padding:var(--section) 0 0}
   .chips button[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--ink)}
   .shops .shop{min-height:0}.shops .shop:not(.show){display:none}.shops .shop.show{display:flex}
   /* Screen change in place (DESIGN.md): the old example leaves at once, the picked one fades in; only after a pick. */
-  @media (prefers-reduced-motion:no-preference){.shops.picked .shop.show{transition:opacity var(--t-ui) var(--ease) 60ms}@starting-style{.shops.picked .shop.show{opacity:0}}}
+  @media (prefers-reduced-motion:no-preference){.shops.picked .shop.show{transition:opacity var(--t-ui) var(--ease) 60ms}@starting-style{.shops.picked .shop.show{opacity:0}}.chips:has(:focus-visible)~.shops .shop.show{transition:none}}
 }
 
 /* Bento */
@@ -406,7 +408,7 @@ section.block{padding:var(--section) 0 0}
   .faq details::details-content{height:0;opacity:0;overflow:clip;transition:height var(--t-ui) var(--ease),opacity var(--t-ui) var(--ease),content-visibility var(--t-ui) allow-discrete}
   .faq details[open]::details-content{height:auto;opacity:1}
   /* No motion on keyboard actions (DESIGN.md): an answer opened from the keyboard is there at once. */
-  .faq details:has(summary:focus-visible)::details-content{transition:none}
+  .faq details:has(summary:focus-visible)::details-content,.faq summary:focus-visible:after{transition:none}
 }
 .faq details p{padding:0 0 24px;max-width:62ch;color:var(--ink-2)}
 
