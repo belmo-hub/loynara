@@ -266,7 +266,7 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const top = newPage && <div className={first.top} data-leaving={leavingPage || undefined}>
     <div className={first.shop}>
       <span className={first.tile} aria-hidden="true">{Array.from(program.businessName)[0]}</span>
-      <div><h1 className={first.name}>{program.businessName}</h1><p className={first.location}>{program.locationName}</p></div>
+      <div><h1 className={first.name}>{program.businessName}</h1>{program.locationName !== program.businessName && <p className={first.location}>{program.locationName}</p>}</div>
     </div>
     {/* The goal before the card (Pitch Coach and Knowledge System, 9 Dec): the shop's own reward, then the gift, then a Happy Hour that is running. */}
     {goal && <p className={first.goal}>{goal}</p>}
@@ -275,8 +275,6 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
     {program.happyHourUntil && <p className={first.happy}><Clock size={20} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
     <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} />
-    {/* Only after a tag tap: the stamp it is for comes at the counter once the card exists. */}
-    {fromTap && plain && <p className={first.next} data-wait={returning.state === "checking" || created || undefined}>{atCounterLine(program.programType, offer)}</p>}
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
@@ -310,7 +308,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
       return <>
         {waiting.rewards.map(line => <Fragment key={line}>{change(line)}</Fragment>)}
         {signUpRules(program).map((line, index) => <Fragment key={index}>
-          <p>{line}</p>
+          {/* The earning sentence and the owner's text arrive as one line with a blank line between: two paragraphs, no empty line. */}
+          {line.split("\n\n").map((part, at) => <p key={at}>{part}</p>)}
           {index === 0 && waiting.rule && change(waiting.rule.text, waiting.rule.link && <> <button type="button" className={styles.ruleToggle} aria-expanded={showRule} aria-controls="join-new-rule" onClick={() => setShowRule(!showRule)}>{showRule ? t.hideRule : t.readRule}</button></>)}
           {index === 0 && waiting.rule?.link && showRule && <p id="join-new-rule" className={styles.newRule}>{waiting.newRule?.text}</p>}
           {(index === 0 ? !program.pointsExpiryRule : line === program.pointsExpiryRule) && expiryLine}
@@ -352,6 +351,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
         {errorLine("form")}
         {/* Enabled while the returning check runs: the tap looks again itself, and the server refuses a silent second card. */}
         <Button type="submit" block loading={busy} aria-describedby={notice ? "join-notice" : undefined}>{busy ? t.submitting : t.submit}</Button>
+        {/* Only after a tag tap, under the button it follows (9 Dec, keeps the button in the first screen): the stamp comes at the counter. */}
+        {fromTap && plain && <p className={first.next} data-wait={returning.state === "checking" || created || undefined}>{atCounterLine(program.programType, offer)}</p>}
         {messagesBox && <div className={first.tick}>{messagesBox}</div>}
         <p className={styles.muted}>{t.noEmail}</p>
         {/* Below the button: when the check resolves, nothing under the thumb moves. */}

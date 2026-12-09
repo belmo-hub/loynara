@@ -249,7 +249,9 @@ describe("the first page after a tag tap (9 Dec)", () => {
     expect(source).toContain("{fromTap && plain && <p className={first.next} data-wait={returning.state === \"checking\" || created || undefined}>");
     expect(source).toContain("data-wait={!offerShown || created || undefined}");
     expect(source).toContain('sessionStorage.getItem("loynara_tap_slug") === slug');
-    // The iPhone steps list sits under the button, so the button stays in the first screen.
+    // The counter line and the iPhone steps list sit under the button, so the button stays in the first screen.
+    expect(source.indexOf("{fromTap && plain && <p className={first.next}")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
+    expect(source).toContain('{line.split("\\n\\n").map((part, at) => <p key={at}>{part}</p>)}');
     expect(source.indexOf("{iphone && <ol className={styles.steps}>")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
     const css = (await import("node:fs")).readFileSync("src/components/customer/first-page.module.css", "utf8");
     expect(css).toContain(".start[data-wait], .next[data-wait] { opacity: 0; visibility: hidden; }");
