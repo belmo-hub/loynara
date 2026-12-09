@@ -262,6 +262,7 @@ p{text-wrap:pretty}
   html{scroll-behavior:auto}
   .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
+  .menu span{transition:opacity var(--t-ui)}
   .faq details summary:after{transition:none}
   .banner{transform:none}
   .scene{height:auto}
@@ -311,6 +312,7 @@ section.block{padding:var(--section) 0 0}
   .shops .shop{min-height:0}.shops .shop:not(.show){display:none}.shops .shop.show{display:flex}
   /* Screen change in place (DESIGN.md): the old example leaves at once, the picked one fades in; only after a pick. */
   @media (prefers-reduced-motion:no-preference){.shops.picked .shop.show{transition:opacity var(--t-ui) var(--ease) 60ms}@starting-style{.shops.picked .shop.show{opacity:0}}.chips:has(:focus-visible)~.shops .shop.show{transition:none}}
+  @media (prefers-reduced-motion:reduce){.chips button{transition:none}}
 }
 
 /* Bento */

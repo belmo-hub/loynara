@@ -1,6 +1,7 @@
   html{scroll-behavior:auto}
   .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
   .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
+  .menu span{transition:opacity var(--t-ui)}
   .faq details summary:after{transition:none}
   .banner{transform:none}
   .scene{height:auto}
