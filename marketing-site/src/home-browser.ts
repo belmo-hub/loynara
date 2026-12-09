@@ -33,7 +33,8 @@ tap.addEventListener('click', () => {
   tap.classList.add('done'); replay(tap, 'flash');
   if (stamps + queued >= STAMPS) {
     // A full card starts over only once its last stamp and the reward press have played.
-    if (queued || heroCard.getAnimations({ subtree: true }).length) return;
+    // With reduced motion nothing animates, so the reward holds while its banner shows.
+    if (queued || heroCard.getAnimations({ subtree: true }).length || (reduce && banner.classList.contains('show'))) return;
     stamps = 3; heroCount.textContent = '3'; $('#heroGoal').textContent = goal(3);
     heroStamps.forEach((stamp, i) => { stamp.classList.remove('pop'); stamp.classList.toggle('on', i < 3); });
   }
