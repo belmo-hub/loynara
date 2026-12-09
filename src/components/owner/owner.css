@@ -1192,12 +1192,12 @@ div.ow-prog-row:active { transform: none; }
 /* The message preview (Design E, 10 Dec): a customer's locked iPhone on the board's green in both themes, cut off at the
    panel's foot, their Wallet card peeking in under the message. The frame is the stamp's dark ink in both themes. */
 .ow-phone-stage { padding: var(--space-3) var(--space-4) 0; overflow: hidden; background: color-mix(in oklab, var(--color-board), var(--color-bg) 82%); }
-.ow-phone { display: grid; justify-items: center; gap: var(--space-1); width: min(100%, 272px); margin-inline: auto; padding: var(--space-3) var(--space-3) 0; border: var(--space-2) solid var(--color-on-stamp); border-bottom: 0; border-radius: calc(var(--radius-xl) * 1.6) calc(var(--radius-xl) * 1.6) 0 0; background: linear-gradient(color-mix(in oklab, var(--color-board), var(--color-on-board) 14%), var(--color-board) 70%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-on-board), transparent 86%); color: var(--color-on-board); }
+.ow-phone { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-1); width: min(100%, 272px); margin-inline: auto; padding: var(--space-3) var(--space-3) 0; border: var(--space-2) solid var(--color-on-stamp); border-bottom: 0; border-radius: calc(var(--radius-xl) * 1.6) calc(var(--radius-xl) * 1.6) 0 0; background: linear-gradient(color-mix(in oklab, var(--color-board), var(--color-on-board) 14%), var(--color-board) 70%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-on-board), transparent 86%); color: var(--color-on-board); }
 .ow-phone-island { width: 80px; height: 20px; border-radius: var(--radius-pill); background: var(--color-on-stamp); }
 .owner-app .ow-phone-day { margin-top: var(--space-2); color: color-mix(in oklab, var(--color-on-board), transparent 15%); font-size: var(--text-14); font-weight: var(--weight-label); }
 .ow-lock-time { font: 300 var(--display-num)/1 var(--font-sans); letter-spacing: -.02em; } /* display text: no tabular gap in 9:41; 300 because it draws the phone's lock-screen clock, not our type */
 .ow-lock-note { justify-self: stretch; display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, color-mix(in oklab, var(--color-surface), var(--color-on-board) 10%), transparent 6%); color: var(--color-ink); font-size: var(--text-14); overflow-wrap: anywhere; }
-.ow-lock-note > div { display: grid; flex: 1; gap: var(--space-1); min-width: 0; }
+.ow-lock-note > div { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: var(--space-1); min-width: 0; }
 .ow-lock-note p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .ow-lock-note b { display: flex; justify-content: space-between; gap: var(--space-3); }
 .ow-lock-note b span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -1223,7 +1223,7 @@ div.ow-prog-row:active { transform: none; }
 .ow-phone-card .ow-pass { animation: ow-card-peek var(--dur-reward) var(--ease-drawer) 400ms backwards; }
 .ow-lock-note b span + span { animation: ow-fade var(--dur-ui) var(--ease-out); }
 .ow-lock-note { transition: box-shadow var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out); }
-.ow-q:has(#wm-text:focus) .ow-lock-note { transform: translateY(-2px) scale(1.02); }
+.ow-q:has(#wm-text:focus) .ow-lock-note { transform: translateY(-2px); }
 @media (prefers-reduced-motion: reduce) {
   .ow-phone, .ow-lock-note, .ow-phone-card .ow-pass, .ow-lock-note b span + span, .ow-q:has(#wm-text:focus) .ow-lock-note p::after { animation: none; }
   .ow-lock-note { transition: none; }
