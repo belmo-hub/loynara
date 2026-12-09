@@ -343,6 +343,7 @@ section.block{padding:var(--section) 0 0}
 .bento.arrive .bars i{transform:scaleY(0);transform-origin:bottom}
 .bento.arrive.in .tile{opacity:1;transform:none;transition:opacity var(--t-ui) var(--ease),transform var(--t-ui) var(--ease);transition-delay:calc(var(--i) * 30ms)}
 .bento.arrive .bars.grow i{transform:none;transition:transform var(--t-reward) var(--ease-io) calc(var(--i) * 30ms)}
+@media print{.bento.arrive .tile,.bento.arrive .bars i{opacity:1;transform:none}}
 .bars i.zu{background:none;box-shadow:inset 0 0 0 1.5px var(--line);height:6px!important}
 .days{display:flex;gap:10px;margin-top:8px}.days span{flex:1;text-align:center;font-size:13px;color:var(--muted);font-weight:650}
 .pts{font-size:52px;font-weight:800;letter-spacing:-.03em;line-height:1}
