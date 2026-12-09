@@ -13,7 +13,8 @@ describe("owner pages hold still while they load", () => {
     expect(read("owner-shell.tsx")).toContain('<p className="ow-who" aria-hidden="true">{"\\u00a0"}<br />{"\\u00a0"}</p>');
   });
   it("shows Kundenkarten' invite only once groups and cards are in", () => {
-    expect(read("customers-view.module.css")).toMatch(/\n\.split:has\(\[aria-busy="true"\], :global\(\.ow-loading\)\) \.invite \{ visibility: hidden; opacity: 0; \}/);
+    // The cards' own section read, not any busy element: „Weitere Karten laden“ (aria-busy) must not blink the invite.
+    expect(read("customers-view.module.css")).toMatch(/\n\.split:has\(\.cards\[aria-busy="true"\], :global\(\.ow-loading\)\) \.invite \{ visibility: hidden; opacity: 0; \}/);
   });
   it("folds the Ergebnisse period switch in instead of dropping the board", () => {
     expect(readFileSync(join(process.cwd(), "src/app/merchant/analytics/page.tsx"), "utf8")).toContain('<div className="ow-rowfold ow-segfold" data-added=""><div className="ow-seg" role="group" aria-label="Zeitraum">');
