@@ -37,7 +37,7 @@ test('price comes from the single source and the break-even line is plain arithm
   assert.match(visible(subPage(barber)), new RegExp(`Bei rund 25 € pro Haarschnitt entsprechen 39 € etwa ${visitsToCoverFee(25)} zusätzlichen Besuchen im Monat\\.`));
   assert.match(visible(subPage(pizzeria)), new RegExp(`Bei rund 18 € pro Bestellung entsprechen 39 € etwa ${visitsToCoverFee(18)} zusätzlichen Besuchen im Monat\\.`));
   for (const { p, text } of pages) {
-    assert.match(text, new RegExp(`${SITE.price.amount} € / Monat / Standort`), p.path);
+    assert.doesNotMatch(text, / \/ Monat \/ Standort/, `${p.path}: no price chip without the plate (Legal, 10 Dec)`);
     if (p !== referrals && p !== salons) assert.match(text, /Rechenbeispiel, keine Prognose\. Wareneinsatz, Prämien und Arbeitszeit sind nicht berücksichtigt\./, p.path);
   }
 });

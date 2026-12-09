@@ -87,7 +87,7 @@ test('price, support address, login and app origin are the approved ones; the pr
 test('price and notice period: Legal\'s wording, no free month, one VAT line', () => {
   assert.doesNotMatch(text, /Einrichtungsgebühr/);
   assert.match(text, /Monatlich kündbar\. Es läuft Monat für Monat\. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\./);
-  assert.match(text, /39 € im Monat oder 299 € im Jahr pro Standort, zzgl\. 30[  ]€ einmalig für das NFC-Schild mit QR-Code\. Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\. Kunden, Karten und dein Team kosten nichts extra\. Monatlich kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\. Jährlich: Ein Jahr Laufzeit, im Voraus bezahlt\. Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst\. Wir erinnern dich vier Wochen vorher\./);
+  assert.match(text, /39 € im Monat oder 299 € im Jahr pro Standort, zzgl\. 30[  ]€ einmalig für das NFC-Schild mit QR-Code\. Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\. Kunden, Karten und dein Team kosten nichts extra\. Monatlich kündigst du mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\. Das Jahr zahlst du im Voraus; es verlängert sich um ein Jahr, wenn du nicht 14 Tage vor Ablauf kündigst\. Wir erinnern dich vier Wochen vorher\./);
   assert.doesNotMatch(text, /erste[rn]? Monat (?:ist )?gratis|Gratis-Monat|Monat gratis|Zahlungsdaten erst/i);
   assert.doesNotMatch(text, /unverbindlich|endet automatisch|sofort|ab Tag 1|jederzeit kündbar|ohne Risiko/i);
   assert.doesNotMatch(text, /inkl\.|MwSt|brutto|Kleinunternehmer/i); // Legal (d), 10 Dec: one VAT line, true in every BILLING_VAT_MODE
@@ -120,7 +120,7 @@ test('offer: what is included, Wallet messages and win-back included (founder, 4
 test('calculator copy: disclaimer next to the result, the live example figures, sliders that speak', () => {
   const calc = section('rechner', 'preis');
   assert.match(calc, /Was wäre ein zusätzlicher Besuch wert\?/); assert.match(calc, /Deine Annahme, kein Erfahrungswert von Loynara\./);
-  assert.match(calc, /Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose\. Wareneinsatz, Prämien, zusätzliche Arbeitskosten und Steuern sind nicht berücksichtigt\./);
+  assert.match(calc, /Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose\. Wareneinsatz, Prämien, zusätzliche Arbeitskosten, das NFC-Schild \(30[  ]€ einmalig\) und Steuern sind nicht berücksichtigt\./);
   assert.match(calc, /910 €/); assert.match(calc, /\+871 €/);
   assert.doesNotMatch(calc, /Nettogewinn|Netto-Nutzen|Return on|Ihr Geld|verdienst du|mindestens \d/i);
   const calcHtml = home.slice(home.indexOf('id="rechner"'), home.indexOf('id="preis"'));

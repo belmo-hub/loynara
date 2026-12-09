@@ -18,8 +18,6 @@ export type SubPage = {
   h1: [string, string];
   lead: string;
   hero: string;
-  /** Leave the plan price out of the hero facts (a page whose plan has no price yet). */
-  noPriceFact?: boolean;
   sections: string[];
   faq: Array<[string, string]>;
   close: { h2: [string, string]; lead: string; subject: string };
@@ -101,8 +99,6 @@ export const salons: SubPage = {
   eyebrow: 'Für Nagelstudios, Barber und Beauty-Salons',
   // Design r2: lead with what it does, never an outcome the product cannot show.
   h1: ['Termine auf der Kundenkarte.', 'Erinnert per Push.'],
-  // The hero names no amount; the page sells two plans, each card with its own price.
-  noPriceFact: true,
   lead: 'Deine Kunden buchen auf ihrer Kundenkarte und werden erinnert. Keine Provision. Deine Kunden bleiben deine.',
   hero: card(salonBrand, 'Nagelstudio Mira', 'eine Handpflege als Extra', 7),
   sections: [
@@ -174,7 +170,7 @@ export const referrals: SubPage = {
     `<section class="sec" id="branchen"><div class="wrap"><div class="head"><p class="eyebrow">Wo es besonders gut passt</p><h2>Überall, wo Kunden <em>sich gegenseitig fragen.</em></h2><p class="lead">„Wo lässt du dir die Haare schneiden?“ – „Wo holt ihr eure Pizza?“ Genau in diesen Gesprächen entsteht der nächste Kunde.</p></div><ul class="checks"><li><a href="/fuer-barber/">Barbershops</a>: Freunde gehen oft zum selben Barber.</li><li><a href="/fuer-pizzerien/">Pizzerien und Imbisse</a>: Familie und Kollegen bestellen mit.</li><li>Cafés und Salons: Wer zufrieden ist, nimmt jemanden mit.</li></ul></div></section>`,
   ],
   faq: [
-    ['Kostet das extra?', `Nein. Empfehlungen sind im Preis von ${price()} pro Monat und Standort enthalten.`],
+    ['Kostet das extra?', 'Nein. Empfehlungen sind im Preis enthalten.'],
     ['Wie teilen meine Kunden ihren Link?', 'Auf ihrer Karte im Browser gibt es einen persönlichen Link. Den schicken sie wie jeden anderen Link, etwa per WhatsApp.'],
     ['Was, wenn jemand sich selbst empfiehlt?', 'Ein Bonus entsteht erst mit einem Besuch, den dein Team bestätigt. Auffällige Fälle wie dieselbe verifizierte E-Mail-Adresse werden zur Prüfung zurückgestellt, du entscheidest.'],
     ['Kann ich Empfehlungen ausschalten?', 'Ja. Sie sind ausgeschaltet, bis du sie einschaltest, und du kannst sie jederzeit wieder abschalten.'],
@@ -189,5 +185,5 @@ export const SUB_PAGES = GATES.bookingLive ? [barber, salons, pizzeria, referral
 export function subPageBody(p: SubPage): string {
   const faq = `<section class="sec" id="fragen"><div class="wrap narrow"><div class="faq"><h2>Gut zu wissen</h2>${p.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>`;
   const close = `<section class="sec sec-white" id="anfrage"><div class="wrap"><div class="head"><p class="eyebrow">Demo anfragen</p><h2>${p.close.h2[0]} <em>${p.close.h2[1]}</em></h2><p class="lead">${p.close.lead}</p></div><div class="ctas"><a class="btn btn-primary" href="${mailto(p.close.subject)}">Demo anfragen ${arrow}</a><a class="btn btn-ghost" href="/">Zur Startseite</a></div><p class="fine">Die Anfrage öffnet dein E-Mail-Programm. Gesendet wird sie erst dort.</p></div></section>`;
-  return `<main id="inhalt"><section class="hero" id="hero"><div class="wrap hero-grid"><div class="hero-copy"><p class="eyebrow">${p.eyebrow}</p><h1>${p.h1[0]}<br><em>${p.h1[1]}</em></h1><p class="lead">${p.lead}</p><div class="ctas"><a class="btn btn-primary" href="#anfrage">Demo anfragen</a><a class="btn btn-ghost" href="#ablauf">So funktioniert’s</a></div><p class="facts"><span>Ohne App für deine Kunden</span><span>${E.fact}</span>${p.noPriceFact ? '' : `<span>${price()} / Monat / Standort</span>`}</p></div><figure class="hero-scene hero-scene-sub" aria-label="Beispieldarstellung">${p.hero}</figure></div></section>${p.sections.join('')}${faq}${close}</main>`;
+  return `<main id="inhalt"><section class="hero" id="hero"><div class="wrap hero-grid"><div class="hero-copy"><p class="eyebrow">${p.eyebrow}</p><h1>${p.h1[0]}<br><em>${p.h1[1]}</em></h1><p class="lead">${p.lead}</p><div class="ctas"><a class="btn btn-primary" href="#anfrage">Demo anfragen</a><a class="btn btn-ghost" href="#ablauf">So funktioniert’s</a></div><p class="facts"><span>Ohne App für deine Kunden</span><span>${E.fact}</span></p></div><figure class="hero-scene hero-scene-sub" aria-label="Beispieldarstellung">${p.hero}</figure></div></section>${p.sections.join('')}${faq}${close}</main>`;
 }

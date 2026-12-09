@@ -160,7 +160,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       </form>
       <div class="result"><p>Zusätzlicher Monatsumsatz im Beispiel</p><p class="n" id="res">910 €</p>
         <dl><dt>Loynara</dt><dd>${price} pro Monat</dd><dt>Nach Gebühr</dt><dd id="net">+871 €</dd></dl>
-        <p class="fine">Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose. Wareneinsatz, Prämien, zusätzliche Arbeitskosten und Steuern sind nicht berücksichtigt.</p>
+        <p class="fine">Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose. Wareneinsatz, Prämien, zusätzliche Arbeitskosten, das NFC-Schild (30\u00a0€ einmalig) und Steuern sind nicht berücksichtigt.</p>
         <p class="sr" aria-live="polite" id="calcSay"></p></div>
     </div>
   </div>
@@ -187,7 +187,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
       <details><summary>Müssen meine Kunden eine App installieren?</summary><p>Nein. Dein Kunde hält sein Handy an das NFC-Schild am Tresen oder scannt den QR-Code. Die Karte öffnet sich im Browser, ein Konto braucht er nicht.</p></details>
       <details><summary>Was macht mein Team an der Kasse?</summary><p>Dein Team sieht die Anfrage oder scannt die Karte und bestätigt den Besuch. Klappt der Scan nicht, findet dein Team die Karte über ihre kurze Kartennummer im Format K-XXXXXX. Erst dann gibt es einen Stempel, genau einmal. Bei Punkten nach Einkaufswert tippt dein Team den Betrag ein. Bezahlt wird wie bisher. Loynara ist keine Kassenanbindung und kein Bezahlsystem.</p></details>
       <details><summary>Und wenn ein Handy kein NFC kann?</summary><p>Dann scannt dein Kunde den QR-Code. Er öffnet dieselbe Karte und bleibt immer als Alternative.</p></details>
-      <details><summary>Was kostet Loynara?</summary><p>${price} im Monat oder ${SITE.price.year} € im Jahr pro Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}. ${VAT_LINE} Kunden, Karten und dein Team kosten nichts extra. Monatlich kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher. Jährlich: ${YEARLY_TERM.head} ${YEARLY_TERM.text}</p></details>
+      <details><summary>Was kostet Loynara?</summary><p>${price} im Monat oder ${SITE.price.year} € im Jahr pro Standort${GATES.nfcAccepted ? `, ${PLATE_TEXT}` : ''}. ${VAT_LINE} Kunden, Karten und dein Team kosten nichts extra. Monatlich kündigst du mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats. Das Jahr zahlst du im Voraus; es verlängert sich um ein Jahr, wenn du nicht 14 Tage vor Ablauf kündigst. Wir erinnern dich vier Wochen vorher.</p></details>
       <details><summary>Bekommen meine Kunden Werbung per E-Mail?</summary><p>Nein. Werbung bekommen deine Kunden nur auf Wunsch über Apple Wallet, und nur, wenn sie zugestimmt haben. Wer möchte, hinterlegt eine E-Mail-Adresse. Sie dient nur dazu, eine verlorene Karte wiederzufinden.</p></details>
       <details><summary>Was passiert, wenn jemand seine Karte nicht mehr findet?</summary><p>${RECOVERY_COPY.lostAnswer}</p></details>
       <details><summary>Was passiert bei einem falsch gebuchten Stempel?</summary><p>Eine falsche Buchung korrigierst du oder deine Leitung mit Begründung. Die ursprüngliche Buchung und die Korrektur bleiben im Verlauf nachvollziehbar.</p></details>
