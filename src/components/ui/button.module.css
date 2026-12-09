@@ -17,7 +17,7 @@
 .danger { background: var(--color-danger); color: var(--color-on-danger); }
 .go { background: var(--color-success); color: var(--color-raised); border-radius: var(--radius-lg); }
 @media (hover: hover) and (pointer: fine) {
-  .primary:hover:not(:disabled) { background: var(--color-action-hover); }
+  .primary:hover:not(:disabled, [data-done]) { background: var(--color-action-hover); }
   .secondary:hover:not(:disabled) { border-color: var(--color-ink); }
   .quiet:hover:not(:disabled) { color: var(--color-action); }
 }
@@ -41,8 +41,8 @@
 .button.quiet.lg { min-height: var(--target-cashier); margin-block: calc((1.25rem - var(--target-cashier)) / 2); font-size: var(--text-16); }
 .quiet .icon svg { width: 1.15em; height: 1.15em; }
 
-.primary[aria-busy="true"] { background: var(--color-action); color: var(--color-on-action); }
-.go[aria-busy="true"] { background: var(--color-success); color: var(--color-raised); }
+.primary:is([aria-busy="true"], [data-done]) { background: var(--color-action); color: var(--color-on-action); }
+.go:is([aria-busy="true"], [data-done]) { background: var(--color-success); color: var(--color-raised); }
 /* Forced colours drop fills, which would leave a primary looking like a secondary: filled buttons stay filled. */
 @media (forced-colors: active) {
   .primary, .danger, .go { forced-color-adjust: none; background: ButtonText; color: ButtonFace; border-color: ButtonText; }
@@ -64,6 +64,26 @@
 @keyframes leave { to { opacity: 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes wait { from { opacity: 0; } }
+/* Success (O1, founder 9 Dec; DESIGN.md Motion): a button given a doneLabel stacks both labels in one cell, so it is as
+   wide as the wider from the start. On done the label (and icon) blur out over 200 ms while the check and the done label
+   blur in over 260 ms with a slight overshoot; one ring leaves the check and fades (640 ms, once). Only opacity, filter
+   and transform move. A label that is hidden takes no part in the accessible name. */
+.morph { display: inline-grid; grid-template-areas: "x"; }
+.morph.block { display: grid; }
+.morph > * { grid-area: x; }
+.morph > .icon + .label { margin-inline-start: calc(1.25rem + var(--space-2)); } /* stacked, the label keeps its place beside the icon */
+.morph.block .progress { justify-self: end; } /* stacked, it keeps to the padding at the end */
+.done { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); visibility: hidden; opacity: 0; filter: blur(5px); }
+.mark { position: relative; display: inline-grid; place-items: center; }
+.mark::after { content: ""; position: absolute; inset: calc(-1 * var(--space-1)); border-radius: 50%; box-shadow: 0 0 0 2px currentColor; opacity: 0; pointer-events: none; }
+.morph > :is(.icon, .label) { transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out), visibility 0s linear 0s; }
+.morph[data-done] > :is(.icon, .label) { visibility: hidden; opacity: 0; filter: blur(5px); transition: opacity 200ms var(--ease-out), filter 200ms var(--ease-out), visibility 0s linear 200ms; }
+.morph[data-done] > .done { visibility: visible; opacity: 1; filter: none; transition: opacity 260ms var(--ease-out) 40ms, filter 260ms var(--ease-out) 40ms; }
+.morph[data-done] .mark > svg { animation: arrive 260ms cubic-bezier(.2, 1.3, .35, 1) 40ms backwards; /* the spring of the 9 Dec drawing */ }
+.morph[data-done] .mark::after { animation: ring 640ms var(--ease-out) 80ms; }
+@keyframes arrive { from { transform: scale(.6); } }
+@keyframes ring { from { opacity: .9; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+.button[data-done] { cursor: default; }
 /* The app-wide reduce rule gives every animation .01 ms and one turn (globals.css). A spinner is information: it still
    waits its 300 ms, then keeps turning, slowly. `.button` in front outranks the owner area's own reduce rule. */
 @media (prefers-reduced-motion: reduce) { .button .progress { animation-duration: 2s, .01ms !important; animation-iteration-count: infinite, 1 !important; } .button:active:not(:disabled) { transform: none; } }
