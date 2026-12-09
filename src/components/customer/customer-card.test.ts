@@ -225,6 +225,10 @@ describe("the card page's parts (mocks 23–26, ENG-148)", () => {
     // Every part of the landing sits in the no-preference block, so reduced motion shows the earned stamp at once.
     const start = css.indexOf("Pop in (ENG-008)");
     const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", start), css.indexOf("@keyframes land {"));
+    // Forced colours paint the fill layer only while the landing runs; with reduced motion the earned stamp keeps its
+    // own CanvasText disc (a transparent span there left the new stamp an empty ring, Design r2 on #459).
+    expect(css).toContain("@media (forced-colors: active) and (prefers-reduced-motion: no-preference) {");
+    expect(css).not.toMatch(/span\[data-new\]:not\(\[data-reached\]\) \{ background: transparent; \}/);
     for (const part of ["land var(--land)", "land-fill var(--land)", "land-ring calc(", "land-check var(--land)"]) expect(block).toContain(part);
   });
   it("skips the goal-change crossfade for points: only the foot's words change (Design, 19 Nov §1.2)", async () => {

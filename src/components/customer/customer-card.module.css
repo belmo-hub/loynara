@@ -261,9 +261,9 @@ section.ticket { container: ticket / inline-size; }
 @keyframes land-fill { 0%, 18% { clip-path: circle(0% at 50% 50%); animation-timing-function: cubic-bezier(.3, .6, .3, 1); } 45%, 100% { clip-path: circle(71% at 50% 50%); } }
 @keyframes land-check { 0%, 30% { opacity: 0; transform: scale(.5); } 62%, 100% { opacity: 1; transform: none; } }
 @keyframes land-ring { 0%, 32% { opacity: 0; transform: scale(1); } 33% { opacity: .7; transform: scale(1); } 100% { opacity: 0; transform: scale(1.4); } }
-/* Forced colours: the new stamp is a CanvasText disc like every earned one, with no ring. */
-@media (forced-colors: active) {
-  .mix [role="img"] > span[data-new]:not([data-reached]) { background: transparent; }
+/* Forced colours, only while the landing runs: the new stamp is a CanvasText disc like every earned one, with no ring.
+   Without motion there is no fill layer, so the span keeps .stamp[data-on]'s own CanvasText disc. */
+@media (forced-colors: active) and (prefers-reduced-motion: no-preference) {
   .mix [role="img"] > span[data-new]:not([data-reached])::before { background: CanvasText; }
   .mix [role="img"] > span[data-new]:not([data-reached])::after { content: none; }
 }
