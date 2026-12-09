@@ -131,7 +131,8 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
   .pill { border-color: ButtonText; }
   .bookedIcon { border: 2px solid CanvasText; }
   .bookedHeadline { border: 1px solid CanvasText; }
-  .kasse.kasse :global([data-on]) { animation-name: none; } /* doubled: the landing below comes later; the landing's colours would replace the system's for 720 ms */
+  .kasse.kasse :global([data-on]) { animation-name: none; }
+  .kasse :global([data-on])::after { display: none; } /* doubled: the landing below comes later; the landing's colours would replace the system's for 720 ms */
 }
 /* After a booking the same card stays mounted with the new balance, and a stamp that turns earned lands as on the guest
    card (founder's motion layer, 9 Dec): the empty slot dips (anticipation), the stamp lands at 136 % (exaggeration),
@@ -139,27 +140,30 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
    figure and the reward row's count roll up over 220 ms, and the figure keeps a stamp tint for 1.2 s, so the
    change is not missed. Stamps earned before the booking finished their (0 s) landing long ago and do not replay; a
    new card ends a running landing where it was going, nothing waits in a queue. MixCard's data-figure is the figure. */
+.kasse { --stamp-tint: color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 65%, var(--merchant-ink)); }
 .kasse :global([data-on]) { position: relative; animation: stamp var(--pop, 0s) linear backwards; }
 .kasse :global([data-on]) > svg { animation: stamp-mark var(--pop, 0s) linear backwards; }
-.kasse :global([data-on])::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--stamp-fill, var(--color-stamp)); opacity: 0; pointer-events: none; animation: stamp-ring calc(1.4 * var(--pop, 0s)) var(--ease-out) backwards; }
-.kasse[data-booked] { --pop: 720ms; }
-.kasse[data-booked] :global([data-figure]) { animation: tint 1200ms var(--ease-out); }
+.kasse :global([data-on])::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 2.5px var(--stamp-tint); opacity: 0; pointer-events: none; animation: stamp-ring calc(1.4 * var(--pop, 0s)) var(--ease-out) backwards; }
+.kasse[data-booked] { --pop: calc(1.5 * var(--dur-reward)); } /* 720 ms; 0 under reduced motion */
+/* Colour, not movement: the tint stays under reduced motion, so the change is not missed there either. */
+.kasse[data-booked="success"] :global([data-figure]) { animation: tint 1200ms var(--ease-out) !important; }
 /* 0–144 ms the slot dips; then the stamp, at 136 %, opens from its centre (to 360 ms) and squashes, stretches, settles. */
 @keyframes stamp {
   0% { transform: scale(1); background-color: color-mix(in oklab, var(--merchant-ink) 14%, transparent); animation-timing-function: var(--ease-in-out); }
   20% { transform: scale(.84); background-color: color-mix(in oklab, var(--merchant-ink) 14%, transparent); clip-path: circle(71%); }
   20.1% { transform: scale(1.36); background-color: var(--stamp-fill, var(--color-stamp)); clip-path: circle(0%); animation-timing-function: var(--ease-out); }
-  50% { transform: scale(1.04); clip-path: circle(71%); }
+  50% { transform: scale(1.04); clip-path: circle(71%); animation-timing-function: var(--ease-in-out); }
   51% { clip-path: circle(200%); } /* wide open, so the ring is not cut */
-  61% { transform: scale(1.18, .82); }
-  75% { transform: scale(.93, 1.07); }
-  88% { transform: scale(1.03); }
+  61% { transform: scale(1.18, .82); animation-timing-function: var(--ease-in-out); }
+  75% { transform: scale(.93, 1.07); animation-timing-function: var(--ease-in-out); }
+  88% { transform: scale(1.03); animation-timing-function: var(--ease-out); }
   100% { transform: scale(1); clip-path: circle(200%); }
 }
 @keyframes stamp-mark { 0%, 30% { opacity: 0; filter: blur(6px); transform: scale(.5) rotate(-20deg); animation-timing-function: var(--ease-out); } 75% { opacity: 1; filter: blur(0); transform: none; } }
-@keyframes stamp-ring { 0%, 36% { opacity: 0; transform: scale(1); } 36.1% { opacity: .9; } 100% { opacity: 0; transform: scale(1.95); } }
+/* The ring leaves once the stamp has settled (from 88 %), so the squash does not bend it. */
+@keyframes stamp-ring { 0%, 62% { opacity: 0; transform: scale(1); } 62.1% { opacity: .9; } 100% { opacity: 0; transform: scale(1.8); } }
 /* The stamp colour is only held to 2:1 against the card; mixed with the card's ink it reads as large text (4.3:1 on the demo green). */
-@keyframes tint { from, 70% { color: color-mix(in oklab, var(--stamp-fill, var(--color-stamp)) 65%, var(--merchant-ink)); } }
+@keyframes tint { from, 70% { color: var(--stamp-tint); } }
 /* The figure (MixCard's NumberRoll) and the reward row's count roll on the digit only, 220 ms from the answer, never blank
    (from opacity .35, as NumberRoll). „von 8“ stands still. */
 .rollDigit { display: inline-block; animation: roll var(--dur-ui) var(--ease-out); }
@@ -193,7 +197,7 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
 @media (prefers-reduced-motion: reduce) {
   .reward, .band, .menuButton, .pill { transition: none; }
   .band:active:not(:disabled), .menuButton:active, .pill:active { transform: none; }
-  .kasse :global([data-on]), .kasse :global([data-on]) > svg, .kasse :global([data-on])::after, .kasse[data-booked] :global([data-figure]), .rollDigit { animation: none; }
+  .kasse :global([data-on]), .kasse :global([data-on]) > svg, .kasse :global([data-on])::after, .rollDigit { animation: none; }
   .menu, .menu:popover-open { transform: none; }
   .panel::before, .card::before, .question, .panel > .stack, .note, .winback, .reward { animation: none; }
   /* The app-wide reduce rule gives every animation .01 ms and one turn; the spinner still waits its 300 ms, then keeps
@@ -255,27 +259,29 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
 @keyframes land { 0% { opacity: 0; transform: scale(1.3); } 60% { opacity: 1; transform: scale(.94); } }
 @keyframes ring { from { opacity: .7; transform: scale(.9); } to { opacity: 0; transform: scale(1.3); } }
 @keyframes tick { from { stroke-dashoffset: 24; } }
-/* The working button morphs into „Gebucht“ (founder's motion layer, 9 Dec). In the button's place and colours its
-   spinner and „Wird gebucht …“ crossfade with a blur into the check and „Gebucht“ (0–220 ms); then the panel opens out
-   of the button's shape, a mask from its rectangle to the whole dock, while the button's colour fades (200–620 ms), and
-   the badge lands. Nothing in the panel moves: it is only revealed. */
-.booked[data-morph] { position: relative; animation: morph 420ms var(--ease-in-out) 200ms backwards; }
-.booked[data-morph] .bookedIcon, .booked[data-morph] .bookedIcon::after { animation-delay: 380ms; }
-@keyframes morph { from { clip-path: inset(var(--m-top) var(--m-right) var(--m-bottom) var(--m-left) round var(--m-radius)); } to { clip-path: inset(-32px round 0px); } }
-.morph { position: absolute; inset: 0; z-index: 1; background: var(--m-bg); color: var(--m-fg); pointer-events: none; animation: morph-fade 420ms var(--ease-out) 200ms forwards; }
-.morph > span { position: absolute; inset: var(--m-top) var(--m-right) var(--m-bottom) var(--m-left); display: flex; align-items: center; justify-content: center; gap: var(--space-2); border-radius: var(--m-radius); box-shadow: inset 0 0 0 1px var(--m-line); font-size: var(--text-18); font-weight: var(--weight-strong); }
-.morph > span:first-child { animation: blur-out var(--dur-ui) var(--ease-out) forwards; }
-.morph > span:last-child { animation: blur-in var(--dur-ui) var(--ease-out) 40ms backwards, blur-out var(--dur-ui) var(--ease-out) 300ms forwards; } /* the words clear before the colour, so they never sit over the panel's own */
-.booked:not([data-waited]) .morph > span:first-child { display: none; }
-.morph i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: turn var(--dur-ui) linear; }
-@keyframes morph-fade { 0%, 30% { opacity: 1; } 100% { opacity: 0; } }
-@keyframes turn { to { transform: rotate(240deg); } }
+/* The working button morphs into „Gebucht“ (founder's motion layer, 9 Dec). It starts as a still copy of the button's
+   last frame, which crossfades with a blur into the check and „Gebucht“; from 40 ms the button's shape opens to the
+   whole panel, a mask from its rectangle (to 370 ms); the words clear by 380 ms while the colour fades (300–520 ms)
+   onto the panel, and the badge lands. The dock is never empty, and nothing in the panel moves: it is only revealed. */
+.booked[data-morph] { position: relative; animation: morph calc(1.5 * var(--dur-ui)) var(--ease-out) 40ms backwards; }
+.booked[data-morph] .bookedIcon, .booked[data-morph] .bookedIcon::after { animation-delay: 360ms; }
+@keyframes morph { from { clip-path: inset(var(--m-top) var(--m-right) var(--m-bottom) var(--m-left) round var(--m-radius)); } to { clip-path: inset(-8px round var(--radius-lg)); } } /* 8 px out: the field's focus ring is never cut */
+.morph { position: absolute; inset: 0; z-index: 1; background: var(--m-bg); color: var(--m-fg); pointer-events: none; animation: blur-out var(--dur-ui) var(--ease-out) 300ms forwards; }
+.morph > span { position: absolute; inset: var(--m-top) var(--m-right) var(--m-bottom) var(--m-left); display: grid; }
+.was { animation: blur-out var(--dur-ui) var(--ease-out) forwards; }
+.was > * { width: 100%; height: 100%; margin: 0; }
+/* The copy is the button as it stood: its own animations rest where the wait left them. */
+.was * { animation: none !important; transition: none !important; }
+.booked[data-waited] .was :is(.labour > :first-child, .labourIcon, .bandNext > svg), .booked:not([data-waited]) .was :is(.labour > :last-child, [data-earn] > :last-child, .bandWait) { opacity: 0; }
+.now { place-content: center; grid-auto-flow: column; align-items: center; gap: var(--space-2); font-size: var(--text-18); font-weight: var(--weight-strong); animation: blur-in var(--dur-ui) var(--ease-out) 40ms backwards, blur-out 160ms var(--ease-out) 220ms forwards; }
 /* Labour line: once a booking has waited 300 ms (as the spinner comes), its button's words crossfade with a blur into
    „Wird gebucht …“ in their own place; a fast answer never shows them. */
 .labour { display: inline-grid; }
 .labour > * { grid-area: 1 / 1; }
 .labour > :first-child { animation: blur-out var(--dur-ui) var(--ease-out) 300ms forwards; }
 .labour > :last-child { animation: blur-in var(--dur-ui) var(--ease-out) 340ms backwards; }
+/* No check beside a booking still on its way: it fades with the words and keeps its place. */
+[aria-busy="true"] .labourIcon { animation: blur-out var(--dur-ui) var(--ease-out) 300ms forwards; }
 @keyframes blur-out { to { opacity: 0; filter: blur(4px); } }
 @keyframes blur-in { from { opacity: 0; filter: blur(4px); } }
 @media (prefers-reduced-motion: reduce) {

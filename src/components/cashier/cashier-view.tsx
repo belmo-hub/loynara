@@ -176,16 +176,17 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   // The booked dock keeps the open dock's height through „Gebucht“, in every case (Design, 18 Nov): measured in the
   // booking tap, so the dock's edge stays and nothing slides under it.
   const [dockHold, setDockHold] = useState<number>();
-  // The button doing the work, measured in the same tap: after the answer it morphs into „Gebucht“ from its own place,
-  // shape and colours (founder's motion layer, 9 Dec).
-  const [morph, setMorph] = useState<{ rect: DOMRect; radius: string; bg: string; fg: string; line: string; at: number }>();
+  // The button doing the work, measured against the dock in the same tap: after the answer „Gebucht“ opens out of it,
+  // from its own place and shape, starting from its last frame (founder's motion layer, 9 Dec).
+  const [morph, setMorph] = useState<{ top: number; left: number; width: number; height: number; radius: string; at: number; token: number }>();
+  const workingButton = useRef<HTMLElement | null>(null);
   const holdDock = (working?: string) => {
     const dock = document.querySelector<HTMLElement>("[data-dock]"); if (!dock) return;
-    setDockHold(dock.getBoundingClientRect().height);
-    const button = working ? dock.querySelector<HTMLElement>(working) : null, look = button && getComputedStyle(button);
-    const rect = button?.getBoundingClientRect();
+    const box = dock.getBoundingClientRect(); setDockHold(box.height);
+    const button = working ? dock.querySelector<HTMLElement>(working) : null, rect = button?.getBoundingClientRect();
+    workingButton.current = button;
     // A pill's 999 px radius would keep the opening shape a dome: at most half the button's height.
-    setMorph(rect && look ? { rect, radius: `${Math.min(parseFloat(look.borderRadius) || 0, rect.height / 2)}px`, bg: look.backgroundColor, fg: look.color, line: look.borderTopColor, at: performance.now() } : undefined);
+    setMorph(button && rect ? { top: rect.top - box.top, left: rect.left - box.left, width: rect.width, height: rect.height, radius: `${Math.min(parseFloat(getComputedStyle(button).borderRadius) || 0, rect.height / 2)}px`, at: performance.now(), token: resetToken } : undefined);
   };
   const award = (selected: CashierCard, what: CashierAward) => { holdDock("[data-earn]"); setWorking("award"); return onAward(selected, what); };
   // Each card (and each booking) starts from a clean form. Reset during render instead of remounting the view, which
@@ -337,18 +338,21 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   const compact = Boolean(booked && (typedNext || !roomFor104));
   // Labour line: a booking that waits shows its work on its own button, „Wird gebucht …“ (from 300 ms, with the spinner).
   const labour = (label: ReactNode, on: boolean) => on ? <span className={styles.labour}><span>{label}</span><span aria-hidden="true">{t.labour}</span></span> : label;
-  const morphing = Boolean(morph && booked?.tone === "success");
+  const morphing = morphsFrom(morph, booked, resetToken);
   const bookedRef = useRef<HTMLElement>(null);
-  // The morph starts in the button's rectangle, measured against the „Gebucht“ panel before its first paint.
+  // Before the panel's first paint: the button's rectangle against the panel, and a still copy of the button's last frame.
   useLayoutEffect(() => {
-    const panel = bookedRef.current; if (!panel || !morph) return;
-    const box = panel.getBoundingClientRect(), from = morph.rect, px = (n: number) => `${Math.round(n)}px`;
-    for (const [name, value] of Object.entries({ top: px(from.top - box.top), right: px(box.right - from.right), bottom: px(box.bottom - from.bottom), left: px(from.left - box.left), radius: morph.radius, bg: morph.bg, fg: morph.fg, line: morph.line })) panel.style.setProperty(`--m-${name}`, value);
-    // A fast answer never showed the spinner or the labour line, so the morph does not fade them out.
+    const panel = bookedRef.current, dock = panel?.closest<HTMLElement>("[data-dock]"), was = panel?.querySelector("[data-was]");
+    if (!panel || !dock || !was || !morph || !workingButton.current) return;
+    // Whether the wait reached the spinner and „Wird gebucht …“: the copy shows what the button showed last.
     panel.toggleAttribute("data-waited", performance.now() - morph.at >= 300);
+    const copy = workingButton.current.cloneNode(true) as HTMLElement;
+    was.replaceChildren(copy);
+    const box = panel.getBoundingClientRect(), at = dock.getBoundingClientRect(), top = at.top + morph.top, left = at.left + morph.left, look = getComputedStyle(copy), px = (n: number) => `${Math.round(n)}px`;
+    for (const [name, value] of Object.entries({ top: px(top - box.top), right: px(box.right - left - morph.width), bottom: px(box.bottom - top - morph.height), left: px(left - box.left), radius: morph.radius, bg: look.backgroundColor, fg: look.color })) panel.style.setProperty(`--m-${name}`, value);
   }, [resetToken, morph]);
   const dock = booked ? <section key={resetToken} ref={bookedRef} className={cx(`cashier-booked cashier-booked--${booked.tone}`, styles.booked, compact && styles.bookedCompact, typedNext && styles.bookedTyped)} data-tone={booked.tone} data-morph={morphing || undefined}>
-    {morphing && <span className={styles.morph} aria-hidden="true"><span><i />{t.labour}</span><span><Check size={22} strokeWidth={3} />{booked.title}</span></span>}
+    {morphing && <span className={styles.morph} aria-hidden="true" inert><span className={styles.was} data-was="" /><span className={styles.now}><Check size={22} strokeWidth={3} />{booked.title}</span></span>}
     {/* The live region holds only what is announced; the typed path's code field stands beside it, not in it. */}
     <div className={styles.live} role="status" aria-live="polite">
     <span key={booked.tone} className={styles.bookedIcon} aria-hidden="true">{/* A drawn mark, not an icon: 48 in the 104 badge, 32 in the typed path's 64 one (Design, 18 Nov). */}{booked.tone === "success" ? <Check size={compact ? 32 : 48} strokeWidth={3} /> : booked.tone === "undone" ? <Undo2 size={compact ? 32 : 48} /> : <Clock size={compact ? 32 : 48} />}</span>
@@ -397,7 +401,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
           <Button variant="secondary" size="lg" className={styles.step} aria-label={t.increase} onClick={() => setQuantity(q => Math.min(maxQuantity, q + 1))} disabled={quantity >= maxQuantity || busy}><Plus size={24} aria-hidden="true" /></Button>
         </div>
         <p className={styles.newBalance}><span>{t.newBalance}</span><b><NumberRoll value={after}>{ofGoal(after)}</NumberRoll></b></p>
-        <Button {...earnLook} block className={cx("cashier-award-now", !rewardFirst && styles.book)} icon={rewardFirst ? undefined : <Check size={22} />} onClick={() => awardQuantity(card)} loading={awarding} disabled={busy && !awarding} data-earn>{labour(awardTail ? <><NumberRoll value={awardCount}>{awardCount}</NumberRoll>{awardTail}</> : awardLabel, awarding)}</Button>
+        <Button {...earnLook} block className={cx("cashier-award-now", !rewardFirst && styles.book)} icon={rewardFirst ? undefined : <Check size={22} className={styles.labourIcon} />} onClick={() => awardQuantity(card)} loading={awarding} disabled={busy && !awarding} data-earn>{labour(awardTail ? <><NumberRoll value={awardCount}>{awardCount}</NumberRoll>{awardTail}</> : awardLabel, awarding)}</Button>
       </>}
     {rewardFirst && <button type="button" className={cx("cashier-redeem-now", styles.band)} onClick={redeeming ? undefined : redeemReady} disabled={busy && !redeeming} aria-busy={redeeming || undefined} aria-disabled={redeeming || undefined}>
       <span className={styles.bandIcon} aria-hidden="true"><Gift size={22} /></span>
@@ -428,7 +432,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       </div>}
     {/* One card element for the open card and, after a booking, the same card with its new balance: it stays mounted, so
         only the newly earned stamps pop (cashier-view.module.css › .kasse). */}
-    {shown && goal && <div className={cx("card-result-head", styles.kasse)} data-booked={booked ? "" : undefined}>
+    {shown && goal && <div className={cx("card-result-head", styles.kasse)} data-booked={booked?.tone}>
       {/* The card number as the open card's heading, for screen readers; the card draws it as its name. */}
       {card && <h2 className={styles.srOnly}>{card.cardLocator}</h2>}
       <MixCard size="kasse" businessName={businessName || locationName} locationName={locationName} programType={shown.programType} balance={shown.balance}
@@ -613,6 +617,10 @@ function useWaitStage(waiting: boolean) {
   }, [waiting]);
   return { stage, since };
 }
+
+/** „Gebucht“ opens out of the working button only right after that button's own booking (the next transaction). */
+export const morphsFrom = (morph: { token: number } | undefined, booked: Pick<CashierBooked, "tone"> | null | undefined, resetToken: number) =>
+  Boolean(morph && booked?.tone === "success" && morph.token + 1 === resetToken);
 
 /**
  * The reward the Kasse's card counts to (Design, 18 Nov): the cheapest one the balance has not reached yet; once every
