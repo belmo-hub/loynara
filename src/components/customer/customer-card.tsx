@@ -184,6 +184,8 @@ export function CustomerCard(props: CustomerCardProps) {
         {/* A reward this booking made ready: the slot opens together with the band, after the stamps have landed. */}
         {readyCount > 0 ? <div className={styles.bandSlot} data-arrive={(moment && !rewards.some((reward) => moment.balance - moment.credited >= reward.cost)) || undefined} style={bandDelay}><div><p className={styles.band}><span className={styles.bandIcon}><Gift size={22} aria-hidden="true" /></span><span><b>{t.readyTitle}</b><small>{t.readyText}</small></span></p></div></div> : null}
       </div>
+      {/* „Freunde einladen“ right under the card, easy to find (founder, 10 Dec): a quiet row that opens in place. */}
+      {props.referral}
 
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
@@ -209,7 +211,6 @@ export function CustomerCard(props: CustomerCardProps) {
       </Section>
 
       {notices}
-      {props.referral}
     </div>
 
     <div className={styles.rest}>

@@ -25,3 +25,12 @@
 .compact > .title { grid-area: 1 / 1; font-size: var(--text-16); font-weight: var(--weight-label); }
 .compact > button { grid-area: 1 / 2; }
 .compact > .muted { grid-row: 2; }
+/* „Freunde einladen“ under the card: the row is the button and opens the invite in place; the invite starts on the
+   row's text column. The chevron turns with it. */
+.inviteRow { composes: rowButton from "./customer-card.module.css"; }
+.turn { transition: transform var(--dur-ui) var(--ease-out); }
+.inviteRow[aria-expanded="true"] .turn { transform: rotate(180deg); }
+.invite { display: grid; gap: var(--space-3); padding: 0 calc(var(--space-5) - 1px) calc(var(--space-5) - 1px) calc(var(--space-5) - 1px + var(--mix-tile) + var(--space-3)); }
+.invite > p:first-child { margin: 0; line-height: 1.5; text-wrap: pretty; }
+.later { justify-self: start; }
+@media (prefers-reduced-motion: reduce) { .turn { transition: none; } }

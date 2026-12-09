@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { inviteWords } from "./card-referral";
+
+describe("the words of „Freunde einladen“", () => {
+  it("says „für euch beide“ only when both get the same, and names the friend first otherwise", () => {
+    expect(inviteWords({ programType: "stamp", referrerBonus: 1, referredBonus: 1 })).toEqual({
+      row: "1 Stempel für euch beide, beim ersten bestätigten Einkauf",
+      gift: "1 Stempel für deine Freundin oder deinen Freund, 1 Stempel für dich.",
+      when: "Beides kommt beim ersten bestätigten Einkauf auf die Karten.",
+    });
+    expect(inviteWords({ programType: "points", referrerBonus: 20, referredBonus: 10 }).row).toBe("10 Punkte für deine Freundin oder deinen Freund, 20 Punkte für dich, beim ersten bestätigten Einkauf");
+  });
+
+  it("leaves out a side with no bonus", () => {
+    expect(inviteWords({ programType: "stamp", referrerBonus: 0, referredBonus: 2 })).toEqual({
+      row: "2 Stempel für deine Freundin oder deinen Freund, beim ersten bestätigten Einkauf",
+      gift: "2 Stempel für deine Freundin oder deinen Freund.",
+      when: "Der Bonus kommt beim ersten bestätigten Einkauf auf die Karte.",
+    });
+  });
+});

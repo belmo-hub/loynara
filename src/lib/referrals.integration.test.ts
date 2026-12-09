@@ -6,7 +6,7 @@ import { ledgerEntries, membershipContacts, memberships, referrals, staffRoles }
 import { formatCardLocator } from "./card-locator";
 import { createAdditionalLocation } from "./locations";
 import { award, redeem, reverseEntry } from "./loyalty";
-import { createMerchant, enroll, getMerchantRewards } from "./product";
+import { createMerchant, enroll, getCard, getMerchantRewards } from "./product";
 import { configureReferrals, getCardReferralShare, getReferralSettings, listReferrals, reviewReferral } from "./referrals";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Referral tests require looplocal_test");
@@ -60,6 +60,9 @@ describe("referral lifecycle with synthetic cards", () => {
     expect([referrerAfter.balance, referredAfter.balance]).toEqual([2, 3]);
     const bonusEntries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.source, "referral_bonus"));
     expect(bonusEntries.map(row => row.delta).sort()).toEqual([1, 2]);
+    // The card read says whose bonus it is: the inviter's card closes the loop, the new card names its bonus.
+    expect((await getCard(referrer.cardToken)).activity[0]).toMatchObject({ delta: 2, referralBonus: "referrer" });
+    expect((await getCard(referred.cardToken)).activity.find(entry => entry.referralBonus)).toMatchObject({ delta: 1, referralBonus: "referred" });
     expect((await db.select().from(referrals))[0]).toMatchObject({ status: "qualified", referrerBonus: 2, referredBonus: 1, qualifyingEntryId: first.entryId });
   });
 
