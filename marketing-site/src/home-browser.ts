@@ -102,7 +102,7 @@ if (!reduce && bento.getBoundingClientRect().top > innerHeight) {
   bento.classList.add('arrive');
   // The tiles take the top of the grid; the bars sit lower, so they grow when they themselves come into view.
   for (const [target, name] of [[bento, 'in'], [$('.bars'), 'grow']] as const) {
-    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { target.classList.add(name); seen.disconnect(); } }, { rootMargin: '0px 0px -15% 0px' });
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { target.classList.add(name); seen.disconnect(); } }, { rootMargin: '0px 0px -15% 0px', threshold: target === bento ? 0 : 1 });
     seen.observe(target);
   }
 }
