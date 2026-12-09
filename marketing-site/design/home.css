@@ -165,7 +165,7 @@ p{text-wrap:pretty}
 .tap .ring{position:absolute;left:50%;top:50%;width:calc(100% + 26px);height:calc(100% + 26px);transform:translate(-50%,-50%);border-radius:50%;border:3px solid var(--stamp);pointer-events:none;animation:breathe 2.4s var(--ease-io) 1}
 .tap.done .ring{animation:none;opacity:.55}
 .tap.flash .ring{animation:flash 520ms var(--ease)}
-@keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:.95}50%{transform:translate(-50%,-50%) scale(1.1);opacity:.55}}
+@keyframes breathe{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:1}50%{transform:translate(-50%,-50%) scale(1.1);opacity:.55}}
 @keyframes flash{0%{transform:translate(-50%,-50%) scale(1);box-shadow:0 0 0 0 rgba(233,137,95,.55)}100%{transform:translate(-50%,-50%) scale(1.25);box-shadow:0 0 0 14px rgba(233,137,95,0);opacity:0}}
 .tap:hover .plate{filter:brightness(1.06)}
 .tap:active .plate{transform:translateY(2px)}
