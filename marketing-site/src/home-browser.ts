@@ -32,7 +32,7 @@ function roll(element: HTMLElement, text: string) {
 tap.addEventListener('click', () => {
   if (stamps + queued >= STAMPS) {
     if (queued) return; // the last stamp is still landing
-    stamps = 3; heroCount.textContent = '3';
+    stamps = 3; heroCount.textContent = '3'; $('#heroGoal').textContent = goal(3);
     heroStamps.forEach((stamp, i) => { stamp.classList.remove('pop'); stamp.classList.toggle('on', i < 3); });
   }
   queued++;
