@@ -193,7 +193,7 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
 @media (prefers-reduced-motion: reduce) {
   .reward, .band, .menuButton, .pill { transition: none; }
   .band:active:not(:disabled), .menuButton:active, .pill:active { transform: none; }
-  .kasse :global([data-on]), .kasse :global([data-on]) > svg, .kasse :global([data-on])::after, .kasse :global([data-figure]), .rollDigit { animation: none; }
+  .kasse :global([data-on]), .kasse :global([data-on]) > svg, .kasse :global([data-on])::after, .kasse[data-booked] :global([data-figure]), .rollDigit { animation: none; }
   .menu, .menu:popover-open { transform: none; }
   .panel::before, .card::before, .question, .panel > .stack, .note, .winback, .reward { animation: none; }
   /* The app-wide reduce rule gives every animation .01 ms and one turn; the spinner still waits its 300 ms, then keeps
