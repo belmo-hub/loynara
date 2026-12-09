@@ -101,7 +101,8 @@ p{text-wrap:pretty}
 .shopline{display:flex;align-items:center;gap:10px;font-size:calc(var(--pw,300px)*.05);font-weight:800}
 .shopline .logo{width:calc(var(--pw,300px)*.1);height:calc(var(--pw,300px)*.1);border-radius:30%;background:var(--m,var(--tone-terra));color:#fff;display:grid;place-items:center;font-size:calc(var(--pw,300px)*.05)}
 .goalline{margin-top:calc(var(--pw,300px)*.04);font-size:calc(var(--pw,300px)*.075);font-weight:800;letter-spacing:-.02em;line-height:1.05}
-.card{margin-top:calc(var(--pw,300px)*.05);border-radius:calc(var(--pw,300px)*.08);background:linear-gradient(160deg,var(--m,var(--tone-terra)),var(--m2,var(--tone-terra-2)));color:#fff;padding:calc(var(--pw,300px)*.06)}
+.card{margin-top:calc(var(--pw,300px)*.05);border-radius:calc(var(--pw,300px)*.08);position:relative;isolation:isolate;color:#fff;padding:calc(var(--pw,300px)*.06)}
+.card:before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:linear-gradient(160deg,var(--m,var(--tone-terra)),var(--m2,var(--tone-terra-2)))}
 .card b{display:block;font-size:calc(var(--pw,300px)*.055);font-weight:800}
 .card small{font-size:calc(var(--pw,300px)*.042);opacity:.85}
 .stamps{margin-top:calc(var(--pw,300px)*.05);display:grid;grid-template-columns:repeat(var(--cols,4),1fr);gap:calc(var(--pw,300px)*.03)}
@@ -112,8 +113,9 @@ p{text-wrap:pretty}
 @keyframes pop{0%{transform:scale(1.3) rotate(var(--rot,-8deg));opacity:0}60%{transform:scale(.94) rotate(var(--rot,-8deg));opacity:1}100%{transform:scale(1) rotate(var(--rot,-8deg))}}
 /* Number ticker (DESIGN.md): a changed number rolls in from below inside its box; the first value stands still. */
 .tk{display:inline-block;overflow:hidden;vertical-align:bottom}.tk>span{display:inline-block}
-/* The reward moment (DESIGN.md, Press): at the last stamp's impact, about 290 ms into its pop, the card's ground gives once. */
-.card.press{animation:press 340ms var(--ease) 290ms}
+/* The reward moment (DESIGN.md, Press): at the last stamp's impact, 60 % into its pop, the card's ground gives once
+   while stamps and count stand still. */
+.card.press:before{animation:press calc(var(--t-press) + var(--t-ui)) var(--ease) calc(.6 * var(--t-reward))}
 @keyframes press{35%{transform:scale(.985)}}
 .count{display:flex;justify-content:space-between;margin-top:calc(var(--pw,300px)*.05);font-size:calc(var(--pw,300px)*.045);font-weight:720}
 .ticket{margin-top:calc(var(--pw,300px)*.05);background:#fff;border-radius:calc(var(--pw,300px)*.05);padding:calc(var(--pw,300px)*.05);display:flex;gap:calc(var(--pw,300px)*.05);align-items:center}
@@ -259,7 +261,8 @@ p{text-wrap:pretty}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  .tap .ring,.cashier .ok:after,.st.pop,.card.press{animation:none!important}
+  .tap .ring,.cashier .ok:after,.st.pop,.card.press:before{animation:none!important}
+  .sheet,.sheet:popover-open{transform:none}@starting-style{.sheet:popover-open{transform:none}}
   .scene{height:auto}
   .stage{position:relative;height:auto;background:none!important;overflow:visible}
   .stage>.wrap{display:block;height:auto}
