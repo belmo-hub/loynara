@@ -17,7 +17,8 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("de-DE", { day: "n
 const PLAN = "Termin\u00a0+\u00a0Treue";
 /** Legal § 5 and § 7: the price stands before the button, the same for every shop (founder, 24 Nov: no founding price any more). */
 // An amount never parts from its „€“ under large text (Design, 26 Nov).
-export const BOOKING_PRICE_LINE = `59\u00a0€ statt 39\u00a0€ je Standort und Monat, nur für Standorte mit ${PLAN}.`;
+// Legal, 10 Dec: true for a monthly, a yearly and a 49 € paper shop alike.
+export const BOOKING_PRICE_LINE = `59\u00a0€ je Standort und Monat, im Jahrestarif 449\u00a0€ im Jahr, nur für Standorte mit ${PLAN}.`;
 const documents = <><Link className="ow-link" href="/vertragsbedingungen" target="_blank" rel="noopener">Vertragsbedingungen</Link> · <Link className="ow-link" href="/avv" target="_blank" rel="noopener">Auftragsverarbeitung</Link></>;
 
 /**
