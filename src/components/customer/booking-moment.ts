@@ -85,8 +85,8 @@ export function markSeen(cardLocator: string, iso: string) {
 }
 
 /**
- * Where „Karte empfehlen“ stands (ENG-206). Without the server's field (flag off): in the panels below, as it always
- * did. With it: under the card group once the read brings the share (from the first team-confirmed booking on, in a
+ * Where the referral block stands (ENG-206). Without the server's field (flag off): French cards in the panels below,
+ * German ones under the card. With it: under the card group once the read brings the share (from the first team-confirmed booking on, in a
  * shop with referrals on), and otherwise nowhere, so it is neither rendered nor fetched. `awaited` (ENG-218): the block
  * became due on a timed re-read, which brings no share; it then stands shut in its place and asks for the share itself.
  */

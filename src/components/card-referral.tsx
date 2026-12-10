@@ -13,14 +13,15 @@ import { CopyLabel, useCopy } from "./copy-text";
 import { Reveal } from "./customer/reveal";
 import type { ReferralHold } from "./customer/booking-moment";
 
-/** The invite's words, friend first. „für euch beide“ only when both get the same; a side with no bonus is not named. */
+/** The invite's words, friend first. „Je … für euch beide“ only when both get the same; a side with no bonus is not named.
+ * The friend's bonus needs a new card, and the shop reviews unusual cases first (Legal 7 Nov and 10 Dec, Marketing 10 Dec). */
 export function inviteWords({ programType, referrerBonus: mine, referredBonus: theirs }: Pick<ReferralShare, "programType" | "referrerBonus" | "referredBonus">) {
   const unit = (n: number) => withUnit(n, programType, "de").replace(" ", " ");
   const parts = [theirs > 0 && `${unit(theirs)} für deine Freundin oder deinen Freund`, mine > 0 && `${unit(mine)} für dich`].filter(Boolean).join(", ");
   return {
-    row: `${mine === theirs ? `${unit(mine)} für euch beide` : parts}, beim ersten bestätigten Einkauf`,
+    row: `${mine === theirs ? `Je ${unit(mine)} für euch beide` : parts}, beim ersten bestätigten Einkauf`,
     gift: `${parts}.`,
-    when: mine > 0 && theirs > 0 ? "Beides kommt beim ersten bestätigten Einkauf auf die Karten." : "Der Bonus kommt beim ersten bestätigten Einkauf auf die Karte.",
+    when: `${mine > 0 && theirs > 0 ? "Beides" : "Den Bonus"} gibt es beim ersten bestätigten Einkauf mit ihrer oder seiner neuen Karte. Auffällige Fälle prüft das Geschäft vorher.`,
   };
 }
 
@@ -79,7 +80,7 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
     const close = () => { setOpen(false); if (prompt) markLater(cardLocator, prompt); };
     return <Reveal open gap="var(--space-4)"><section className={mix.panel} aria-label="Freunde einladen">
       {thanks ? <div className={mix.row} data-lead="tile"><MixTile><Check size={20} /></MixTile>
-        <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt</b><small>+{withUnit(thanks, share.programType, "de")} auf deiner Karte</small></span></span>
+        <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt.</b><small>+{withUnit(thanks, share.programType, "de")} auf deiner Karte</small></span></span>
       </div> : null}
       <button type="button" className={`${mix.row} ${styles.inviteRow}`} data-lead="tile" aria-expanded={open} aria-controls={panelId} onClick={() => open ? close() : setOpen(true)}>
         <MixTile><UserPlus size={20} /></MixTile>

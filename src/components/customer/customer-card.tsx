@@ -86,7 +86,7 @@ export type CustomerCardProps = {
   walletError?: string;
   exportUrl?: string;
   contactPanel?: ReactNode;
-  /** ENG-206: „Karte empfehlen“ under the card group, from the card's second team-confirmed booking. */
+  /** „Freunde einladen“ right under the card group (ENG-206 timing: from the first team-confirmed booking, opened with the second). */
   referral?: ReactNode;
   /** ENG-165: the „E-Mail“ (or, while marketing mail is off, „Karte sichern“) row in „Deine Karte“ and the sheet it opens. */
   email?: { title: string; sub: string; sheet: (open: boolean, onClose: () => void) => ReactNode };
