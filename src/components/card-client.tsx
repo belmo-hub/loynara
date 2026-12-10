@@ -7,7 +7,7 @@ import { apiJson, ClientApiError, postJson, type CardResponse, type ReferralShar
 import { type CardRead, type CardReadOutcome, createAutoRefresh, createRefreshGate } from "@/lib/refresh-gate";
 import { programmeEndDate } from "./customer/customer-card-copy";
 import { BookingPill, CustomerCard, CustomerCardLoading, CustomerCardReturning } from "./customer/customer-card";
-import { keepShare, laterMark, markSeen, MOMENT_LAND_MS, MOMENT_PILL_MS, MOMENT_STEP_MS, momentFor, readSeen, referralHoldFor, referralPlace, type ReferralHold } from "./customer/booking-moment";
+import { invitePrompt, keepShare, laterMark, markSeen, MOMENT_LAND_MS, MOMENT_PILL_MS, MOMENT_STEP_MS, momentFor, readSeen, referralHoldFor, referralPlace, type ReferralHold } from "./customer/booking-moment";
 import { CustomerState } from "./customer/customer-state";
 import { CardContact } from "./card-contact";
 import { EmailOffer, EmailSheet, emailRow, useEmailStatus } from "./card-email";
@@ -79,7 +79,10 @@ export function moveTokenFlags(token: string, cardLocator: string) {
   } catch { /* blocked storage: nothing was kept there */ }
 }
 
-export function CardClient({ token }: { token: string }) {
+/** The shop's frame from the page's own first read (cardShell), so a failed card read keeps it (B-M2). */
+type CardShop = { name: string; brandColor: string };
+
+export function CardClient({ token, shop: frame }: { token: string; shop?: CardShop }) {
   const [card, setCard] = useState<CardResponse | null>(null);
   const [switchRequired, setSwitchRequired] = useState(false);
   const [authenticationRequired, setAuthenticationRequired] = useState(false);
@@ -87,6 +90,10 @@ export function CardClient({ token }: { token: string }) {
   const [bindingError, setBindingError] = useState({ text: "", shown: false });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // B-M2: „Noch mal laden“ runs the first read again, in place.
+  const [attempt, setAttempt] = useState(0);
+  const [gone, setGone] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [walletScope, setWalletScope] = useState<{ token: string; availability: WalletAvailability } | null>(null);
   const wallet = walletScope?.token === token ? walletScope.availability : null;
   const [platform, setPlatform] = useState<"ios" | "android" | "other">("other");
@@ -135,16 +142,18 @@ export function CardClient({ token }: { token: string }) {
     timers.push(setTimeout(() => setMoment(null), MOMENT_PILL_MS));
   }, []);
   useEffect(() => { const timers = momentTimers.current; return () => timers.forEach(clearTimeout); }, []);
-  // ENG-206: „Karte empfehlen“ becomes due with the second team-confirmed booking, and the card read brings its content.
-  // Only when the read after exactly that booking also plays a moment is the block held shut until the stamp has landed
-  // (900 ms, with the reward band if there is one) and then opened; under reduced motion it is there at once. On every
-  // later visit it stands in the card's first paint.
+  // ENG-206: „Freunde einladen“ becomes due with the first team-confirmed booking, and the card read brings its content.
+  // The second booking opens it: when the read after exactly that booking also plays a moment, it is held shut until the
+  // stamp has landed (900 ms, with the reward band if there is one) and then opened; under reduced motion at once.
   const referralDue = card?.stampMoment?.referralDue === true;
   const [referralHold, setReferralHold] = useState<ReferralHold>("none");
   const [referralWasDue, setReferralWasDue] = useState(false);
   // ENG-218: the block became due on a timed re-read, which brings no share; it mounts shut and asks for it itself.
   const [shareAwaited, setShareAwaited] = useState(false);
-  if (referralDue && !referralWasDue) { setReferralWasDue(true); setReferralHold(referralHoldFor(card?.stampMoment, moment, shareAwaited)); }
+  // The block stands from the first booking; the second opens it, so that booking is held the same way (often a timed re-read).
+  const referralNew = card?.stampMoment?.referralNew === true;
+  const [referralWasNew, setReferralWasNew] = useState(false);
+  if ((referralDue && !referralWasDue) || (referralNew && !referralWasNew)) { setReferralWasDue(referralDue); setReferralWasNew(referralNew); setReferralHold(referralHoldFor(card?.stampMoment, moment, shareAwaited)); }
   // One clock with the band: the landing counts from the step itself.
   const stepped = moment?.stepped === true;
   useEffect(() => {
@@ -169,25 +178,31 @@ export function CardClient({ token }: { token: string }) {
   const gate = useRef(createRefreshGate(REFRESH_INTERVAL_MS));
   const live = useRef(false);
   const refreshNow = useRef<() => void>(() => {});
+  const buttonWait = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const startAutoRefresh = useRef<() => void>(() => {});
   const [refreshing, setRefreshing] = useState(false);
   const [refreshFailed, setRefreshFailed] = useState(false);
   useEffect(() => {
     let mounted = true;
-    void apiJson<CardResponse>(`/api/enroll/card/${encodeURIComponent(token)}`).then(result => { if (mounted) { const back = takeJoined(); if (back) setReturned(true); const unseen = momentFor(result, { balance: null, seenAt: back ? new Date().toISOString() : readSeen(result.cardLocator) }, Date.now()); balanceSeen.current = result.balance; newestShown.current = unseen.newest; if (unseen.newest) markSeen(result.cardLocator, unseen.newest); if (unseen.credited > 0) playMoment(unseen.credited); setCard(noteShare(result, false)); setRefreshFailed(false); setLoading(false); live.current = true; gate.current.markLoaded(); startAutoRefresh.current(); } void apiJson(`/api/tap/card/${encodeURIComponent(token)}/session`, { method: "POST" }).then(() => { if (mounted) setSwitchRequired(false); continueTap(); }).catch(cause => { if (mounted) { if (cause instanceof ClientApiError && cause.code === "ACCOUNT_SWITCH_REQUIRED") setSwitchRequired(true); else setAuthenticationRequired(true); } }); }).catch(cause => { if (mounted) { setError(cardError(cause)); setLoading(false); } });
+    void apiJson<CardResponse>(`/api/enroll/card/${encodeURIComponent(token)}`).then(result => { if (mounted) { const back = takeJoined(); if (back) setReturned(true); const unseen = momentFor(result, { balance: null, seenAt: back ? new Date().toISOString() : readSeen(result.cardLocator) }, Date.now()); balanceSeen.current = result.balance; newestShown.current = unseen.newest; if (unseen.newest) markSeen(result.cardLocator, unseen.newest); if (unseen.credited > 0) playMoment(unseen.credited); setCard(noteShare(result, false)); setRefreshFailed(false); setRetrying(false); setLoading(false); live.current = true; gate.current.markLoaded(); startAutoRefresh.current(); } void apiJson(`/api/tap/card/${encodeURIComponent(token)}/session`, { method: "POST" }).then(() => { if (mounted) setSwitchRequired(false); continueTap(); }).catch(cause => { if (mounted) { if (cause instanceof ClientApiError && cause.code === "ACCOUNT_SWITCH_REQUIRED") setSwitchRequired(true); else setAuthenticationRequired(true); } }); }).catch(cause => { if (mounted) { setError(cardError(cause)); setGone(cause instanceof ClientApiError && cause.status === 404); setRetrying(false); setLoading(false); } });
     return () => { mounted = false; };
-  }, [token, playMoment, noteShare]);
+  }, [token, playMoment, noteShare, attempt]);
   // The guest shows the phone and the cashier books on another device, often with no focus or visibility event in
   // between. So while the card is visible it re-reads the balance by itself for a short window (createAutoRefresh),
   // coalesced and at most every REFRESH_INTERVAL_MS; a grown balance lands the new stamp. A card that stopped existing
-  // (closed or reissued elsewhere) is replaced by a plain message; network trouble keeps the last known state; a read
+  // (closed or reissued elsewhere) is replaced by a plain message; network trouble keeps the last known state and says so; a read
   // the server refuses (rate limit) ends the window. Timed re-reads are marked, so the server counts them apart from the
   // per-network card-read limit that every guest's page load on one shop Wi-Fi relies on.
   useEffect(() => {
     let mounted = true;
     function refresh(read: CardRead): Promise<CardReadOutcome> {
       const manual = read === "button";
-      if (!live.current || document.visibilityState !== "visible" || !gate.current.tryStart()) return Promise.resolve("skipped");
+      if (!live.current || document.visibilityState !== "visible") { if (manual) setRefreshing(false); return Promise.resolve("skipped"); }
+      if (!gate.current.tryStart()) {
+        // B-M1: a tap inside the interval is never dropped: it waits for the running read, or reads once the interval is over.
+        if (manual) { setRefreshing(true); const wait = gate.current.wait(); if (wait !== null) { clearTimeout(buttonWait.current); buttonWait.current = setTimeout(() => refreshNow.current(), wait); } }
+        return Promise.resolve("skipped");
+      }
       if (manual) setRefreshing(true);
       return apiJson<CardResponse>(`/api/card/${encodeURIComponent(token)}`, read === "timed" ? { headers: { "x-loynara-card-read": "poll" } } : undefined)
         .then(result => {
@@ -205,11 +220,12 @@ export function CardClient({ token }: { token: string }) {
         })
         .catch(cause => {
           if (!mounted) return "stop" as const;
-          if (cause instanceof ClientApiError && cause.status === 404) { live.current = false; setCard(null); setError(GONE_MESSAGE); return "stop" as const; }
-          if (manual) setRefreshFailed(true);
+          if (cause instanceof ClientApiError && cause.status === 404) { live.current = false; setCard(null); setError(GONE_MESSAGE); setGone(true); return "stop" as const; }
+          // Any failed read keeps the last state, and says so (B-M1), until a read succeeds again.
+          setRefreshFailed(true);
           return cause instanceof ClientApiError && cause.code === "RATE_LIMIT" ? "stop" as const : "failed" as const;
         })
-        .finally(() => { gate.current.finish(); if (mounted) setRefreshing(false); });
+        .finally(() => { gate.current.finish(); clearTimeout(buttonWait.current); if (mounted) setRefreshing(false); });
     }
     const auto = createAutoRefresh(refresh, () => document.visibilityState === "visible");
     function onPageShow(event: PageTransitionEvent) { if (event.persisted) auto.visibility(); }
@@ -218,7 +234,7 @@ export function CardClient({ token }: { token: string }) {
     document.addEventListener("visibilitychange", auto.visibility);
     window.addEventListener("focus", auto.focus);
     window.addEventListener("pageshow", onPageShow);
-    return () => { mounted = false; auto.stop(); document.removeEventListener("visibilitychange", auto.visibility); window.removeEventListener("focus", auto.focus); window.removeEventListener("pageshow", onPageShow); };
+    return () => { mounted = false; auto.stop(); clearTimeout(buttonWait.current); document.removeEventListener("visibilitychange", auto.visibility); window.removeEventListener("focus", auto.focus); window.removeEventListener("pageshow", onPageShow); };
   }, [token, playMoment, noteShare]);
   useEffect(() => {
     // The Wallet flags are kept under the card number (F-2), so the status is read once the card is in.
@@ -302,14 +318,17 @@ export function CardClient({ token }: { token: string }) {
 
   if (closed) return <CardState title="Karte geschlossen" message={wallet && (wallet.apple !== "unavailable" || wallet.google !== "unavailable") ? "Dieser Kartenlink, der QR-Code und eine in Wallet gespeicherte Karte sind nicht mehr nutzbar. Frühere Buchungen bleiben vorerst unter einer pseudonymen Karten-ID gespeichert, bis eine geprüfte Aufbewahrungsregel feststeht." : "Dieser Kartenlink und der QR-Code sind nicht mehr nutzbar. Frühere Buchungen bleiben vorerst unter einer pseudonymen Karten-ID gespeichert, bis eine geprüfte Aufbewahrungsregel feststeht."} />;
   if (loading) return <>{pill}{pendingReturn && !waited ? <CustomerCardReturning label="Deine Karte wird geladen." /> : <CustomerCardLoading label="Deine Karte wird geladen." late={pendingReturn} />}</>;
-  if (!card) return <CardState title="Karte nicht erreichbar" message={error} tone="error" icon={<CreditCard size={24} />}>
+  // B-M2: only a link that no longer exists sends the guest to recovery; any other failure reads again, in the shop's frame.
+  if (!card) return gone ? <CardState title="Karte nicht erreichbar" message={error} tone="error" icon={<CreditCard size={24} />}>
     <Link className={buttonClassName({ block: true })} href="/recover">Karte wiederfinden</Link>
+  </CardState> : <CardState title="Karte nicht erreichbar" message={error} tone="error" icon={<CreditCard size={24} />} merchant={frame?.name} brandColor={frame?.brandColor}>
+    <Button block loading={retrying} onClick={() => { if (retrying) return; setRetrying(true); setAttempt(attempt + 1); }}>Noch mal laden</Button>
   </CardState>;
   const french = card.locale === "fr";
   const expiry = card.programType === "points" && Boolean(card.pointsExpiry || card.pendingExpiry);
   // Keyed from the old end (entries of one instant are told apart by how many older ones share it), so a new booking
   // adds one row and leaves the others as they are.
-  const activity = card.activity.map((entry, index) => ({ id: `${entry.createdAt}-${card.activity.slice(index + 1).filter(older => older.createdAt === entry.createdAt).length}`, label: entry.kind === "award" && entry.isWelcomeBonus ? french ? "Bonus de bienvenue" : "Startbonus" : entry.kind === "award" && entry.isHappyHour ? "Happy Hour" : entry.kind === "award" && entry.isWinbackBonus ? french ? "Bonus de retour" : "Willkommen-zurück-Bonus" : entry.kind === "award" && entry.isBirthdayBonus ? french ? "Bonus d’anniversaire" : "Geburtstags-Bonus" : entry.kind === "award" && entry.isChallengeBonus ? french ? "Défi du mois" : "Monats-Challenge" : entry.kind === "award" ? entry.isPurchase ? french ? "Achat enregistré" : "Kauf erfasst" : french ? "Visite enregistrée" : "Gesammelt" : entry.kind === "redeem" ? french ? "Récompense utilisée" : "Prämie eingelöst" : entry.kind === "expiry" ? french ? "Points expirés" : "Punkte verfallen" : french ? "Correction" : "Korrektur", date: activityDay(entry.createdAt, french ? "fr-FR" : "de-DE", new Date(), card.timeZone), change: entry.delta }));
+  const activity = card.activity.map((entry, index) => ({ id: `${entry.createdAt}-${card.activity.slice(index + 1).filter(older => older.createdAt === entry.createdAt).length}`, label: entry.kind === "award" && entry.isWelcomeBonus ? french ? "Bonus de bienvenue" : "Startbonus" : entry.kind === "award" && entry.isHappyHour ? "Happy Hour" : entry.kind === "award" && entry.isWinbackBonus ? french ? "Bonus de retour" : "Willkommen-zurück-Bonus" : entry.kind === "award" && entry.isBirthdayBonus ? french ? "Bonus d’anniversaire" : "Geburtstags-Bonus" : entry.kind === "award" && entry.isChallengeBonus ? french ? "Défi du mois" : "Monats-Challenge" : entry.kind === "award" && entry.referralBonus && !french ? "Einladungsbonus" : entry.kind === "award" ? entry.isPurchase ? french ? "Achat enregistré" : "Kauf erfasst" : french ? "Visite enregistrée" : "Gesammelt" : entry.kind === "redeem" ? french ? "Récompense utilisée" : "Prämie eingelöst" : entry.kind === "expiry" ? french ? "Points expirés" : "Punkte verfallen" : french ? "Correction" : "Korrektur", date: activityDay(entry.createdAt, french ? "fr-FR" : "de-DE", new Date(), card.timeZone), change: entry.delta }));
   const shop = { shop: card.merchantName, location: card.locationName, timeZone: card.timeZone ?? BERLIN };
   const emailStatus = !french && email.status?.available ? email.status : null;
   // German cards only: no new French copy for now (founder, 28 Oct).
@@ -329,12 +348,12 @@ export function CardClient({ token }: { token: string }) {
     <Reveal open={bindingError.shown} gap="var(--space-4)"><p role="alert" className={noticeClass}>{bindingError.text}</p></Reveal>
     <Reveal open={wallet?.apple === "available" && wallet.appleReAdd === true && platform !== "android"} gap="var(--space-4)"><section role="status" className={noticeClass}><p>{french ? "Votre carte Apple Wallet change de version. Ajoutez-la une nouvelle fois pour que votre solde y reste à jour. L’ancienne carte ne sera ensuite plus mise à jour : vous pouvez la supprimer." : "Deine Karte in Apple Wallet bekommt eine neue Version. Füge sie bitte einmal neu hinzu, damit dein Stand dort aktuell bleibt. Die alte Karte wird danach nicht mehr aktualisiert. Du kannst sie aus Wallet löschen."}</p><Button variant="secondary" size="sm" disabled={walletBusy !== null} onClick={() => void addToAppleWallet()}>{french ? "Ajouter de nouveau à Apple Wallet" : "Neu zu Apple Wallet hinzufügen"}</Button></section></Reveal>
   </>;
-  return <>{pill}<CustomerCard changes={cardChanges({ programType: card.programType === "points" ? "points" : "stamp", rewards: card.rewards, pending: card.pending, pendingExpiry: card.pendingExpiry })} notices={notices} booking={<CardBooking token={token} />} businessName={card.merchantName} locationName={card.locationName} programType={card.programType === "stamp" ? "stamps" : "points"} balance={moment && !moment.stepped ? Math.max(0, card.balance - moment.credited) : card.balance} landed={moment?.stepped ? card.balance : undefined} landedCount={moment?.credited} quiet={returned} waited={waited} moment={moment ? { credited: moment.credited, balance: card.balance } : undefined} rewards={card.rewards.map(reward => ({ id: reward.id, title: reward.title, cost: reward.cost }))} cardLocator={card.cardLocator} qrSrc={cardQrSrc(card.scanCode)} brandColor={card.brandColor} activity={activity} rulesText={card.rulesText} news={card.news} demoNotice={card.demoNotice} reviewUrl={card.reviewUrl} pointsExpiry={card.pointsExpiry} winback={card.winback} challenge={card.challenge} level={card.level} endsOn={card.endsOn ? programmeEndDate(card.endsOn, french ? "fr" : "de") : undefined} happyHourUntil={card.happyHourUntil} locale={french ? "fr" : "de"} exportUrl={`/api/card/${encodeURIComponent(token)}/export`} walletSaved={savedLine && !french} appleSaved={wallet?.appleSaved === true} email={emailStatus ? { ...emailRow(emailStatus), sheet: (open, onClose) => <EmailSheet token={token} shop={shop} status={emailStatus} reload={email.reload} open={open} onClose={onClose} /> } : undefined} recoverUrl={emailStatus?.emailVerified ? emailStatus.recoverUrl : undefined} contactPanel={<>{french && !(savedView && consentUp) && <CardContact token={token} locale="fr" />}{!savedView && <CardWalletMessages token={token} expiry={expiry} timeZone={shop.timeZone} />}<CardBirthday token={token} />{referralPlace(card.stampMoment) === "below" && <CardReferral token={token} locale={french ? "fr" : "de"} />}</>} name={nameProp} referral={referralPlace(card.stampMoment, shareAwaited) === "card" && <CardReferral token={token} locale={french ? "fr" : "de"} hold={referralHold} share={card.stampMoment?.referral} />} onRefresh={() => refreshNow.current()} refreshing={refreshing} refreshFailed={refreshFailed} onCloseCard={closeCurrentCard} closeBusy={closeBusy} closeError={closeError} onAppleWallet={wallet?.apple === "available" ? addToAppleWallet : undefined} onGoogleWallet={wallet && wallet.google !== "unavailable" ? addToGoogleWallet : undefined} walletBusy={walletBusy} googleTestOnly={wallet?.google === "test_only"} walletPlatform={platform} walletError={walletError} /></>;
+  return <>{pill}<CustomerCard changes={cardChanges({ programType: card.programType === "points" ? "points" : "stamp", rewards: card.rewards, pending: card.pending, pendingExpiry: card.pendingExpiry })} notices={notices} booking={<CardBooking token={token} />} businessName={card.merchantName} locationName={card.locationName} programType={card.programType === "stamp" ? "stamps" : "points"} balance={moment && !moment.stepped ? Math.max(0, card.balance - moment.credited) : card.balance} landed={moment?.stepped ? card.balance : undefined} landedCount={moment?.credited} quiet={returned} waited={waited} moment={moment ? { credited: moment.credited, balance: card.balance } : undefined} rewards={card.rewards.map(reward => ({ id: reward.id, title: reward.title, cost: reward.cost }))} cardLocator={card.cardLocator} qrSrc={cardQrSrc(card.scanCode)} brandColor={card.brandColor} activity={activity} rulesText={card.rulesText} news={card.news} demoNotice={card.demoNotice} reviewUrl={card.reviewUrl} pointsExpiry={card.pointsExpiry} winback={card.winback} challenge={card.challenge} level={card.level} endsOn={card.endsOn ? programmeEndDate(card.endsOn, french ? "fr" : "de") : undefined} happyHourUntil={card.happyHourUntil} locale={french ? "fr" : "de"} exportUrl={`/api/card/${encodeURIComponent(token)}/export`} walletSaved={savedLine && !french} appleSaved={wallet?.appleSaved === true} email={emailStatus ? { ...emailRow(emailStatus), sheet: (open, onClose) => <EmailSheet token={token} shop={shop} status={emailStatus} reload={email.reload} open={open} onClose={onClose} /> } : undefined} recoverUrl={emailStatus?.emailVerified ? emailStatus.recoverUrl : undefined} contactPanel={<>{french && !(savedView && consentUp) && <CardContact token={token} locale="fr" />}{!savedView && <CardWalletMessages token={token} expiry={expiry} timeZone={shop.timeZone} />}<CardBirthday token={token} />{french && referralPlace(card.stampMoment) === "below" && <CardReferral token={token} locale="fr" />}</>} name={nameProp} referral={name?.ask ? undefined : french ? referralPlace(card.stampMoment, shareAwaited) === "card" && <CardReferral token={token} locale="fr" hold={referralHold} share={card.stampMoment?.referral} /> : referralPlace(card.stampMoment, shareAwaited) && <CardReferral token={token} locale="de" hold={referralHold} share={card.stampMoment?.referral} cardLocator={card.cardLocator} prompt={invitePrompt(card)} thanks={card.activity[0]?.referralBonus === "referrer" ? { amount: card.activity[0].delta, at: card.activity[0].createdAt } : undefined} />} onRefresh={() => refreshNow.current()} refreshing={refreshing} refreshFailed={refreshFailed} onCloseCard={closeCurrentCard} closeBusy={closeBusy} closeError={closeError} onAppleWallet={wallet?.apple === "available" ? addToAppleWallet : undefined} onGoogleWallet={wallet && wallet.google !== "unavailable" ? addToGoogleWallet : undefined} walletBusy={walletBusy} googleTestOnly={wallet?.google === "test_only"} walletPlatform={platform} walletError={walletError} /></>;
 }
 
-function CardState({ title, message, tone = "info", icon, children }: { title: string; message: string; tone?: "info" | "error"; icon?: ReactNode; children?: ReactNode }) {
+function CardState({ title, message, tone = "info", icon, merchant, brandColor, children }: { title: string; message: string; tone?: "info" | "error"; icon?: ReactNode; merchant?: string; brandColor?: string; children?: ReactNode }) {
   // The page turns into this state after the card was shown, so focus the title to announce it.
-  return <CustomerState title={title} message={message} tone={tone} icon={icon} focusTitle>{children}</CustomerState>;
+  return <CustomerState title={title} message={message} tone={tone} icon={icon} merchant={merchant} brandColor={brandColor} focusTitle>{children}</CustomerState>;
 }
 
 /** Activity dates (G-M3), by calendar day: „Heute“, „Gestern“, the weekday within the week, then „30. Okt.“, the year only
