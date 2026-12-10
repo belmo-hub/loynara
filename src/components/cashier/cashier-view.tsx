@@ -470,7 +470,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       <h2 id="cashier-preview-title" className={styles.locator}>{preview.cardLocator}</h2>
       <p className={styles.meta}>{preview.programName} · {locale === "fr" ? "émise" : "ausgestellt"} {previewMonth(preview.issuedAt, locale)}</p>
       <p className={styles.help}>{locale === "fr" ? "Est-ce la carte devant vous ?" : "Liegt diese Karte vor dir?"}</p>
-      <div className={cx("cashier-preview-actions", styles.stack)}>
+      <div className={cx("cashier-preview-actions", styles.stack, styles.previewActions)}>
         <Button variant="primary" size="lg" block onClick={onConfirmPreview} disabled={busy} data-autofocus>{locale === "fr" ? "Ouvrir la carte" : "Karte öffnen"}</Button>
         <Button variant="quiet" size="lg" onClick={onCancelPreview} disabled={busy}>{locale === "fr" ? "Autre numéro" : "Andere Nummer"}</Button>
       </div>
