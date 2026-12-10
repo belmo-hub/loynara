@@ -100,6 +100,7 @@ export async function walletCardSnapshot(membershipId: string, reader: Pick<type
       balance: row.member.balance,
       scanCode: row.member.scanCode,
       cardLocator: formatCardLocator(row.member.cardLocator),
+      ...(row.member.firstName ? { firstName: row.member.firstName } : {}),
       ...(() => { const demo = shopDemo(row.tenant, row.location.timezone); return demo ? { demoNotice: demo.line } : {}; })(),
       ...(target ? { reward: { title: target.title, cost: target.cost, pending: target.pending, endsOn: target.endsOn } } : {}),
       rewards: rewardList.map(({ title, cost }) => ({ title, cost })),

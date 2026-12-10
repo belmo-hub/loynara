@@ -8,6 +8,7 @@ import { award, redeem } from "./loyalty";
 import { getMerchantMember, listMerchantMembers } from "./merchant-members";
 import { operatorOverview, setGuestNamesEnabled } from "./operator";
 import { createMerchant, enroll, getCard, lookupCard } from "./product";
+import { walletPassDataByMembershipId } from "./wallet/data";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Integration tests require looplocal_test");
 
@@ -218,5 +219,18 @@ describe("the operator's paper switch (Legal, 10 Dec)", () => {
     await setFirstName(c.cardToken, "Sara");
     expect(await setGuestNamesEnabled({ actorUserId: op.id, env: op.env, tenantId: s.tenantId, enabled: false })).toMatchObject({ erased: 0 });
     expect((await getCard(c.cardToken)).name).toMatchObject({ firstName: "Sara" });
+  });
+});
+
+describe("the pass data (10 Dec)", () => {
+  it("carries the stored name and no key without one", async () => {
+    const s = await shop("Café Pass");
+    const c = await enroll({ slug: s.slug, acceptedTerms: true });
+    await give(s, c.id);
+    expect(await walletPassDataByMembershipId(c.id)).not.toHaveProperty("firstName");
+    await setFirstName(c.cardToken, "Sara");
+    expect(await walletPassDataByMembershipId(c.id)).toMatchObject({ firstName: "Sara", cardLocator: expect.stringMatching(/^K-/) });
+    await deleteFirstName(c.cardToken);
+    expect(await walletPassDataByMembershipId(c.id)).not.toHaveProperty("firstName");
   });
 });

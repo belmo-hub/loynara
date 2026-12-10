@@ -37,6 +37,8 @@ export type WalletPassData = WalletBrand & {
   scanCode: string;
   /** Formatted staff locator, e.g. "K-7QX2MA". Not a credential. */
   cardLocator: string;
+  /** The guest's optional first name (10 Dec), only while one is stored: without it the pass is exactly as before. */
+  firstName?: string;
   /** The card's target reward (the first by the merchant's order, as on the browser card). */
   reward?: { title: string; cost: number;
     /** ENG-100: a dated change and the archive date (YYYY-MM-DD, location time), data only until the pass shows them. */
