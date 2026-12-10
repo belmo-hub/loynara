@@ -17,7 +17,7 @@ test("owner sees priced location plans and actual card usage without a live char
     expect(second.status()).toBe(201);
     const overview = await owner.get("/api/merchant/billing");
     expect(overview.status()).toBe(200);
-    expect(await overview.json()).toMatchObject({ status: "manual_pending", locationCount: 2, monthlySubtotalMinor: 9800, liveBilling: false, locations: expect.arrayContaining([expect.objectContaining({ locationName: "Synthetic Billing Café", activeMembers: 1, memberLimit: 10000, priceMinor: 4900 }), expect.objectContaining({ locationName: "Synthetic second counter", activeMembers: 0, memberLimit: 10000, priceMinor: 4900 })]) });
+    expect(await overview.json()).toMatchObject({ status: "manual_pending", locationCount: 2, monthlySubtotalMinor: 7800, liveBilling: false, locations: expect.arrayContaining([expect.objectContaining({ locationName: "Synthetic Billing Café", activeMembers: 1, memberLimit: 10000, priceMinor: 3900 }), expect.objectContaining({ locationName: "Synthetic second counter", activeMembers: 0, memberLimit: 10000, priceMinor: 3900 })]) });
     expect((await guest.get("/api/merchant/billing")).status()).toBe(401);
     const context = await browser.newContext({ baseURL: url, storageState: await owner.storageState() });
     try {
