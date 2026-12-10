@@ -1,9 +1,11 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Dialog } from "./dialog";
 import { Segmented, TabNav } from "./tabs";
-import { Sheet } from "./sheet";
+import { Sheet, rubberBand } from "./sheet";
 import { Table, TableScroll } from "./table";
 import { ToastProvider } from "./toast";
 
@@ -58,5 +60,19 @@ describe("ToastProvider", () => {
     const out = html(h(ToastProvider, { closeLabel: "Fermer" }, h("main", null)));
     expect(out).toContain('aria-live="polite"');
     expect(out).not.toContain('role="status"');
+  });
+});
+
+describe("Sheet rubber band", () => {
+  it("follows a drag down as it is and resists a drag up, never past 24 px", () => {
+    expect(rubberBand(80)).toBe(80);
+    expect(rubberBand(0)).toBe(0);
+    expect(rubberBand(-4)).toBeCloseTo(-1.85, 2);
+    expect(rubberBand(-48)).toBe(-12);
+    expect(rubberBand(-10_000)).toBeGreaterThan(-24);
+    expect(rubberBand(-10_000)).toBeLessThan(-23.8);
+  });
+  it("paints 24 px of its own colour below its edge, so a drag up never shows the page under it", () => {
+    expect(readFileSync(join(__dirname, "sheet.module.css"), "utf8")).toContain("box-shadow: 0 24px 0 var(--color-raised), var(--shadow-overlay);");
   });
 });
