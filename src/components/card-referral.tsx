@@ -47,6 +47,8 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
   const [open, setOpen] = useState(Boolean(promptNow));
   const [opened, setOpened] = useState(promptNow);
   if (promptNow !== opened) { setOpened(promptNow); if (promptNow) setOpen(true); }
+  // Opening by itself counts as the once: a guest who never taps „Später“ does not get it open again at the counter.
+  useEffect(() => { if (promptNow) markLater(cardLocator, promptNow); }, [promptNow, cardLocator]);
   const panelId = useId();
   useEffect(() => {
     if (fromCard) return;
@@ -78,7 +80,7 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
   if (!french) {
     const words = inviteWords(share);
     const close = () => { setOpen(false); if (prompt) markLater(cardLocator, prompt); };
-    return <Reveal open gap="var(--space-4)"><section className={mix.panel} aria-label="Freunde einladen">
+    return <Reveal open gap="var(--space-4)"><section className={mix.panel}>
       {thanks ? <div className={mix.row} data-lead="tile"><MixTile><Check size={20} /></MixTile>
         <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt.</b><small>+{withUnit(thanks, share.programType, "de")} auf deiner Karte</small></span></span>
       </div> : null}
