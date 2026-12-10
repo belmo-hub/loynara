@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, resolveOfflineEvent } from "./offline-queue";
+import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, refusedRowFor, resolveOfflineEvent } from "./offline-queue";
 
 function memoryStorage(): Storage {
   const values = new Map<string, string>();
@@ -50,5 +50,37 @@ describe("bounded offline browser queue", () => {
     expect(() => addOfflineEvent(storage, pending(actor))).toThrow(/limit/i);
     storage.setItem("looplocal.offline.events.v1", "not-json");
     expect(() => readOfflineEvents(storage, actor)).toThrow(/unreadable/i);
+  });
+});
+
+describe("the refused row an online award makes up for (Design, #451)", () => {
+  const actor = randomUUID(), card = randomUUID();
+  const refused = (minutesAgo: number, award: { quantity: number } | { purchaseAmountMinor: number; ruleVersionId: string }, membershipId = card) =>
+    ({ ...pending(actor), membershipId, eventAt: new Date(Date.now() - minutesAgo * 60_000).toISOString(), award, state: "rejected" as const, reason: "LEASE_EXPIRED" });
+
+  it("checks off one row per award, so two refused stamps and one online stamp leave one reminder", () => {
+    const storage = memoryStorage();
+    const older = refused(10, { quantity: 1 }), newer = refused(5, { quantity: 1 });
+    // Queued pending, then refused by the sync, as on the till.
+    for (const item of [newer, older]) { addOfflineEvent(storage, { ...item, state: "pending", reason: undefined }); resolveOfflineEvent(storage, item.eventId, { status: "rejected", reason: "LEASE_EXPIRED" }); }
+    const first = refusedRowFor(readOfflineEvents(storage, actor), card, { quantity: 1 });
+    expect(first?.eventId).toBe(older.eventId);
+    acknowledgeOfflineEvent(storage, first!.eventId);
+    expect(readOfflineEvents(storage, actor).map(item => item.eventId)).toEqual([newer.eventId]);
+  });
+
+  it("checks off only a row with the same award, never another card's, a pending row, a closed card or a revoked cashier", () => {
+    const rule = randomUUID();
+    const two = refused(10, { quantity: 2 }), purchase = refused(8, { purchaseAmountMinor: 1670, ruleVersionId: rule }), one = refused(5, { quantity: 1 });
+    const list = [two, purchase, one, refused(20, { quantity: 1 }, randomUUID()), { ...pending(actor), membershipId: card }];
+    expect(refusedRowFor(list, card, { quantity: 1 })?.eventId).toBe(one.eventId);
+    expect(refusedRowFor(list, card, { purchaseAmountMinor: 1670, ruleVersionId: randomUUID() })?.eventId).toBe(purchase.eventId);
+    expect(refusedRowFor(list, card, { quantity: 3 })).toBeUndefined();
+    expect(refusedRowFor(list, randomUUID(), { quantity: 1 })).toBeUndefined();
+    // A 1-stamp award must not hide a refused 2-stamp row: one stamp is still owed.
+    expect(refusedRowFor([two], card, { quantity: 1 })).toBeUndefined();
+    const revoked = { ...refused(30, { quantity: 1 }), reason: "STAFF_REVOKED" }, closed = { ...refused(25, { quantity: 1 }), reason: "CARD_CLOSED" };
+    expect(refusedRowFor([revoked, closed], card, { quantity: 1 })).toBeUndefined();
+    expect(refusedRowFor([revoked, closed, one], card, { quantity: 1 })?.eventId).toBe(one.eventId);
   });
 });

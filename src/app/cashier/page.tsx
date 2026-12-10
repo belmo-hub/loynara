@@ -16,7 +16,7 @@ import { cashierAccessMessage, cashierLoadFailure } from "@/components/owner/own
 import { buttonClassName } from "@/components/ui/button";
 import { CashierTapPanel } from "@/components/cashier-tap-panel";
 import { CashierNotifications } from "@/components/cashier-notifications";
-import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, resolveOfflineEvent, type OfflineQueuedEvent } from "@/lib/offline-queue";
+import { acknowledgeOfflineEvent, addOfflineEvent, getOfflineDeviceId, readOfflineEvents, refusedRowFor, resolveOfflineEvent, type OfflineQueuedEvent } from "@/lib/offline-queue";
 import { formatMinor } from "@/lib/spend-copy";
 
 type LookupPreview = { stage: "preview"; cardLocator: string; programName: string; issuedAt: string };
@@ -267,6 +267,8 @@ export default function CashierPage() {
       setMessage(noCard && !fr ? parseCardLocator(code) ? NO_CARD.elsewhere : NO_CARD.malformed
         : cause instanceof ClientApiError && cause.code === "NOT_FOUND" ? fr ? "Aucune carte active avec ce numéro ou ce code dans cet établissement. Vérifiez le numéro sous le QR code ; les numéros ne contiennent ni 0/O ni 1/I/L." : "Keine aktive Karte mit dieser Nummer oder diesem Code an diesem Standort. Prüfe die Nummer unter dem QR-Code und achte auf 0/O und 1/I/L: Kartennummern enthalten diese Zeichen nicht."
         : cause instanceof ClientApiError && cause.code === "INVALID_CODE" ? fr ? "Numéro de carte non reconnu. Il ressemble à K-7QX2MA et ne contient ni 0, O, 1, I ni L. Sinon, scannez le QR code avec la caméra." : "Kartennummer nicht erkannt. Sie sieht aus wie K-7QX2MA und enthält weder 0, O, 1, I noch L. Oder den QR-Code mit der Kamera scannen."
+        // The strip and the title already say „Keine Verbindung“ (C-M5).
+        : isNetworkFailure(cause) && !fr ? "Die Karte wurde nicht geprüft. Prüfe sie noch einmal, sobald die Verbindung zurück ist."
         : cause instanceof Error ? cause.message : fr ? "La carte n’a pas pu être vérifiée." : "Karte konnte nicht geprüft werden.");
     } finally { setBusy(false); lookupRunning.current = false; }
   }, [locale, cancelReset]);
@@ -380,8 +382,8 @@ export default function CashierPage() {
         setOfflineEvents(readOfflineEvents(localStorage, actorUserId));
       }
       // An automatic sync's refusal goes only to the panel while „Schon gebucht“ is showing (CTO, 3 Dec); a manual sync says it.
-      if (rejected && !(auto && recentShown.current)) { setStatus("rejected"); setMessage(`${rejected} Offline-Vergabe(n) abgelehnt. Grund und Prüfaktion stehen unten; abgelehnte Mengen zählen nicht zum Guthaben.`); }
-      else if (accepted && !quiet()) { setStatus("success"); setMessage(`${accepted} Offline-Vergabe(n) bestätigt. Der Kontostand einer offenen Karte ist aktualisiert.`); }
+      if (rejected && !(auto && recentShown.current)) { setStatus("rejected"); setMessage(rejected === 1 ? "1 Offline-Vergabe abgelehnt. Sie zählt nicht: Öffne die Karte unten und vergib online neu." : `${rejected} Offline-Vergaben abgelehnt. Sie zählen nicht: Öffne die Karten unten und vergib online neu.`); }
+      else if (accepted && !quiet()) { setStatus("success"); setMessage(accepted === 1 ? "1 Offline-Vergabe gebucht." : `${accepted} Offline-Vergaben gebucht.`); }
     } catch (error) {
       if (isNetworkFailure(error)) { setNetworkTrouble(true); lostOnNetwork = true; }
       const detail = error instanceof Error ? error.message : "Synchronisierung fehlgeschlagen. Vorgänge bleiben ausstehend.";
@@ -405,7 +407,7 @@ export default function CashierPage() {
       if (!accepted.length) return;
       for (const event of accepted) acknowledgeOfflineEvent(localStorage, event.eventId);
       setOfflineEvents(readOfflineEvents(localStorage, actorUserId));
-    } catch { /* the rows stay; „Geprüft, aus Liste entfernen“ still works */ }
+    } catch { /* the accepted rows stay and the next screen change tries again */ }
   }
   useEffect(() => { offlineQueue.current = { sync: (auto, followUp) => void syncOffline(auto, followUp), collapse: collapseOffline }; });
 
@@ -453,6 +455,12 @@ export default function CashierPage() {
         : { membershipId: selectedCard.id, rewardVersionId: operation.reward.id, idempotencyKey: pending.idempotencyKey, requestId: pending.requestId, deviceAt: new Date().toISOString() });
       setNetworkTrouble(false);
       settle(false);
+      // The stamp is given again online, so one refused offline row of this card no longer invites it (Design, #451).
+      // The server has booked: an unreadable local queue must never turn that into a refusal and a second booking on retry.
+      try {
+        const madeUp = operation.kind === "award" && actorUserId ? refusedRowFor(readOfflineEvents(localStorage, actorUserId), selectedCard.id, operation.award) : undefined;
+        if (madeUp) acknowledgeOffline(madeUp.eventId);
+      } catch { /* the reminder stays; the booking stands */ }
       const summary = bookingSummary(selectedCard, operation, result, fr);
       if (activeCardId.current !== selectedCard.id) {
         // The cashier already moved on; never close or change another card. Report the result only on an empty counter.
@@ -479,7 +487,7 @@ export default function CashierPage() {
       if (!unclear) pendingRef.current = null;
       setUncertain(unclear);
       setStatus(unclear ? "pending" : "rejected");
-      setMessage(unclear ? fr ? "Résultat incertain. Confirmez à nouveau la même action : elle conserve son identifiant et ne sera pas comptée deux fois." : "Ergebnis unklar. Bitte dieselbe Aktion erneut bestätigen; sie behält ihre Anfragekennung und wird nicht doppelt gebucht." : cause instanceof ClientApiError && cause.code === "LIMIT_EXCEEDED" && operation.kind === "award" ? awardLimitText(role, !("quantity" in operation.award), selectedCard.programType === "points" ? "points" : "stamp", selectedCard.currency, locale) : cause instanceof ClientApiError && cause.code === "STALE_RULE" ? fr ? "La règle de points a changé. Rechargez la carte et confirmez le montant à nouveau." : "Die Punkteregel hat sich geändert. Karte neu laden und Kaufbetrag erneut bestätigen." : cause instanceof Error ? cause.message : fr ? "Opération refusée." : "Buchung abgelehnt.");
+      setMessage(unclear ? fr ? "Résultat incertain. Confirmez à nouveau la même action : elle conserve son identifiant et ne sera pas comptée deux fois." : "Ergebnis unklar. Bestätige dieselbe Aktion noch einmal; sie wird nicht doppelt gebucht." : cause instanceof ClientApiError && cause.code === "LIMIT_EXCEEDED" && operation.kind === "award" ? awardLimitText(role, !("quantity" in operation.award), selectedCard.programType === "points" ? "points" : "stamp", selectedCard.currency, locale) : cause instanceof ClientApiError && cause.code === "STALE_RULE" ? fr ? "La règle de points a changé. Rechargez la carte et confirmez le montant à nouveau." : "Die Punkteregel hat sich geändert. Karte neu laden und Kaufbetrag erneut bestätigen." : cause instanceof Error ? cause.message : fr ? "Opération refusée." : "Buchung abgelehnt.");
     } finally { setBusy(false); }
   }
 
@@ -524,8 +532,9 @@ export default function CashierPage() {
       ? <SleepingCamera locale={locale} hidden={Boolean(card || preview)} onWake={startCamera} onClose={stopCamera} />
       : undefined;
   const showOfflineFallback = networkTrouble && Boolean(offlineLease && card && offlineLease.membershipId === card.id);
-  const showOfflinePanel = networkTrouble || offlineStorageProblem || offlineEvents.length > 0;
-  return <><CashierView resetToken={completedTransaction} onUndo={() => void undoBooking()} camera={cameraNode} nfcPanel={staffTapEnabled ? <><CashierTapPanel locale={locale} role={role} quiet={Boolean(card || preview || booked)} /><CashierNotifications locale={locale} hidden={Boolean(card || preview || booked)} /></> : undefined} locationName={locationName} businessName={shop.name} brandColor={shop.color} card={card} preview={preview} booked={booked} onConfirmPreview={() => { if (preview) void lookup(preview.code, true); }} onCancelPreview={() => setPreview(null)} busy={busy} status={status} message={message} rejectedTitle={message === NO_CARD.malformed || message === NO_CARD.elsewhere ? NO_CARD.title : undefined} pendingTitle={locale === "de" && recentWarning && message === recentWarning ? "Schon gebucht" : undefined} onLookup={code => { setTypedEntry(true); void lookup(code, false, true); }} codeRejected={codeRejected} onCodeEdit={() => setCodeRejected(false)} focusCodeInput={typedEntry} onStartCamera={startCamera} onAward={(selected, award) => transact(selected, { kind: "award", award })} isRetry={(selected, award) => pendingRef.current?.signature === signatureOf(selected, { kind: "award", award })} onRedeem={(selected, reward) => transact(selected, { kind: "redeem", reward })} onQueueOffline={uncertain ? undefined : queueOffline} offlineLeaseExpiresAt={showOfflineFallback ? offlineLease?.expiresAt : undefined} offlinePanel={showOfflinePanel ? <OfflineQueuePanel events={offlineEvents} currency={card?.currency ?? offlineCurrency} busy={offlineBusy} error={offlineError} onSync={() => void syncOffline()} onAcknowledge={acknowledgeOffline} locale={locale} /> : null} onClear={clearCounter} locale={locale} showOverview={showOverview} role={role} logoutControl={<LogoutButton className={buttonClassName({ variant: "quiet", size: "sm" })} />} /></>;
+  // Connection trouble alone shows the panel only beside an open card or a failed sync: after a failed card check there is nothing to queue (C-M5).
+  const showOfflinePanel = (networkTrouble && Boolean(card || offlineError)) || offlineStorageProblem || offlineEvents.length > 0;
+  return <><CashierView resetToken={completedTransaction} onUndo={() => void undoBooking()} camera={cameraNode} nfcPanel={staffTapEnabled ? <><CashierTapPanel locale={locale} role={role} quiet={Boolean(card || preview || booked)} /><CashierNotifications locale={locale} hidden={Boolean(card || preview || booked)} /></> : undefined} locationName={locationName} businessName={shop.name} brandColor={shop.color} card={card} preview={preview} booked={booked} onConfirmPreview={() => { if (preview) void lookup(preview.code, true); }} onCancelPreview={() => setPreview(null)} busy={busy} status={status} message={message} rejectedTitle={message === NO_CARD.malformed || message === NO_CARD.elsewhere ? NO_CARD.title : undefined} pendingTitle={locale === "de" && recentWarning && message === recentWarning ? "Schon gebucht" : undefined} onLookup={code => { setTypedEntry(true); void lookup(code, false, true); }} codeRejected={codeRejected} onCodeEdit={() => setCodeRejected(false)} focusCodeInput={typedEntry} onStartCamera={startCamera} onAward={(selected, award) => transact(selected, { kind: "award", award })} isRetry={(selected, award) => pendingRef.current?.signature === signatureOf(selected, { kind: "award", award })} onRedeem={(selected, reward) => transact(selected, { kind: "redeem", reward })} onQueueOffline={uncertain ? undefined : queueOffline} offlineLeaseExpiresAt={showOfflineFallback ? offlineLease?.expiresAt : undefined} offlinePanel={showOfflinePanel ? <OfflineQueuePanel events={offlineEvents} currency={card?.currency ?? offlineCurrency} busy={offlineBusy} error={offlineError} onSync={() => void syncOffline()} onAcknowledge={acknowledgeOffline} onOpenCard={code => { (document.activeElement as HTMLElement | null)?.blur(); window.scrollTo(0, 0); setTypedEntry(true); void lookup(code, true, true); }} locale={locale} /> : null} onClear={clearCounter} locale={locale} showOverview={showOverview} role={role} logoutControl={<LogoutButton className={buttonClassName({ variant: "quiet", size: "sm" })} />} /></>;
 }
 
 function unitLabel(card: CashierCard, amount: number, fr: boolean) {
