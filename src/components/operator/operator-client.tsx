@@ -17,6 +17,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Select } from "@/components/ui/select";
 import { Sheet } from "@/components/ui/sheet";
 import { earliestEndDate, END_DATE_TOO_EARLY } from "@/lib/operator-date";
+import { OWNER_AVV } from "@/lib/owner-contract";
 import { germanDate } from "@/lib/programme-end-date";
 import { PLANS } from "@/lib/stripe-config";
 import { money } from "@/components/owner/billing-copy";
@@ -28,7 +29,7 @@ import { handTypedPoint, pickedPoint, pointRequest, ShopSearch, type ShopPlace }
 import fieldStyles from "@/components/ui/field.module.css";
 import { DemoMode, type DemoProspect, type DemoRunning, type ProspectImport } from "./demo-mode";
 
-type Row = { bookingEnabled: boolean; latitude: number | null; longitude: number | null; walletTemplate: { templateId: string; source: "table" | "env" } | null; googleClass: { status: string; lastError: string | null } | null; walletMessages: { messages: number; sent: number; removed: number; warn: boolean } | null; tenantId: string; tenant: string; weeklyReport: boolean; locationId: string; location: string; city: string; programId: string; programme: string; status: string; tapMode: string; cards: number; lastAward: Date | string | null; endDate: string | null; confirmed: boolean; requestedDays: number | null; cancellationHistory: { action: string; by: string; at: Date | string; oldEndDate: string | null; newEndDate: string | null }[] };
+type Row = { bookingEnabled: boolean; guestNames: boolean; latitude: number | null; longitude: number | null; walletTemplate: { templateId: string; source: "table" | "env" } | null; googleClass: { status: string; lastError: string | null } | null; walletMessages: { messages: number; sent: number; removed: number; warn: boolean } | null; tenantId: string; tenant: string; weeklyReport: boolean; locationId: string; location: string; city: string; programId: string; programme: string; status: string; tapMode: string; cards: number; lastAward: Date | string | null; endDate: string | null; confirmed: boolean; requestedDays: number | null; cancellationHistory: { action: string; by: string; at: Date | string; oldEndDate: string | null; newEndDate: string | null }[] };
 type Plate = { plateLabel: string | null; status: string; everTapped: boolean; code: "none" | "open" | "locked" | "used"; alertedAt: Date | string | null; programId: string | null; merchant: string | null; location: string | null; programme: string | null };
 type Shop = { merchant: string; location: string; programme: string } | null;
 type EndPreview = { result: string; end: string | null; endDate?: string };
@@ -179,6 +180,13 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
       if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Online-Termine bleiben aus." });
       else setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt.");
     }
+    finally { setBusy(false); }
+  }
+
+  async function setGuestNames(row: Row, enabled: boolean) {
+    setBusy(true); setError("");
+    try { await postJson("/api/operator/guest-names", { tenantId: row.tenantId, enabled }); router.refresh(); }
+    catch (cause) { setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt."); }
     finally { setBusy(false); }
   }
 
@@ -359,6 +367,11 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. */}
           {r.bookingEnabled && <p className="ow-muted">Zurück zu 49 €: erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
           {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
+          {/* Guest first names are per shop (Legal, 10 Dec): only its first row carries the switch; never a name here (condition 3). */}
+          {rows.findIndex(other => other.tenantId === r.tenantId) === index ? <>
+            <Checkbox checked={r.guestNames} disabled={busy} onChange={event => void setGuestNames(r, event.target.checked)}>Vornamen der Gäste (Papiervertrag)</Checkbox>
+            <p className="ow-muted">Nur einschalten, wenn das Geschäft den Vertrag zur Auftragsverarbeitung in der Fassung vom {OWNER_AVV.stand} oder später angenommen hat (online oder auf Papier im Vertragsregister). Ausschalten löscht die gespeicherten Vornamen.</p>
+          </> : null}
           {/* H0: the row's text actions in one stack, 12 under the block above (the hint, or the checkbox's 44 box when no hint shows), 24 between them; „Keine Koordinaten“ 12 above its action. */}
           {r.status === "active" || rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-6)", marginTop: "var(--space-3)" }}>
             {r.status === "active" ? <Button variant="quiet" onClick={() => openEnd(r)}>{r.endDate ? "Enddatum ändern" : "Enddatum setzen"}</Button> : null}

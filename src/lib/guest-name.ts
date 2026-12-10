@@ -79,3 +79,19 @@ export const deleteFirstName = (cardToken: string) => update(cardToken, { firstN
 
 /** „Später“: the question is answered without a name and not asked again. */
 export const skipFirstName = (cardToken: string) => update(cardToken, {}, { gated: true });
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/**
+ * The operator's paper switch (Legal, 10 Dec). Off, and not covered by an online acceptance either, the shop's instruction
+ * for names has ended: its stored first names are deleted in the same step and its Wallet passes refreshed.
+ */
+export async function setShopGuestNames(tx: Tx, tenantId: string, enabled: boolean) {
+  const [shop] = await tx.update(tenants).set({ guestNamesEnabled: enabled }).where(eq(tenants.id, tenantId)).returning({ id: tenants.id });
+  if (!shop) throw new DomainError("NOT_FOUND", "Geschäft nicht gefunden");
+  if (await guestNamesOn(tenantId, tx)) return { enabled, erased: 0 };
+  const erased = await tx.update(memberships).set({ firstName: null, nameTextVersion: null })
+    .where(and(eq(memberships.tenantId, tenantId), sql`${memberships.firstName} IS NOT NULL`)).returning({ id: memberships.id });
+  for (const card of erased) await enqueueWalletRefresh(tx, tenantId, card.id);
+  return { enabled, erased: erased.length };
+}
