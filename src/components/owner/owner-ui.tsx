@@ -35,6 +35,29 @@ export function OwnerDialog({ title, children, actions, onClose, tone = "default
     (first ?? box.current)?.focus({ preventScroll: true });
     return () => { if (previous && document.contains(previous)) previous.focus(); };
   }, []);
+  // Leave as it came (scale and fade, mirrored, a little faster): the caller unmounts the dialog at once, so a picture of
+  // it stays in its place for 160 ms, inert and hidden from assistive tech. Not under reduced motion or a keyboard
+  // action (owner-shell's data-keys), which show the change at once.
+  const scrim = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = scrim.current, parent = el?.parentElement;
+    return () => {
+      if (!el || !parent || !el.isConnected || el.closest("[data-keys]") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      const ghost = el.cloneNode(true) as HTMLElement;
+      // A clone carries what was typed into inputs, not a select's pick; its ids go, so labels never point into the copy.
+      const picks = el.querySelectorAll("select"), copies = ghost.querySelectorAll("select");
+      picks.forEach((pick, i) => { if (copies[i]) copies[i].value = pick.value; });
+      ghost.querySelectorAll("[id]").forEach(node => node.removeAttribute("id"));
+      ghost.inert = true; ghost.setAttribute("aria-hidden", "true"); ghost.setAttribute("data-leaving", "");
+      parent.insertBefore(ghost, el.nextSibling);
+      // A real close removes the dialog in this same commit; one still here (Strict Mode's second mount in dev, a Suspense
+      // hide) was never closed, so its copy goes before it is painted.
+      queueMicrotask(() => { if (el.isConnected) ghost.remove(); });
+      const done = () => ghost.remove();
+      ghost.addEventListener("animationend", event => { if (event.target === ghost) done(); });
+      setTimeout(done, 400);
+    };
+  }, []);
   const shownView = useRef(view);
   useEffect(() => {
     if (shownView.current === view) return;
@@ -52,7 +75,7 @@ export function OwnerDialog({ title, children, actions, onClose, tone = "default
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
   return (
-    <div className="ow-dialog-scrim" onKeyDown={onKeyDown} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
+    <div ref={scrim} className="ow-dialog-scrim" onKeyDown={onKeyDown} onMouseDown={event => { if (event.target === event.currentTarget) onClose(); }}>
       <div ref={box} className={scroll ? "ow-dialog ow-dialog--scroll" : "ow-dialog"} role={tone === "danger" ? "alertdialog" : "dialog"} aria-modal="true" aria-labelledby={titleId} tabIndex={-1}>
         <h2 id={titleId}>{title}</h2>
         <div key={view} className={view === undefined ? "ow-stack ow-stack--tight" : "ow-stack ow-stack--tight ow-dialog-view"}>{children}</div>
