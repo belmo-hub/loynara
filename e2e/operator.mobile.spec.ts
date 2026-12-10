@@ -52,8 +52,8 @@ for (const before of [false, true]) test(`the booking box asks before it switche
   await page.route("**/api/operator/booking", async route => { switched += 1; await new Promise(done => setTimeout(done, 800)); await route.fulfill({ json: { stripeSynced: true } }); });
   await box.click();
   const dialog = page.getByRole(before ? "alertdialog" : "dialog", { name: /^Termin \+ Treue für .+ (aus|ein)schalten\?$/ });
-  await expect(dialog).toContainText(before ? "zahlt für diesen Standort dann 49 € statt 69 € im Monat." : "zahlt für diesen Standort dann 69 € statt 49 € im Monat.");
-  await expect(dialog.locator("p").first()).toHaveText(before ? "Nur am letzten Tag des Abrechnungsmonats ausschalten. Bis dahin steht dem Geschäft Termin + Treue zu (Vertragsbedingungen § 3 Abs. 5)."
+  await expect(dialog).toContainText(before ? "zahlt für diesen Standort dann 39 € statt 59 € im Monat." : "zahlt für diesen Standort dann 59 € statt 39 € im Monat.");
+  await expect(dialog.locator("p").first()).toHaveText(before ? "Erst zum Ende des Abrechnungszeitraums ausschalten. Bis dahin steht dem Geschäft Termin + Treue zu (Vertragsbedingungen § 3 Abs. 5)."
     : "Nur einschalten, wenn das Geschäft per E-Mail um diesen Standort gebeten hat. Ohne Online-Anmeldung zusätzlich nur mit unterschriebener Vereinbarung (Stand 02.12.2026 oder später) im Vertragsregister.");
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toHaveCount(0);
