@@ -77,22 +77,23 @@ test('the brand mark is the real logo, in the header and on every sign; without 
   assert.match(browserSrc, /if \(location\.hash === '#anfrage' \|\| location\.hash === '#rq'\) want\.value = 'demo';/, '„Demo anfragen“ from the other pages, a reload or Back onto #rq sets its wish');
 });
 test('price, support address, login and app origin are the approved ones; the price lives in one place', () => {
-  assert.equal(SITE.price.amount, 49); assert.equal(SITE.supportEmail, 'support@getloynara.com'); assert.equal(SITE.loginUrl, 'https://app.getloynara.com/login');
-  assert.match(text, /49 € pro Monat und Standort/); assert.match(text, /Kunden, Karten und dein Team kosten nichts extra/);
+  assert.equal(SITE.price.amount, 39); assert.equal(SITE.supportEmail, 'support@getloynara.com'); assert.equal(SITE.loginUrl, 'https://app.getloynara.com/login');
+  assert.match(text, /39 € pro Monat und Standort/); assert.match(text, /Kunden, Karten und dein Team kosten nichts extra/);
   assert.ok(home.includes('mailto:support@getloynara.com')); assert.ok(home.includes('href="https://app.getloynara.com/login"'));
   assert.doesNotMatch(home, /getlyonara/i);
   const src = ['../template.ts', '../src/home.ts', '../src/home-browser.ts', '../src/calc.ts'].map(f => readFileSync(resolve(import.meta.dirname, f), 'utf8')).join('\n');
   assert.ok(!/(?<![#\d,.])\b(?:39|49)\b(?![\d,.;])/.test(src), 'the fee is never hard-coded outside src/site.ts');
 });
-test('price and notice period: Legal\'s wording, no free month and no VAT line', () => {
-  assert.match(text, /Keine Einrichtungsgebühr\. Es läuft Monat für Monat\. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\./);
-  assert.match(text, /49 € pro Monat und Standort\. Eine Einrichtungsgebühr gibt es nicht, und Kunden, Karten und dein Team kosten nichts extra\. Es läuft Monat für Monat\. Kündigen kannst du zum Ende jedes Abrechnungsmonats, spätestens 14 Tage vorher\./);
+test('price and notice period: Legal\'s wording, no free month, one VAT line', () => {
+  assert.doesNotMatch(text, /Einrichtungsgebühr/);
+  assert.match(text, /Monatlich kündbar\. Es läuft Monat für Monat\. Kündigen geht mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\./);
+  assert.match(text, /39 € im Monat oder 299 € im Jahr pro Standort, zzgl\. 30[  ]€ einmalig für das NFC[-\u2011]Schild mit QR-Code\. Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\. Kunden, Karten und dein Team kosten nichts extra\. Monatlich kündigst du mit 14 Tagen Frist zum Ende jedes Abrechnungsmonats\. Das Jahr zahlst du im Voraus; es verlängert sich um ein Jahr, wenn du nicht 14 Tage vor Ablauf kündigst\. Wir erinnern dich vier Wochen vorher\./);
   assert.doesNotMatch(text, /erste[rn]? Monat (?:ist )?gratis|Gratis-Monat|Monat gratis|Zahlungsdaten erst/i);
   assert.doesNotMatch(text, /unverbindlich|endet automatisch|sofort|ab Tag 1|jederzeit kündbar|ohne Risiko/i);
-  assert.doesNotMatch(text, /zzgl\.|inkl\.|MwSt|Umsatzsteuer|netto|brutto/i);
+  assert.doesNotMatch(text, /inkl\.|MwSt|brutto|Kleinunternehmer/i); // Legal (d), 10 Dec: one VAT line, true in every BILLING_VAT_MODE
 });
 test('no stale price, internal wording or old brand', () => {
-  assert.doesNotMatch(text, /\b39\s*€|\b69\s*€|\b99\s*€|\b397\b|Rabatt|Jahresrabatt|nur noch|begrenzt|kostenlos|Testphase|Probemonat/i);
+  assert.doesNotMatch(text, /\b49\s*€|\b69\s*€|\b99\s*€|\b397\b|Rabatt|Jahresrabatt|nur noch|begrenzt|kostenlos|Testphase|Probemonat/i);
   assert.doesNotMatch(text, /LoopLocal|synthetic|synthetisch|Audit|Entwurf|nicht geprüft|nicht getestet|in Vorbereitung|Testdaten|lokal getestet/i);
 });
 test('no fabricated proof, misleading referral economics or unsupported availability claims', () => {
@@ -109,7 +110,7 @@ test('every invented shop and every drawing with figures is marked as an example
 });
 test('offer: what is included, Wallet messages and win-back included (founder, 4 Dec), nothing is sent from this page', () => {
   const offer = section('preis', 'fragen');
-  assert.match(offer, /49 € pro Monat und Standort/);
+  assert.match(offer, /39 € pro Monat und Standort/);
   for (const x of ['Stempel- oder Punktekarte mit deinen Prämien', 'NFC-Antippen und QR-Einstieg am Tresen', 'Bestätigung durch dein Team, mit Rollen', 'Apple Wallet auf Wunsch, mit Nachrichten an Kunden, die zugestimmt haben', 'Empfehlungen und Willkommen-zurück-Bonus', 'Happy Hour bei Punkten nach Einkaufswert, Geburtstags-Bonus mit Apple Wallet', 'Überblick, wie viele wiederkommen', 'Kunden, Karten und dein Team kosten nichts extra']) assert.ok(offer.includes(x), x);
   for (const m of text.match(/[^.]*(?:Nachricht|zurück)[^.]*\./g) ?? []) assert.doesNotMatch(m, /Ausblick|gesondert|Pilotangebot|nicht Teil/, m);
   assert.equal((home.match(/<details><summary>/g) ?? []).length, 7, 'seven FAQ disclosures');
@@ -119,8 +120,8 @@ test('offer: what is included, Wallet messages and win-back included (founder, 4
 test('calculator copy: disclaimer next to the result, the live example figures, sliders that speak', () => {
   const calc = section('rechner', 'preis');
   assert.match(calc, /Was wäre ein zusätzlicher Besuch wert\?/); assert.match(calc, /Deine Annahme, kein Erfahrungswert von Loynara\./);
-  assert.match(calc, /Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose\. Wareneinsatz, Prämien, zusätzliche Arbeitskosten und Steuern sind nicht berücksichtigt\./);
-  assert.match(calc, /910 €/); assert.match(calc, /\+861 €/);
+  assert.match(calc, /Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose\. Wareneinsatz, Prämien, zusätzliche Arbeitskosten, das NFC-Schild \(30[  ]€ einmalig\) und Steuern sind nicht berücksichtigt\./);
+  assert.match(calc, /910 €/); assert.match(calc, /\+871 €/);
   assert.doesNotMatch(calc, /Nettogewinn|Netto-Nutzen|Return on|Ihr Geld|verdienst du|mindestens \d/i);
   const calcHtml = home.slice(home.indexOf('id="rechner"'), home.indexOf('id="preis"'));
   assert.equal((calcHtml.match(/<input id="[kwz]" type="range" [^>]*aria-valuetext="/g) ?? []).length, 3);
@@ -143,7 +144,7 @@ test('metadata is complete and indexable; the page carries no inline style or sc
   for (const name of ['property="og:description"', 'name="twitter:description"']) assert.ok(home.includes(`${name} content="Digitale Stempel- und Punktekarte für kleine Geschäfte. Antippen oder QR-Code, ohne App. Dein Team bestätigt jeden Stempel."`), name);
   const shareImage = readFileSync(resolve(import.meta.dirname, '../site/assets/social-preview.svg'), 'utf8');
   assert.match(shareImage, /Die Stempelkarte/); assert.doesNotMatch(shareImage + home, /Aus Kunden werden Stammkunden/, 'the share preview names the product, it promises no result');
-  assert.match(home, /name="description" content="Digitale Stempel- und Punktekarte für kleine Geschäfte\. Dein Team bestätigt jeden Stempel\. 49 € pro Monat und Standort, ohne Einrichtungsgebühr\."/);
+  assert.match(home, /name="description" content="Digitale Stempel- und Punktekarte für kleine Geschäfte\. Dein Team bestätigt jeden Stempel\. 39 € pro Monat und Standort\."/);
   for (const marker of ['rel="canonical" href="https://getloynara.com/"', 'property="og:title"', 'property="og:description"', 'property="og:image"', 'name="twitter:card"', 'rel="icon"', 'name="robots" content="index,follow"', '<link rel="stylesheet" href="/home.css">', '<script type="module" src="/assets/home.js"></script>', '<a class="skip" href="#inhalt">Zum Inhalt springen</a>']) assert.ok(home.includes(marker), marker);
   assert.doesNotMatch(home, /\sstyle="|<style|<script(?![^>]*\ssrc=)(?! type="application\/ld\+json")|\son[a-z]+="/);
 });

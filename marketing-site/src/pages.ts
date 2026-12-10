@@ -4,7 +4,7 @@
  * Claims follow the same boundary as the home page: the entry claim follows the NFC gate in claims.ts, Apple Wallet on request, messages only as outlook,
  * example data labelled as such, no proof, results or availability that the product cannot show.
  */
-import { GATES, ENTRY_COPY as E, RECOVERY_COPY as R, TERMIN_COPY as T } from './claims.js';
+import { GATES, ENTRY_COPY as E, PLATE_TEXT, RECOVERY_COPY as R, TERMIN_COPY as T, VAT_LINE } from './claims.js';
 import { SITE } from './site.js';
 import { initialBrand, type BrandState } from './brand.js';
 import { cardHtml, statusFor } from './final-parts.js';
@@ -18,8 +18,6 @@ export type SubPage = {
   h1: [string, string];
   lead: string;
   hero: string;
-  /** Leave the plan price out of the hero facts (a page whose plan has no price yet). */
-  noPriceFact?: boolean;
   sections: string[];
   faq: Array<[string, string]>;
   close: { h2: [string, string]; lead: string; subject: string };
@@ -45,14 +43,17 @@ const refPair = (a: [string, string], f: [string, string], aBal: number) =>
 const ownerToday = (unit: string, rows: Array<[string, string, string]>) =>
   `<div class="owner-card"><p class="ov-meta">Kundenkarten · Beispieldaten</p><p class="ov-note">Pseudonyme Karten: Stand und letzter bestätigter Vorgang. Namen zeigt Loynara nicht.</p><ul class="people">${rows.map(([n, s, t]) => `<li><span class="avatar" aria-hidden="true">${n.slice(-1)}</span><b>${n}</b><small>${t}</small><span class="dots" role="img" aria-label="${s} von 10 ${unit}">${Array.from({ length: 10 }, (_, i) => `<i${i < Number(s) ? ' class="on"' : ''}></i>`).join('')}</span></li>`).join('')}</ul><p class="ov-note">Gezählt wird nur, was dein Team bestätigt hat – nicht dein gesamter Umsatz.</p></div>`;
 
+/** The plate charge and the VAT line, joined into each plan's price note (Legal, 10 Dec; Design r1). */
+const plateLine = () => ` ${GATES.nfcAccepted ? `${PLATE_TEXT[0].toUpperCase()}${PLATE_TEXT.slice(1)}. ` : ''}${VAT_LINE}`;
+
 const breakEven = (basket: number, what: string) => {
   const n = visitsToCoverFee(basket);
-  return `<div class="price-card"><p class="price"><b>${price()}</b><span>pro Monat und Standort</span></p><p class="price-note">${SITE.price.note}</p><ul class="checks"><li>Bei rund ${basket} € pro ${what} entsprechen ${price()} etwa ${n} zusätzlichen ${n === 1 ? 'Besuch' : 'Besuchen'} im Monat.</li><li>Ohne App für deine Kunden, ohne Kassenanbindung.</li><li>Prämie, Bonus und Regeln legst du selbst fest.</li></ul><p class="fine">Rechenbeispiel, keine Prognose. Wareneinsatz, Prämien und Arbeitszeit sind nicht berücksichtigt. <a href="/#rechner">Mit deinen eigenen Zahlen rechnen</a></p></div>`;
+  return `<div class="price-card"><p class="price"><b>${price()}</b><span>pro Monat und Standort</span></p><p class="price-note">${SITE.price.note}${plateLine()}</p><ul class="checks"><li>Bei rund ${basket} € pro ${what} entsprechen ${price()} etwa ${n} zusätzlichen ${n === 1 ? 'Besuch' : 'Besuchen'} im Monat.</li><li>Ohne App für deine Kunden, ohne Kassenanbindung.</li><li>Prämie, Bonus und Regeln legst du selbst fest.</li></ul><p class="fine">Rechenbeispiel, keine Prognose. Wareneinsatz, Prämien und Arbeitszeit sind nicht berücksichtigt. <a href="/#rechner">Mit deinen eigenen Zahlen rechnen</a></p></div>`;
 };
 
 /** The Termin + Treue plan card at its price (founder Q-115), in the loyalty card's grammar; on the salon page. No guarantee line (D-021, Legal 22 Nov). */
 export const terminCard = (reveal = false) =>
-  `<div class="price-card"${reveal ? ' data-reveal' : ''}><p class="price"><b>${T.amount} €</b><span>pro Monat und Standort</span></p><p class="price-note">Termin + Treue: ${T.planNote}</p><ul class="checks">${T.included.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn btn-primary btn-block" href="#anfrage">Demo anfragen</a><p class="fine">${T.fine}</p></div>`;
+  `<div class="price-card"${reveal ? ' data-reveal' : ''}><p class="price"><b>${T.amount} €</b><span>pro Monat und Standort</span></p><p class="price-note">Termin + Treue: ${T.planNote}${plateLine()}</p><ul class="checks">${T.included.map(x => `<li>${x}</li>`).join('')}</ul><a class="btn btn-primary btn-block" href="#anfrage">Demo anfragen</a><p class="fine">${T.fine}</p></div>`;
 
 // ── Barber ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const barberBrand: BrandState = { ...initialBrand(), style: 'graphit' };
@@ -98,8 +99,6 @@ export const salons: SubPage = {
   eyebrow: 'Für Nagelstudios, Barber und Beauty-Salons',
   // Design r2: lead with what it does, never an outcome the product cannot show.
   h1: ['Termine auf der Kundenkarte.', 'Erinnert per Push.'],
-  // The hero names no amount; the page sells two plans, each card with its own price.
-  noPriceFact: true,
   lead: 'Deine Kunden buchen auf ihrer Kundenkarte und werden erinnert. Keine Provision. Deine Kunden bleiben deine.',
   hero: card(salonBrand, 'Nagelstudio Mira', 'eine Handpflege als Extra', 7),
   sections: [
@@ -108,7 +107,7 @@ export const salons: SubPage = {
     scene({ id: 'inhaber', eyebrow: 'Deine Kunden', h2: ['Deine Kundenliste gehört dir.', 'Auch zum Mitnehmen.'], lead: 'Pro Karte siehst du Stand, bestätigte Termine und den letzten Besuch. Die Kundenliste kannst du als CSV exportieren.',
       visual: ownerToday('Stempel', [['Karte A', '7', 'letzter Besuch vor 3 Wochen'], ['Karte B', '1', 'neu, geworben'], ['Karte C', '4', 'letzter Besuch vor 9 Wochen']]) }),
     `<section class="sec" id="grenzen"><div class="wrap narrow"><div class="head"><p class="eyebrow">Ehrlich gesagt</p><h2>Was Loynara <em>nicht</em> kann.</h2><p class="lead">${T.notIncluded}</p><p class="fine">Mehrere Standorte? Jeder Standort richtet seinen eigenen Kalender ein. Bezahlt wird wie bisher bei dir.</p></div></div></section>`,
-    `<section class="sec sec-white" id="angebot"><div class="wrap offer-grid"><div class="offer-copy"><p class="eyebrow">Was es kostet</p><h2>Zwei Pakete pro Standort. <em>Keine Provision, nie.</em></h2><p class="lead">Keine Gebühr pro Buchung.</p></div><div class="price-pair"><div class="price-card"><p class="price"><b>${price()}</b><span>pro Monat und Standort</span></p><p class="price-note">Treue: Stempelkarte ohne App für deine Kunden.</p><ul class="checks"><li>Digitale Treuekarte mit Stempeln oder Punkten</li><li>Prämien und Einlösung</li><li>Einstieg am Tresen: ${E.fact}</li><li>Bestätigung durch dein Team</li><li>Empfehlungen, Kundenübersicht und Auswertung</li></ul><a class="btn btn-primary btn-block" href="#anfrage">Demo anfragen</a></div>${terminCard()}</div></div></section>`,
+    `<section class="sec sec-white" id="angebot"><div class="wrap offer-grid"><div class="offer-copy"><p class="eyebrow">Was es kostet</p><h2>Zwei Pakete pro Standort. <em>Keine Provision, nie.</em></h2><p class="lead">Keine Gebühr pro Buchung.</p></div><div class="price-pair"><div class="price-card"><p class="price"><b>${price()}</b><span>pro Monat und Standort</span></p><p class="price-note">Treue: Stempelkarte ohne App für deine Kunden.${plateLine()}</p><ul class="checks"><li>Digitale Treuekarte mit Stempeln oder Punkten</li><li>Prämien und Einlösung</li><li>Einstieg am Tresen: ${E.fact}</li><li>Bestätigung durch dein Team</li><li>Empfehlungen, Kundenübersicht und Auswertung</li></ul><a class="btn btn-primary btn-block" href="#anfrage">Demo anfragen</a></div>${terminCard()}</div></div></section>`,
   ],
   faq: [
     ['Brauchen meine Kunden eine App?', E.pageAppAnswer],
@@ -171,7 +170,7 @@ export const referrals: SubPage = {
     `<section class="sec" id="branchen"><div class="wrap"><div class="head"><p class="eyebrow">Wo es besonders gut passt</p><h2>Überall, wo Kunden <em>sich gegenseitig fragen.</em></h2><p class="lead">„Wo lässt du dir die Haare schneiden?“ – „Wo holt ihr eure Pizza?“ Genau in diesen Gesprächen entsteht der nächste Kunde.</p></div><ul class="checks"><li><a href="/fuer-barber/">Barbershops</a>: Freunde gehen oft zum selben Barber.</li><li><a href="/fuer-pizzerien/">Pizzerien und Imbisse</a>: Familie und Kollegen bestellen mit.</li><li>Cafés und Salons: Wer zufrieden ist, nimmt jemanden mit.</li></ul></div></section>`,
   ],
   faq: [
-    ['Kostet das extra?', `Nein. Empfehlungen sind im Preis von ${price()} pro Monat und Standort enthalten.`],
+    ['Kostet das extra?', 'Nein. Empfehlungen sind im Preis enthalten.'],
     ['Wie teilen meine Kunden ihren Link?', 'Auf ihrer Karte im Browser gibt es einen persönlichen Link. Den schicken sie wie jeden anderen Link, etwa per WhatsApp.'],
     ['Was, wenn jemand sich selbst empfiehlt?', 'Ein Bonus entsteht erst mit einem Besuch, den dein Team bestätigt. Auffällige Fälle wie dieselbe verifizierte E-Mail-Adresse werden zur Prüfung zurückgestellt, du entscheidest.'],
     ['Kann ich Empfehlungen ausschalten?', 'Ja. Sie sind ausgeschaltet, bis du sie einschaltest, und du kannst sie jederzeit wieder abschalten.'],
@@ -186,5 +185,5 @@ export const SUB_PAGES = GATES.bookingLive ? [barber, salons, pizzeria, referral
 export function subPageBody(p: SubPage): string {
   const faq = `<section class="sec" id="fragen"><div class="wrap narrow"><div class="faq"><h2>Gut zu wissen</h2>${p.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>`;
   const close = `<section class="sec sec-white" id="anfrage"><div class="wrap"><div class="head"><p class="eyebrow">Demo anfragen</p><h2>${p.close.h2[0]} <em>${p.close.h2[1]}</em></h2><p class="lead">${p.close.lead}</p></div><div class="ctas"><a class="btn btn-primary" href="${mailto(p.close.subject)}">Demo anfragen ${arrow}</a><a class="btn btn-ghost" href="/">Zur Startseite</a></div><p class="fine">Die Anfrage öffnet dein E-Mail-Programm. Gesendet wird sie erst dort.</p></div></section>`;
-  return `<main id="inhalt"><section class="hero" id="hero"><div class="wrap hero-grid"><div class="hero-copy"><p class="eyebrow">${p.eyebrow}</p><h1>${p.h1[0]}<br><em>${p.h1[1]}</em></h1><p class="lead">${p.lead}</p><div class="ctas"><a class="btn btn-primary" href="#anfrage">Demo anfragen</a><a class="btn btn-ghost" href="#ablauf">So funktioniert’s</a></div><p class="facts"><span>Ohne App für deine Kunden</span><span>${E.fact}</span>${p.noPriceFact ? '' : `<span>${price()} / Monat / Standort</span>`}</p></div><figure class="hero-scene hero-scene-sub" aria-label="Beispieldarstellung">${p.hero}</figure></div></section>${p.sections.join('')}${faq}${close}</main>`;
+  return `<main id="inhalt"><section class="hero" id="hero"><div class="wrap hero-grid"><div class="hero-copy"><p class="eyebrow">${p.eyebrow}</p><h1>${p.h1[0]}<br><em>${p.h1[1]}</em></h1><p class="lead">${p.lead}</p><div class="ctas"><a class="btn btn-primary" href="#anfrage">Demo anfragen</a><a class="btn btn-ghost" href="#ablauf">So funktioniert’s</a></div><p class="facts"><span>Ohne App für deine Kunden</span><span>${E.fact}</span></p></div><figure class="hero-scene hero-scene-sub" aria-label="Beispieldarstellung">${p.hero}</figure></div></section>${p.sections.join('')}${faq}${close}</main>`;
 }
