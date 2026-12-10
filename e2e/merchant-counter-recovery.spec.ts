@@ -179,7 +179,8 @@ test("correction and reissue dialogs fit short screens and keep their actions re
     await expect(page.getByRole("button", { name: "Karte öffnen", exact: true })).toBeVisible();
     await expect.poll(() => page.locator(".cashier-preview-actions").evaluate(element => {
       const buttons = [...element.querySelectorAll("button")].map(button => button.getBoundingClientRect());
-      return buttons.length === 2 && (buttons[1].left - buttons[0].right >= 8 || buttons[1].top - buttons[0].bottom >= 8);
+      // „Andere Nummer“ is a text action: its 56 target reaches into the gap and may meet the button, never run into it.
+      return buttons.length === 2 && (buttons[1].left - buttons[0].right >= 0 || buttons[1].top - buttons[0].bottom >= 0);
     })).toBe(true);
     await page.goto("/merchant/customers?activity=all");
     await page.getByRole("link", { name: new RegExp(card.cardLocator) }).click();
