@@ -3,17 +3,21 @@
 /* Skeleton to content: the placeholder lies over the loaded row and card and fades (the shell's cover); a block that
    replaces a placeholder never rises. */
 .placeholder, .top { display: grid; gap: var(--space-4); }
+/* The headline's two lines and the card, as tall as on the page (join-client sets both card heights). */
+.placeholder { --goal-h: 64px; --card-h: var(--card-tall); }
+/* The gift line's row, with the same pull toward the headline as the line itself. */
+.startSkel { margin: 0 0 calc(var(--space-2) - var(--space-4)); }
 /* Before the card page opens the card fades out (the last 160 ms of the hold); the footer goes with the form. */
 .top, .foot2 { transition: opacity 160ms var(--ease-out); }
 .top[data-leaving], .foot2[data-leaving] { opacity: 0; }
 @keyframes arrive { from { opacity: 0; transform: translateY(8px); } }
 .wait { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.shop { display: flex; align-items: center; gap: var(--space-3); min-height: 48px; }
+.shop { display: flex; align-items: center; gap: var(--space-3); min-height: min(2.5rem, 56px); }
 .shop > div { display: grid; gap: var(--space-1); flex: 1; min-width: 0; }
 /* Fixed box, so nothing shifts: the shop's initial on its colour, the same in both themes. */
-.tile { display: grid; place-items: center; flex: none; width: 48px; height: 48px; border-radius: var(--radius-md); background: var(--merchant); color: var(--merchant-ink); font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-22); line-height: 1; overflow: hidden; }
-.name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-22); line-height: 1.15; text-wrap: balance; overflow-wrap: anywhere; }
+.tile { display: grid; place-items: center; flex: none; width: min(2.5rem, 56px); height: min(2.5rem, 56px); border-radius: var(--radius-md); background: var(--merchant); color: var(--merchant-ink); font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-18); line-height: 1; overflow: hidden; }
+.name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-18); line-height: 1.2; text-wrap: balance; overflow-wrap: anywhere; }
 .location { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); overflow-wrap: anywhere; }
 
 /* The card. Its ground is a layer of its own, so a press moves the ground and the places stand still. */
@@ -23,24 +27,46 @@
 /* Press (card object): the server has created the card. 1 to .985 over --dur-press, back over --dur-ui, no fade. */
 .card[data-created]::before { animation: press calc(var(--dur-press) + var(--dur-ui)) var(--ease-out); }
 @keyframes press { 35% { transform: scale(.985); } }
-/* 32 px places packed left with one 12 px gap in both directions, so the rows read as one grid (Design, 10 Nov). */
-.card .stamps { grid-template-columns: repeat(var(--cols), 32px); justify-content: start; gap: var(--space-3); }
-.card .stamps li { width: 32px; }
+/* The card page's own places (card-face): the grid fills the card, places up to 56 px, so the guest sees the card they get. */
+.card .stamps { margin: 0; }
+.card .stamps li { max-width: 56px; justify-self: center; width: 100%; }
 .foot { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); }
 .foot svg { flex: none; }
 .foot strong { font-weight: var(--weight-heavy); }
 /* ENG-207, the Startbonus the owner gives at sign-up. Promised places are rings at full ink: no coral before the
    server has booked them. They stay rings while the card presses; 300 ms after the answer the page swaps them to the
    booked places. */
-.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border-color: var(--merchant-ink); }
+/* Shape and label carry the gift, not colour alone: a solid ring with „+1“. */
+.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border: 2px solid var(--merchant-ink); }
+.card[data-promised="1"] .stamps li:nth-child(-n + 1)::after, .card[data-promised="2"] .stamps li:nth-child(-n + 2)::after { content: "+1"; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-14); line-height: 1; color: var(--merchant-ink); }
 /* Their landing on this page only: the place is there from its first frame (the grid's own landing fades in from
    nothing, which left a hole where the ring had just been), and the second follows 40 ms later. */
 .card .stamps li[data-new] { animation-name: first-land; }
 .card .stamps li[data-new] + li[data-new] { animation-delay: 40ms; }
 @keyframes first-land { 0% { transform: scale(1.3) rotate(var(--r)); } 60% { transform: scale(.94) rotate(var(--r)); } 100% { transform: scale(1) rotate(var(--r)); } }
 .bonus { font-weight: var(--weight-label); }
-.start { margin: 0; font-size: var(--text-18); font-weight: var(--weight-strong); line-height: 1.3; color: var(--color-ink); text-wrap: balance; }
-.start[data-wait] { visibility: hidden; }
+/* The gift leads, 8 above the goal (the approved mock, case 2): Legal's whole sentence fits one line on a 390 phone without a chip's padding, so no box. */
+.start { display: flex; align-items: center; gap: var(--space-2); margin: 0 0 calc(var(--space-2) - var(--space-4)); font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); color: var(--color-ink); text-wrap: pretty; }
+/* Hidden lines keep their place and leave the accessibility tree, so a gift that may not come is never announced. */
+.start[data-wait], .next[data-wait], .left[data-wait], .goal[data-wait] { opacity: 0; visibility: hidden; }
+.start, .next, .left, .goal { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
+@media (prefers-reduced-motion: reduce) { .start, .next, .left, .goal, .goalFill { transition: none; } }
+/* The goal leads (9 Dec): the shop's reward as the page's largest words, the gift and a running Happy Hour under it. */
+.goal { margin: 0; font-family: var(--font-display); font-weight: var(--weight-heavy); font-size: var(--text-28); line-height: 1.15; letter-spacing: -.025em; text-wrap: balance; hyphens: auto; hyphenate-limit-chars: 12 5 5; overflow-wrap: anywhere; }
+.reward { color: var(--color-accent-text); }
+/* A running Happy Hour: the same kind of line as the gift, under the card it speeds up. */
+.happy { display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
+/* The icon sits on the first line when a line wraps (a 360 px phone). The accent stays on the gift and the reward. */
+.start, .happy { align-items: flex-start; }
+/* In rem, so the icons grow with the text at 200 %. */
+.start svg, .happy svg { flex: none; width: 1rem; height: 1rem; margin-top: 2px; }
+.start svg { color: var(--color-accent-text); }
+.happy svg { color: var(--color-ink-muted); }
+/* The track starts at the card's padding: the ladder's inset is for the goal dot that hangs past its right end. */
+.card .ladder { margin-inline-start: 0; }
+/* The counter line belongs to the button: 8 under it. */
+.form > .next { margin-top: calc(var(--space-2) - var(--space-4)); }
+.next { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); text-wrap: pretty; }
 
 /* Blocks 3 to 8. After the server's answer they fade and stay in the layout until the next step takes their place. */
 /* Rhythm: 24 under the card, 16 between groups, 8 and 4 inside a group. */
@@ -58,11 +84,11 @@
 .blocks .recover a::after { content: ""; position: absolute; inset: calc((var(--target) - 1lh) / -2) 0; }
 .blocks .recover span, .foot2 { line-height: calc(20 / 14); }
 .blocks[data-leaving] { opacity: 0; pointer-events: none; }
-/* The rules, word for word, set compact under a hairline. */
-.rules { display: grid; gap: var(--space-1); padding-top: var(--space-4); border-top: 1px solid var(--color-line); }
+/* The rules, word for word, as one quiet block over the terms (the approved mock); the heading stays for screen readers. */
+.rules { display: grid; gap: var(--space-1); }
+.rules h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.rules > div p { font-size: var(--text-14); color: var(--color-ink-muted); }
 .rules > div { padding-top: 0; border-top: 0; }
-/* Headings keep the house weight (D-020); the size sets them back. */
-.rules h2 { margin: 0; font-size: var(--text-14); font-weight: var(--weight-heavy); line-height: calc(20 / 14); }
 /* Unitless, so the lines keep their distance when the guest enlarges the text. */
 .rules > div p { line-height: calc(20 / 14); }
 .rules > div p + p { margin-top: 0; }
@@ -73,8 +99,8 @@
 .form > [role="alert"] { margin-bottom: calc(var(--space-2) - var(--space-4)); }
 .terms:has(+ [role="alert"]) { margin-bottom: 0; }
 .form a, .rules a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; }
-/* The terms sentence belongs to the button: 8 above it. */
-.terms { margin-bottom: calc(var(--space-2) - var(--space-4)); }
+/* The terms sentence belongs to the button: 12 above it, so its last link is not a near miss for a hurried thumb. */
+.terms { margin-bottom: calc(var(--space-3) - var(--space-4)); }
 .terms p { font-size: var(--text-14); line-height: calc(20 / 14); color: var(--color-ink-muted); }
 /* The optional message tick below the button: no box, a small heading. */
 .blocks .tick > div { padding-block: 0; border: 0; }
@@ -91,4 +117,42 @@
   .blocks, .top, .foot2 { transition: none; }
   /* No transition either: the house rule gives every change .01 ms, which left the place empty for a frame. */
   .card .stamps li[data-new] { animation: none; transition-property: none; }
+}
+
+/* The points card toward its nearest reward (9 Dec): labels above the bar, the remaining line under it, so the bar sits
+   in the middle of the card. The scale is the reward's own cost, so the share drawn is the true share. */
+.goalBar { display: grid; gap: var(--space-3); }
+.goalBar p { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-3); margin: 0; font-size: var(--text-14); font-weight: var(--weight-strong); line-height: calc(20 / 14); }
+.goalTrack { position: relative; display: block; height: 10px; border-radius: var(--radius-pill); background: color-mix(in oklab, var(--merchant-ink) 45%, transparent); }
+/* Booked points only; it grows from its old value when the server books the Startbonus. */
+.goalFill { position: absolute; inset: 0; border-radius: inherit; background: var(--merchant-ink); transform: scaleX(var(--to)); transform-origin: left; transition: transform var(--dur-reward) var(--ease-in-out); }
+/* The promised stretch: an outline in the card's ink, never a fill before the server books it (ENG-207). */
+.goalPromise { position: absolute; inset-block: 0; left: 0; width: calc(var(--to) * 100%); min-width: 8px; border: 2px solid var(--merchant-ink); border-radius: inherit; }
+/* What is left with the Startbonus, in the card's ink. */
+.left { margin: 0; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--merchant-ink); }
+.left strong { font-weight: var(--weight-strong); }
+/* The shop's other rewards, regular weight under the bold labels, set apart from the bar's group. Full ink: only that is 4.5:1 on every brand colour. */
+.more { display: grid; gap: var(--space-1); margin: var(--space-2) 0 0; padding: 0; list-style: none; font-size: var(--text-14); line-height: calc(20 / 14); color: var(--merchant-ink); }
+/* Shorter phones (Head of Design, 9 Dec: a 360 x 640 phone pushed the button off the first screen): smaller places,
+   tighter gaps and the other rewards closer, so the button and the counter line stay on the first screen. */
+@media (max-height: 700px) {
+  .card .stamps li { max-width: 48px; }
+  .more { margin-top: 0; }
+  .placeholder, .top { gap: var(--space-3); }
+  .placeholder { --card-h: var(--card-short); }
+  .start, .startSkel { margin-bottom: calc(var(--space-2) - var(--space-3)); }
+}
+/* Narrow and short phones only (Head of Design, 10 Dec): a 390 phone keeps the full headline. */
+@media (max-height: 700px) and (max-width: 374px) {
+  .goal { font-size: var(--text-22); }
+  .placeholder { --goal-h: 51px; }
+}
+/* Forced colours (Head of Design, 9 Dec): backgrounds drop, so the track gets a line, the booked fill keeps its
+   ink, and the promised outline, the gift and the tile take the system's text colour. */
+@media (forced-colors: active) {
+  .goalTrack { border: 1px solid CanvasText; }
+  .goalFill { forced-color-adjust: none; background: CanvasText; }
+  .goalPromise { border-color: CanvasText; }
+  .start svg, .happy svg { color: CanvasText; }
+  .tile { border: 1px solid CanvasText; }
 }

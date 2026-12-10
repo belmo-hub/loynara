@@ -16,7 +16,7 @@ type ReferralStatus = "none" | "pending" | "qualified" | "review" | "rejected" |
 type MemberRow = {
   id: string; programId: string; programName: string; programType: "stamp" | "points";
   earningMode: "manual" | "purchase"; programStatus: string; programStarted: boolean; locationId: string; locationName: string;
-  balance: number; cardLocator: string; createdAt: Date; closedAt: Date | null;
+  balance: number; cardLocator: string; firstName: string | null; createdAt: Date; closedAt: Date | null;
   qualifyingCheckouts: number; firstQualifyingAt: Date | null; lastQualifyingAt: Date | null;
   activityCount: number; redemptionCount: number; purchaseCount: number; emailMarketingEligible: boolean; cursorAt: string;
   referralStatus: ReferralStatus; qualifiedReferrals: number;
@@ -28,7 +28,7 @@ type TimelineRow = {
 type RewardRow = { id: string; title: string; cost: number };
 
 export type MerchantMember = {
-  id: string; pseudonym: string; cardLocator: string; programName: string; programType: "stamp" | "points";
+  id: string; pseudonym: string; cardLocator: string; firstName: string | null; programName: string; programType: "stamp" | "points";
   locationId: string; locationName: string; balance: number; createdAt: string; closedAt: string | null;
   qualifyingCheckouts: number; firstQualifyingAt: string | null; lastQualifyingAt: string | null;
   activityCount: number; redemptionCount: number; purchaseCount: number | null;
@@ -76,6 +76,7 @@ function memberView(row: MemberRow, eligibility: MerchantMember["eligibility"] =
     id: row.id,
     pseudonym: `Karte ${formatCardLocator(row.cardLocator)}`,
     cardLocator: formatCardLocator(row.cardLocator),
+    firstName: row.firstName,
     programName: row.programName,
     programType: row.programType,
     locationId: row.locationId,
@@ -117,7 +118,7 @@ const activitySummary = `
 
 const memberFields = `
   page.id, page."programId", page."programName", page."programType", page."earningMode", page."programStatus", page."programStarted",
-  page."locationId", page."locationName", page.balance, page."cardLocator", page."createdAt", page."closedAt", page."cursorAt",
+  page."locationId", page."locationName", page.balance, page."cardLocator", page."firstName", page."createdAt", page."closedAt", page."cursorAt",
   summary."qualifyingCheckouts", summary."firstQualifyingAt", summary."lastQualifyingAt", summary."activityCount", summary."redemptionCount", summary."purchaseCount",
   COALESCE((
     SELECT referral.status FROM referrals referral
@@ -173,7 +174,7 @@ export async function listMerchantMembers(actorUserId: string, options: { locati
   const sort = retention === "drifting" ? { key: "q.last_at", dir: "ASC", after: ">" } : retention === "recent" ? { key: "q.last_at", dir: "DESC", after: "<" } : { key: "m.created_at", dir: "DESC", after: "<" };
   const rows = await pool.query<MemberRow>(`
     WITH page AS (
-      SELECT m.id, m.tenant_id, m.balance, m.card_locator AS "cardLocator", m.created_at AS "createdAt", m.closed_at AS "closedAt",
+      SELECT m.id, m.tenant_id, m.balance, m.card_locator AS "cardLocator", m.first_name AS "firstName", m.created_at AS "createdAt", m.closed_at AS "closedAt",
         p.id AS "programId", p.name AS "programName", p.type AS "programType", p.status AS "programStatus",
         p.earning_mode AS "earningMode", (p.effective_at <= now()) AS "programStarted", l.id AS "locationId", l.name AS "locationName",
         ${sort.key} AS "sortAt", to_char(${sort.key} AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"
@@ -210,7 +211,7 @@ export async function getMerchantMember(actorUserId: string, membershipId: strin
   const limit = options.limit === undefined ? timelineLimit : Math.max(1, Math.min(timelineLimit, Math.trunc(options.limit)));
   const selected = await pool.query<MemberRow>(`
     WITH page AS (
-      SELECT m.id, m.tenant_id, m.balance, m.card_locator AS "cardLocator", m.created_at AS "createdAt", m.closed_at AS "closedAt",
+      SELECT m.id, m.tenant_id, m.balance, m.card_locator AS "cardLocator", m.first_name AS "firstName", m.created_at AS "createdAt", m.closed_at AS "closedAt",
         p.id AS "programId", p.name AS "programName", p.type AS "programType", p.status AS "programStatus",
         p.earning_mode AS "earningMode", (p.effective_at <= now()) AS "programStarted", l.id AS "locationId", l.name AS "locationName",
         to_char(m.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "cursorAt"

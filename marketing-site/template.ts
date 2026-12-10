@@ -5,7 +5,7 @@ import { homeBody } from './src/home.js';
 import { subPageBody, type SubPage } from './src/pages.js';
 
 const TITLE = 'Loynara: Die Stempelkarte für deinen Tresen';
-const DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. Dein Team bestätigt jeden Stempel. ${SITE.price.amount} € pro Monat und Standort, ohne Einrichtungsgebühr.`;
+const DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. Dein Team bestätigt jeden Stempel. ${SITE.price.amount} € pro Monat und Standort.`;
 // The share preview says what the page title says; its entry sentence follows the release gate like the page's.
 const SOCIAL_DESCRIPTION = `Digitale Stempel- und Punktekarte für kleine Geschäfte. ${E.social}. Dein Team bestätigt jeden Stempel.`;
 // Data, not script: CSP script-src does not apply to ld+json. No price and no legal entity, so nothing here to keep in sync.

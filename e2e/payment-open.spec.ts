@@ -32,7 +32,10 @@ const patched = (patch: (body: Record<string, unknown>) => Record<string, unknow
   expect(response.ok(), `${route.request().url()} answered ${response.status()}`).toBe(true);
   await route.fulfill({ json: patch(await response.json()) });
 };
-const billingAs = (status: string, extra: Record<string, unknown> = {}) => patched(real => ({ ...real, liveBilling: true, status, currentPeriodEnd: "2026-12-31", paymentAccount: true, ...extra }));
+// A programme end 30 days ahead, as ending-programme.spec.ts: a fixed date would be in the past from 2027 on.
+const END = new Date(Date.now() + 30 * 86_400_000);
+const endIso = END.toISOString().slice(0, 10), endShown = `${END.getUTCDate()}.${END.getUTCMonth() + 1}.${END.getUTCFullYear()}`;
+const billingAs = (status: string, extra: Record<string, unknown> = {}) => patched(real => ({ ...real, liveBilling: true, status, currentPeriodEnd: endIso, paymentAccount: true, ...extra }));
 
 for (const status of ["past_due", "suspended", "active"] as const) test(`${status}: Übersicht and Abrechnung`, async ({ page, baseURL }) => {
   await signIn(page, baseURL!);
@@ -58,12 +61,12 @@ for (const status of ["past_due", "suspended", "active"] as const) test(`${statu
 });
 
 // Design 43b: the programme's end wins over an open payment; the two never stack. Only the owner sees it.
-for (const [name, me] of [["ending", { cancellationEndDate: "2026-12-31", cancellationConfirmed: true }], ["manager", { role: "manager" }]] as const) test(`past_due, ${name}: no payment notice on Übersicht`, async ({ page, baseURL }) => {
+for (const [name, me] of [["ending", { cancellationEndDate: endIso, cancellationConfirmed: true }], ["manager", { role: "manager" }]] as const) test(`past_due, ${name}: no payment notice on Übersicht`, async ({ page, baseURL }) => {
   await signIn(page, baseURL!);
   await page.route("**/api/me", patched(real => ({ ...real, paymentOpen: true, ...me })));
   await page.goto("/merchant");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-  if (name === "ending") await expect(page.locator(".ow-dash-notice")).toContainText("31.12.2026");
+  if (name === "ending") await expect(page.locator(".ow-dash-notice")).toContainText(endShown);
   await expect(page.getByText(FAILED)).toHaveCount(0);
 });
 
