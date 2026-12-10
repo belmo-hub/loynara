@@ -356,8 +356,10 @@ export class GoogleWalletClient {
       if (!match || googleObjectId(match[1], config) !== objectId) throw new GoogleWalletError("object binding", 0);
       const current = await this.getObject(objectId, config);
       if (!current) return "absent";
-      // Targeted PATCH clears sensitive projection fields, preserving Google's unrelated object metadata.
-      const updated = await this.request("PATCH", `/loyaltyObject/${encodeURIComponent(objectId)}`, { state: "INACTIVE", accountId: "", barcode: null, loyaltyPoints: null, secondaryLoyaltyPoints: null, textModulesData: googleRevokedObject(pass, objectId, config).textModulesData });
+      // Targeted PATCH clears sensitive projection fields, preserving Google's unrelated object metadata. accountName too:
+      // it carried the guest's first name (Legal, 10 Dec).
+      const revoked = googleRevokedObject(pass, objectId, config);
+      const updated = await this.request("PATCH", `/loyaltyObject/${encodeURIComponent(objectId)}`, { state: "INACTIVE", accountId: "", accountName: revoked.accountName, barcode: null, loyaltyPoints: null, secondaryLoyaltyPoints: null, textModulesData: revoked.textModulesData });
       if (!updated.ok) throw new GoogleWalletError("object deactivation", updated.status);
       return "revoked";
     }
