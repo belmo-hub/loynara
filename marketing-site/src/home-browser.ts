@@ -97,6 +97,18 @@ new IntersectionObserver(([entry]) => { actsGone = innerHeight <= 700 || (!entry
 new IntersectionObserver(([entry]) => { atClose = entry.isIntersecting; showBar(); }, { rootMargin: '0px 0px -30% 0px' }).observe($('#anfrage'));
 showBar();
 
+// Feature tiles arrive once, as a list, the first time they come into view; the week's bars grow after them.
+const bento = $('.bento');
+if (!reduce && bento.getBoundingClientRect().top > innerHeight) {
+  for (const list of [[...bento.children], $$('.bars i')]) list.forEach((item, i) => (item as HTMLElement).style.setProperty('--i', String(i)));
+  bento.classList.add('arrive');
+  // The tiles take the top of the grid; the bars sit lower, so they grow when they themselves come into view.
+  for (const [target, name] of [[bento, 'in'], [$('.bars'), 'grow']] as const) {
+    const seen = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { target.classList.add(name); seen.disconnect(); } }, { rootMargin: '0px 0px -15% 0px', threshold: target === bento ? 0 : 1 });
+    seen.observe(target);
+  }
+}
+
 // Shop chips on phones.
 const chips = $$('.chips button');
 chips.forEach(chip => chip.addEventListener('click', () => {

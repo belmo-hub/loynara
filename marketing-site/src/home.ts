@@ -30,7 +30,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
 <main id="inhalt">
 <section class="hero" aria-labelledby="h-hero">
   <div class="wrap">
-    <h1 id="h-hero"><span class="ln">Ein guter Besuch.</span> <span class="ln g">Ein Grund, wiederzukommen.</span></h1>
+    <h1 id="h-hero"><span class="ln"><span>Ein guter Besuch.</span></span> <span class="ln g"><span>Ein Grund,</span> <span>wiederzukommen.</span></span></h1>
     <div class="hero-stage">
       <div class="side">
         <p class="lede">Die digitale Stempelkarte für deinen Tresen. Tippe auf das Schild wie dein Kunde: Dein Team bestätigt, der Stempel landet.</p>
