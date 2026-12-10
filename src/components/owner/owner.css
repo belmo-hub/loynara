@@ -454,6 +454,14 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-savebar[data-state="saved"] > .ow-savestate:not(:has(.ow-savestate-detail)) > .ow-savecheck { align-self: center; margin-top: 0; }
 .ow-savebar[data-state="saved"] > .ow-savestate:not(:has(.ow-savestate-detail)) > .ow-savestate-label { flex: none; }
 .ow-savebar-leaving { display: none; position: absolute; left: var(--ow-row-x, auto); top: var(--ow-row-y, auto); }
+/* Settled (phones, where the bar is pinned to the tab bar): after the ring the bar shrinks to „Gespeichert“'s own line.
+   The status holds to the bar's foot, which does not move, so only the bar's top edge slides down. Desktop's bar sits in
+   the page, where a shrink would move the page, so it keeps its height. */
+@media (max-width: 1023px) {
+  .ow-savebar[data-state="saved"] { transition: min-height var(--dur-ui) var(--ease-out); }
+  .ow-savebar[data-settled] { min-height: calc(var(--ow-save-h) + 2 * var(--ow-save-b)) !important; } /* over the held inline height */
+  .ow-savebar[data-settled] > .ow-savestate:not(:has(.ow-savestate-detail)) { top: auto; bottom: var(--ow-save-b); }
+}
 .ow-savestate[data-state="dirty"] { color: var(--color-warning); }
 .ow-savestate[data-state="saving"] { color: var(--color-ink-muted); }
 .ow-savestate[data-state="saved"] { color: var(--color-success); }

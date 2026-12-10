@@ -39,6 +39,9 @@ describe("SaveBar", () => {
     expect(motion).toMatch(/\.ow-savebar-leaving \{ display: flex; pointer-events: none; animation: ow-blur-out var\(--dur-press\) [^;]* forwards; \}/);
     expect(motion).toMatch(/\.ow-savebar\[data-from-save\] \.ow-savecheck::after \{ animation: ow-ring var\(--dur-reward\) [^;]*; \}/);
     expect(css).toContain("to { opacity: 0; transform: scale(1.25); }");
+    // Phones: after the ring the pinned bar settles to the status's line, its foot fixed; desktop keeps the held height.
+    expect(css).toMatch(/@media \(max-width: 1023px\) \{\n  \.ow-savebar\[data-state="saved"\] \{ transition: min-height var\(--dur-ui\) var\(--ease-out\); \}\n  \.ow-savebar\[data-settled\] \{ min-height: calc\(var\(--ow-save-h\) \+ 2 \* var\(--ow-save-b\)\) !important; \}/);
+    expect(readFileSync(join(__dirname, "owner-ui.tsx"), "utf8")).toContain('const settle = window.setTimeout(() => { el.dataset.settled = ""; }, 900);');
     expect(css).not.toMatch(/ow-ring[^;]*infinite/);
     expect(css).toMatch(/\[data-keys\] \.ow-savebar-leaving \{ display: none; \}/);
   });
