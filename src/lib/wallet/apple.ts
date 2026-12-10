@@ -175,6 +175,8 @@ export function applePassJson(pass: WalletPassData, serial: string, config: Appl
         ...(t.rewardList && pass.rewards?.length ? [{ key: "rewards", label: t.rewardList, value: pass.rewards.map(item => `${withUnit(item.cost, pass.programType, pass.locale)} – ${item.title}`).join("\n"), dataDetectorTypes: [] }] : []),
         { key: "programme", label: t.programme, value: pass.programName },
         { key: "location", label: t.location, value: pass.locationName },
+        // The guest's first name, directly above the card number, back only and without a changeMessage (Design, 10 Dec).
+        ...(t.name && pass.firstName ? [{ key: "name", label: t.name, value: pass.firstName, dataDetectorTypes: [] }] : []),
         { key: "card", label: t.card, value: pass.cardLocator },
         ...(pass.lastActivityAt ? [{ key: "updated", label: t.updated, value: pass.lastActivityAt.toISOString(), dateStyle: "PKDateStyleMedium", timeStyle: "PKDateStyleShort" }] : []),
         { key: "note", label: t.note, value: t.noteBody },
