@@ -454,6 +454,12 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-dialog { width: min(100%, 460px); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; overscroll-behavior: contain; background: var(--color-raised); border-radius: var(--radius-xl); padding: var(--space-5); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; gap: var(--space-3); animation: ow-in var(--dur-ui) var(--ease-out); }
 /* A sheet's next mode fades in where the last one was (Design, 22 Nov); a long body scrolls under pinned actions. */
 .ow-dialog-view { animation: ow-fade var(--dur-ui) var(--ease-out) both; }
+/* Leaving (OwnerDialog): the picture of a closed dialog fades with its scrim while the card scales back to .96. */
+.ow-dialog-scrim[data-leaving] { pointer-events: none; animation: ow-leave 160ms linear forwards; }
+.ow-dialog-scrim[data-leaving] > .ow-dialog { animation: ow-out 160ms var(--ease-out) forwards; }
+.ow-dialog-scrim[data-leaving] > .ow-dialog * { animation: none !important; }
+@keyframes ow-leave { to { opacity: 0; } }
+@keyframes ow-out { to { opacity: 0; transform: scale(.96); } }
 .ow-dialog--scroll { overflow-y: hidden; }
 .ow-dialog--scroll > .ow-stack { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 @media (prefers-reduced-motion: reduce) { .ow-dialog-view { animation: none; } }
@@ -604,6 +610,13 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-rewards { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .ow-reward { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); padding: var(--space-3) 0; border-top: 1px solid var(--color-line); flex-wrap: wrap; }
 .ow-reward:first-child { border-top: 0; }
+/* Change blindness (O3, motion map 9 Dec): the row an action just changed is tinted, then fades out within 1.2 s. The
+   global reduced-motion rule ends it at once there. The tint bleeds 8 past the row's edges behind its content, so
+   neither the text nor the rule above moves. Neutral fill, as a selected row: green is the next step only (D-020). */
+.ow-reward[data-changed] { position: relative; isolation: isolate; }
+.ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-fill); opacity: 0; pointer-events: none; animation: ow-changed 1200ms var(--ease-in-out); }
+@keyframes ow-changed { 0%, 35% { opacity: 1; } } /* held, then fades: ease-out alone left it almost gone by 400 ms */
+@media (prefers-reduced-motion: reduce) { .ow-reward[data-changed]::before { animation: none; } } /* not even one frame */
 .ow-reward-head { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; flex: 1 1 260px; }
 .ow-reward-main { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; flex: 1; }
 .ow-reward-main > strong { font-size: var(--text-16); }
@@ -1189,11 +1202,46 @@ div.ow-prog-row:active { transform: none; }
 .ow-qsum .ow-notice--danger { outline: 1px solid transparent; outline-offset: -1px; } /* an edge in forced colours */
 /* Nachricht (ENG-122d, screens 10 and 11): the lock screen on the board's dark green in both themes, the send warning, and
    the step's buttons in the page's flow (the cards below the question have their own save bar, so nothing pins here). */
-.ow-lock { display: grid; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-lg); background: var(--color-board); color: var(--color-on-board); }
-.ow-lock-time { justify-self: center; font: 300 var(--display-num)/1 var(--font-sans); letter-spacing: -.02em; } /* display text: no tabular gap in 9:41; 300 because it draws the phone's lock-screen clock, not our type */
-.ow-lock-note { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-md); background: color-mix(in oklab, var(--color-on-board), transparent 84%); font-size: var(--text-14); overflow-wrap: anywhere; }
+/* The message preview (Design E, 10 Dec): a customer's locked iPhone on the board's green in both themes, cut off at the
+   panel's foot, their Wallet card peeking in under the message. The frame is the stamp's dark ink in both themes. */
+.ow-phone-stage { padding: var(--space-3) var(--space-4) 0; overflow: hidden; background: color-mix(in oklab, var(--color-board), var(--color-bg) 82%); }
+.ow-phone { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--space-1); width: min(100%, 272px); margin-inline: auto; padding: var(--space-3) var(--space-3) 0; border: var(--space-2) solid var(--color-on-stamp); border-bottom: 0; border-radius: calc(var(--radius-xl) * 1.6) calc(var(--radius-xl) * 1.6) 0 0; background: linear-gradient(color-mix(in oklab, var(--color-board), var(--color-on-board) 14%), var(--color-board) 70%); box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-on-board), transparent 86%); color: var(--color-on-board); }
+.ow-phone-island { width: 80px; height: 20px; border-radius: var(--radius-pill); background: var(--color-on-stamp); }
+.owner-app .ow-phone-day { margin-top: var(--space-2); color: color-mix(in oklab, var(--color-on-board), transparent 15%); font-size: var(--text-14); font-weight: var(--weight-label); }
+.ow-lock-time { font: 300 var(--display-num)/1 var(--font-sans); letter-spacing: -.02em; } /* display text: no tabular gap in 9:41; 300 because it draws the phone's lock-screen clock, not our type */
+.ow-lock-note { justify-self: stretch; display: flex; align-items: flex-start; gap: var(--space-3); margin-top: var(--space-1); padding: var(--space-3); border-radius: var(--radius-lg); background: color-mix(in oklab, color-mix(in oklab, var(--color-surface), var(--color-on-board) 10%), transparent 6%); color: var(--color-ink); font-size: var(--text-14); overflow-wrap: anywhere; }
+.ow-lock-note > div { display: grid; grid-template-columns: minmax(0, 1fr); flex: 1; gap: var(--space-1); min-width: 0; }
+.ow-lock-note p { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; }
 .ow-lock-note b { display: flex; justify-content: space-between; gap: var(--space-3); }
-.ow-lock-note b span + span { flex: none; color: var(--color-on-board-muted); font-weight: var(--weight-label); }
+.ow-lock-note b span:first-child { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ow-lock-note b span + span { flex: none; color: var(--color-ink-muted); font-weight: var(--weight-label); }
+/* The field below writes the notification: while the owner types it is ringed in the phone's white and shows a cursor. */
+.ow-q:has(#wm-text:focus) .ow-lock-note { box-shadow: 0 0 0 2px var(--color-on-board); }
+.ow-q:has(#wm-text:focus) .ow-lock-note p::after { content: ""; display: inline-block; width: 2px; height: 1.1em; vertical-align: -.15em; background: currentColor; animation: ow-caret 1s steps(1) infinite; }
+@keyframes ow-caret { 50% { opacity: 0; } }
+.ow-phone-icon { flex: none; display: grid; place-items: center; width: 32px; height: 32px; border-radius: var(--radius-sm); overflow: hidden; }
+.ow-phone-icon img { width: 80%; height: 80%; object-fit: contain; }
+.ow-phone-icon svg { width: 100%; height: 100%; }
+.ow-phone-icon circle { fill: var(--color-stamp); }
+.ow-phone-icon path { fill: none; stroke: var(--color-on-stamp); stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.ow-phone-card { justify-self: stretch; height: 48px; margin-top: var(--space-1); overflow: hidden; }
+.ow-phone-card .ow-pass { zoom: .68; max-width: none; box-shadow: inset 0 1px 0 color-mix(in oklab, var(--color-on-board), transparent 82%); }
+/* Motion (founder, 10 Dec: writing a message should feel pleasant): the phone rises into its panel, the message drops in
+   from the top as iOS shows a banner, then the card slides up into its slot. Focus on the field lifts the notification. */
+@keyframes ow-phone-rise { from { opacity: 0; transform: translateY(24px); } }
+@keyframes ow-note-in { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
+@keyframes ow-card-peek { from { transform: translateY(100%); } }
+.ow-phone { animation: ow-phone-rise var(--dur-reward) var(--ease-drawer) backwards; }
+.ow-lock-note { animation: ow-note-in var(--dur-reward) var(--ease-drawer) 240ms backwards; }
+.ow-phone-card .ow-pass { animation: ow-card-peek var(--dur-reward) var(--ease-drawer) 400ms backwards; }
+.ow-lock-note b span + span { animation: ow-fade var(--dur-ui) var(--ease-out); }
+.ow-lock-note { transition: box-shadow var(--dur-ui) var(--ease-out), transform var(--dur-ui) var(--ease-out); }
+.ow-q:has(#wm-text:focus) .ow-lock-note { transform: translateY(-2px); }
+@media (prefers-reduced-motion: reduce) {
+  .ow-phone, .ow-lock-note, .ow-phone-card .ow-pass, .ow-lock-note b span + span, .ow-q:has(#wm-text:focus) .ow-lock-note p::after { animation: none; }
+  .ow-lock-note { transition: none; }
+  .ow-q:has(#wm-text:focus) .ow-lock-note { transform: none; }
+}
 .ow-qnote { display: flex; align-items: flex-start; gap: var(--space-3); }
 .ow-qnote > svg { flex: none; color: var(--color-warning); }
 .ow-qnote strong { display: block; font-size: var(--text-18); font-weight: var(--weight-strong); }

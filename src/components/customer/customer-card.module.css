@@ -3,7 +3,10 @@
    One centred column at every width (the shell's 440). */
 
 /* „Deine Treuekarte“: the page's own line, 16 above the card (the founder's first picture). */
-.eyebrow { margin: 0; padding-top: var(--space-1); font-size: var(--text-16); line-height: 1.5rem; font-weight: var(--weight-strong); color: var(--color-ink-muted); }
+.eyebrow { margin: 0; padding-top: var(--space-1); font-size: var(--text-16); line-height: 1.5rem; font-weight: var(--weight-strong); color: var(--color-ink-muted); overflow-wrap: anywhere; }
+/* A saved or deleted first name crossfades in (Design, 10 Dec). */
+.greet { animation: fade-in var(--dur-ui) var(--ease-out); }
+@media (prefers-reduced-motion: reduce) { .greet { animation: none; } }
 /* ENG-130 (08): a muted line above the card, once, after the pass is saved in Apple Wallet. */
 .saved { composes: message from "./motion.module.css"; display: flex; align-items: center; gap: var(--space-2); margin: 0; font-size: var(--text-14); font-weight: var(--weight-label); color: var(--color-ink-muted); }
 
@@ -194,6 +197,17 @@ section.ticket { container: ticket / inline-size; }
 .bandSlot[data-arrive] { animation: slot-open var(--dur-ui) var(--ease-out) var(--band-delay, var(--dur-reward)) backwards; }
 .bandSlot[data-arrive] .band { animation: band-in var(--dur-ui) var(--ease-out) var(--band-delay, var(--dur-reward)) backwards; }
 @keyframes slot-open { from { grid-template-rows: 0fr; } }
+/* The first-name ask opens like the band, after it (customer-card.tsx). */
+.askSlot { display: grid; grid-template-rows: 1fr; }
+/* The slot sits in a gapless group: the Reveal's 16 lies inside what folds, without its negative margin, so the ask adds
+   nothing while shut, holding or folded (Design's re-checks, #487). */
+.askSlot.askSlot > * { margin-top: 0; }
+.askSlot > * { min-height: 0; overflow: hidden; }
+/* Shut until the stamp lands, then one rise from the landing (Design's re-check, #487). */
+.askSlot[data-arrive="hold"] { grid-template-rows: 0fr; }
+.askSlot[data-arrive="hold"] > * { opacity: 0; }
+.askSlot[data-arrive="rise"] { animation: slot-open var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
+.askSlot[data-arrive="rise"] > * { animation: band-in var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
 /* Points: a sub-line the booking's words add opens with the band, in its own slot (Design, 20 Nov). */
 .subSlot { display: grid; grid-template-rows: 1fr; animation: slot-open var(--dur-ui) var(--ease-out) backwards; }
 .subSlot > .goalSub { min-height: 0; overflow: hidden; margin: 0; padding-top: var(--space-1); }
@@ -205,7 +219,7 @@ section.ticket { container: ticket / inline-size; }
 @keyframes pill-rise { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) {
   .pill { --pill-shift: 0px; }
-  .pillCheck, .pillCheck path, .pillChip, .bandSlot[data-arrive], .bandSlot[data-arrive] .band, .subSlot { animation: none; }
+  .pillCheck, .pillCheck path, .pillChip, .bandSlot[data-arrive], .bandSlot[data-arrive] .band, .subSlot, .askSlot[data-arrive="rise"], .askSlot[data-arrive="rise"] > * { animation: none; }
 }
 
 /* The placeholder's groups are the page's own (.lead, .rest), so its wrapper takes no box. Its blocks fade in, so

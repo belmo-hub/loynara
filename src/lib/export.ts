@@ -54,7 +54,7 @@ export async function getMerchantExport(actorUserId: string) {
       tx.select().from(programs).where(eq(programs.tenantId, tenantId)).limit(MAX_ROWS + 1),
       tx.select().from(rewards).where(eq(rewards.tenantId, tenantId)).limit(MAX_ROWS + 1),
       tx.select().from(rewardVersions).where(eq(rewardVersions.tenantId, tenantId)).limit(MAX_ROWS + 1),
-      tx.select({ id: memberships.id, cardLocator: memberships.cardLocator, programId: memberships.programId, balance: memberships.balance, createdAt: memberships.createdAt, closedAt: memberships.closedAt }).from(memberships).where(eq(memberships.tenantId, tenantId)).limit(MAX_ROWS + 1),
+      tx.select({ id: memberships.id, cardLocator: memberships.cardLocator, firstName: memberships.firstName, programId: memberships.programId, balance: memberships.balance, createdAt: memberships.createdAt, closedAt: memberships.closedAt }).from(memberships).where(eq(memberships.tenantId, tenantId)).limit(MAX_ROWS + 1),
       tx.select().from(ledgerEntries).where(eq(ledgerEntries.tenantId, tenantId)).limit(MAX_ROWS + 1),
       tx.select().from(redemptions).where(eq(redemptions.tenantId, tenantId)).limit(MAX_ROWS + 1),
       tx.select().from(consentEvents).where(eq(consentEvents.tenantId, tenantId)).limit(MAX_ROWS + 1),
@@ -194,7 +194,7 @@ export async function getCustomerExport(cardToken: string) {
   // Membership balance and exported activity must come from one committed
   // snapshot, including when an award/redeem completes between these reads.
   return db.transaction(async (tx) => {
-    const [card] = await tx.select({ id: memberships.id, cardLocator: memberships.cardLocator, tenantId: memberships.tenantId, programId: memberships.programId, balance: memberships.balance, createdAt: memberships.createdAt }).from(memberships).where(and(eq(memberships.cardToken, cardToken), isNull(memberships.closedAt)));
+    const [card] = await tx.select({ id: memberships.id, cardLocator: memberships.cardLocator, firstName: memberships.firstName, tenantId: memberships.tenantId, programId: memberships.programId, balance: memberships.balance, createdAt: memberships.createdAt }).from(memberships).where(and(eq(memberships.cardToken, cardToken), isNull(memberships.closedAt)));
     if (!card) throw new DomainError("NOT_FOUND", "Diese Karte haben wir nicht gefunden.");
     const [[program], entries, redemptionRows, consentRows, walletConsentRows, [birthday], [names], appointmentRows] = await Promise.all([
       tx.select().from(programs).where(and(eq(programs.id, card.programId), eq(programs.tenantId, card.tenantId))),
@@ -213,6 +213,6 @@ export async function getCustomerExport(cardToken: string) {
     ]);
     // The rule in force (ENG-100), not a change still waiting for its date.
     const { name, type, rulesText } = await programInForce(tx, program);
-    return { formatVersion: 1, exportedAt: new Date().toISOString(), scope: "card-activity-with-booking-contact-details", membership: { id: card.id, cardLocator: formatCardLocator(card.cardLocator), balance: card.balance, createdAt: card.createdAt }, program: { name, type, rulesText }, ledger: checked(entries, "Card ledger"), redemptions: checked(redemptionRows, "Card redemptions"), consentEvents: checked(consentRows, "Card consent events"), walletMessageConsents: checked(walletConsentRows, "Card Wallet message consents"), consentTexts: [...new Set(walletConsentRows.map(row => row.textVersion))].map(version => ({ version, text: consentWording(version, names.shop, names.location) })), birthday: birthday ?? null, appointments: checked(appointmentRows, "Card appointments") };
+    return { formatVersion: 1, exportedAt: new Date().toISOString(), scope: "card-activity-with-booking-contact-details", membership: { id: card.id, cardLocator: formatCardLocator(card.cardLocator), firstName: card.firstName, balance: card.balance, createdAt: card.createdAt }, program: { name, type, rulesText }, ledger: checked(entries, "Card ledger"), redemptions: checked(redemptionRows, "Card redemptions"), consentEvents: checked(consentRows, "Card consent events"), walletMessageConsents: checked(walletConsentRows, "Card Wallet message consents"), consentTexts: [...new Set(walletConsentRows.map(row => row.textVersion))].map(version => ({ version, text: consentWording(version, names.shop, names.location) })), birthday: birthday ?? null, appointments: checked(appointmentRows, "Card appointments") };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
