@@ -120,6 +120,7 @@ async function seedEveryTable(ids: { tenantId: string; programId: string; locati
   await q("INSERT INTO campaign_attempts (tenant_id, recipient_id, outbox_job_id, attempt, status) VALUES ($1, $2, $3, 1, 'complete')", [ids.tenantId, recipient, ids.job]);
   await q("INSERT INTO campaign_daily_usage (tenant_id, day) VALUES ($1, '2026-11-02')", [ids.tenantId]);
   await q("INSERT INTO card_birthdays (membership_id, tenant_id, day, month) VALUES ($1, $2, 14, 3)", [ids.cardId, ids.tenantId]);
+  await q("UPDATE memberships SET first_name = 'Sara' WHERE id = $1 AND tenant_id = $2", [ids.cardId, ids.tenantId]);
   await q("INSERT INTO consent_events (tenant_id, membership_id, channel, purpose, granted, notice_version, source) VALUES ($1, $2, 'email', 'marketing', true, 'synthetic-v1', 'card')", [ids.tenantId, ids.cardId]);
   await q("INSERT INTO contact_verification_challenges (tenant_id, membership_id, email, token_hash, expires_at) VALUES ($1, $2, $3, $4, now() + interval '1 day')", [ids.tenantId, ids.cardId, `pending-${randomUUID()}@example.test`, `synthetic-${randomUUID()}`]);
   await q("INSERT INTO free_month_reminders (tenant_id, free_until) VALUES ($1, '2026-12-10T00:00:00Z')", [ids.tenantId]);

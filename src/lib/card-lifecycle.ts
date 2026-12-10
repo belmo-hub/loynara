@@ -12,8 +12,8 @@ export function validCardToken(token: string) {
 }
 
 /**
- * Close a bearer card under its membership row lock. This removes contact and
- * recovery details and retires both bearer and checkout identifiers. The
+ * Close a bearer card under its membership row lock. This removes the first name, contact
+ * and recovery details and retires both bearer and checkout identifiers. The
  * pseudonymous membership, consent history, redemptions and append-only ledger
  * remain until the operator has an approved retention schedule.
  */
@@ -57,6 +57,7 @@ export async function closeCard(cardToken: string): Promise<{ closed: true; rete
     await tx.update(memberships).set({
       scanCode: `retired_sc_${randomBytes(24).toString("base64url")}`,
       cardToken: `retired_card_${randomBytes(32).toString("base64url")}`,
+      firstName: null,
       closedAt: new Date(),
     }).where(and(eq(memberships.tenantId, member.tenantId), eq(memberships.id, member.id)));
     return { closed: true as const, retention: "pseudonymous-ledger-and-consent-pending-policy" as const };
