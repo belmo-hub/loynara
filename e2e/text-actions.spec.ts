@@ -32,7 +32,7 @@ const textActionFaults = (page: Page) => page.evaluate(() => {
   const kasse = location.pathname.startsWith("/cashier");
   // Design's after keeps the day view's blocked-customers link under the page head.
   const FLOATING = ["Gesperrt: 1 Kunde"];
-  const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview], [class*=Preview], .ow-cardline";
+  const SKIP = ".ow-brand, .ow-topbar-brand, nav, [role=tablist], [role=radiogroup], [role=group], .legal-links, footer, [popover], .ow-stepper, .ow-seg, .ow-days, [aria-hidden=true], [class*=preview]:not([class*=cashier-preview]), [class*=Preview], .ow-cardline";
   for (const el of document.querySelectorAll<HTMLElement>("a[href], button, summary")) {
     const box = el.getBoundingClientRect(), style = getComputedStyle(el);
     const label = (el.innerText || "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -100,7 +100,7 @@ const backLinks = (page: Page) => page.evaluate(() => [...document.querySelector
 
 const views = [{ width: 390, height: 844 }, { width: 1280, height: 800 }] as const;
 const schemes = ["light", "dark"] as const;
-let shop: { owner: string; slug: string; reward: string; day: string };
+let shop: { owner: string; slug: string; reward: string; day: string; number: string };
 
 test.beforeAll(async ({ baseURL }) => {
   await resetPeerLimits();
@@ -126,7 +126,7 @@ test.beforeAll(async ({ baseURL }) => {
   const { programId } = await (await owner.get("/api/me")).json() as { programId: string };
   expect((await owner.post("/api/merchant/program/extras", { data: { programId, cardNews: "Ab Montag neue Öffnungszeiten." } })).status()).toBe(200);
   const [{ id: reward }] = (await pool.query("SELECT r.id FROM rewards r JOIN programs p ON p.id = r.program_id WHERE p.slug = $1 LIMIT 1", [programSlug])).rows;
-  shop = { owner: JSON.stringify(await owner.storageState()), slug: programSlug, reward, day };
+  shop = { owner: JSON.stringify(await owner.storageState()), slug: programSlug, reward, day, number };
   await owner.dispose(); await guest.dispose();
 });
 
@@ -338,6 +338,11 @@ for (const view of views) for (const scheme of schemes) {
     await page.goto("/cashier");
     await expect(page.getByRole("button", { name: /Prüfen|Kamera öffnen/ }).first()).toBeVisible();
     await check(page, "Kasse", view);
+    // A typed number shows the found card: „Andere Nummer“ under „Karte öffnen“ keeps its target off the button.
+    await page.getByLabel("Kartennummer oder Kartencode").fill(shop.number);
+    await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Karte öffnen", exact: true })).toBeVisible();
+    await check(page, "Kasse, Karte gefunden", view);
     await context.close();
   });
 }
