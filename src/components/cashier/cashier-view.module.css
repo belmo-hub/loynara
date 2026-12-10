@@ -42,6 +42,8 @@
 .panel { position: relative; display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-xl); }
 .ready, .stack { display: grid; gap: var(--space-3); }
 .stack > :global(button):last-child:not(:first-child) { justify-self: start; }
+/* „Andere Nummer“'s 56 target reaches 18 above its 20 line: the gap holds that, so it never runs into „Karte öffnen“. */
+.previewActions { gap: calc((var(--target-cashier) - 1.25rem) / 2); }
 .eyebrow { color: var(--color-ink-muted); font-size: var(--text-14); font-weight: var(--weight-label); }
 .locator { margin: 0; font: var(--weight-heavy) var(--text-28)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 /* A guest's first name in the locator's place wraps, at most two lines (Design's FIX 2, #487); the number under it
