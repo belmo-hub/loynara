@@ -74,7 +74,9 @@ export function CardScreen({ id, seed: given, back, onMember }: { id: string; se
   const canAct = member.locationId === me.locationId && !member.closedAt;
   const openStep = (next: string) => { y.current = window.scrollY; setNotice(""); setGrow(false); open(next); };
   const done = (text: string) => { setNotice(text); setOlder(null); reload(); y.current = 0; };
-  const stepBackTo = { label: member.cardLocator, onClick: stepBack };
+  // A guest's first name names the card, as at the Kasse; the card number stays in the facts (10 Dec).
+  const cardTitle = member.firstName || member.cardLocator;
+  const stepBackTo = { label: cardTitle, onClick: stepBack };
   const correcting = step?.startsWith("correct:") ? timeline.find(entry => entry.id === step.slice(8)) : undefined;
   if (canAct && step === "reissue") return <div ref={box}><ReissueStep membershipId={member.id} cardLocator={member.cardLocator} back={stepBackTo} onIssued={() => done("Karte neu ausgestellt. Der alte Link ist ungültig.")} /></div>;
   if (canAct && correcting && correctable(correcting)) return <div ref={box}><CorrectionStep entry={correcting} kind={kind} locationId={me.locationId} balance={member.balance} back={stepBackTo}
@@ -98,6 +100,7 @@ export function CardScreen({ id, seed: given, back, onMember }: { id: string; se
     return list;
   }, []);
   const details: Array<[string, string | number]> = !detail ? [] : [
+    ...member.firstName ? [["Kartennummer", member.cardLocator] as [string, string]] : [],
     ["Prämienstatus", eligibilityLabel(member.eligibility)],
     ...detail.eligibleRewards.length > 0 ? [["Jetzt einlösbar", detail.eligibleRewards.map(reward => `${reward.title} · ${withUnit(reward.cost, kind)}`).join(", ")] as [string, string]] : [],
     ["Erste Buchung", when(member.firstQualifyingAt, zone)],
@@ -109,7 +112,7 @@ export function CardScreen({ id, seed: given, back, onMember }: { id: string; se
 
   return (
     <div ref={box} className="ow-page">
-      <Head back={back} title={member.cardLocator} closed={Boolean(member.closedAt)} />
+      <Head back={back} title={cardTitle} closed={Boolean(member.closedAt)} />
       {notice && <Notice tone="ok" role="status">{notice}</Notice>}
       <div className={s.layout} aria-busy={!detail || undefined}>
         {mixTarget && programData

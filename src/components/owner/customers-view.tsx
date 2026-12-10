@@ -374,9 +374,9 @@ function CardList({ filters, fresh, title, count, lead, controls }: { filters: F
           }}>
             {cardLead(member, target, dearest)}
             <span className="ow-prog-main">
-              <span className="ow-prog-text"><strong>{member.cardLocator}{member.closedAt ? <MixChip>Geschlossen</MixChip>
+              <span className="ow-prog-text"><strong>{member.firstName || member.cardLocator}{member.closedAt ? <MixChip>Geschlossen</MixChip>
                 : ours && member.balance >= cheapest && <MixChip warm><Gift size={16} aria-hidden="true" />Prämie verdient</MixChip>}</strong>
-                <small>{member.lastQualifyingAt ? `Letzte Buchung ${germanDate(member.lastQualifyingAt, "feed", { timeZone: zone })}` : "Noch nie an der Kasse"}{multi && allLocations ? ` · ${member.locationName}` : ""}</small></span>
+                <small>{member.firstName ? `${member.cardLocator} · ` : ""}{member.lastQualifyingAt ? `Letzte Buchung ${germanDate(member.lastQualifyingAt, "feed", { timeZone: zone })}` : "Noch nie an der Kasse"}{multi && allLocations ? ` · ${member.locationName}` : ""}</small></span>
               {member.programType === "points" ? <span className="ow-prog-value" data-pair="">{member.balance}<small> {unitWord(member.balance, "points")}</small></span>
                 : member.qualifyingCheckouts > 0 && <span className={cx("ow-prog-value", styles.bookings)} data-off="">{bookingsText(member.qualifyingCheckouts)}</span>}
             </span>
