@@ -34,9 +34,9 @@ const shopWithoutBooking = shopOnOlderFassung;
 const bookingRows = async (tenantId: string) => (await pool.query("SELECT count(*)::int AS n FROM owner_acceptances WHERE tenant_id = $1 AND path = 'booking'", [tenantId])).rows[0].n;
 
 // The dialog's wording of Legal § 7 is version 2026-11-25; a new wording takes a new date here and in booking-avv.ts.
-it("the acceptance text version is the one for Legal § 7's wording", () => expect(BOOKING_AVV_ACCEPTANCE_TEXT_VERSION).toBe("2026-12-10"));
+it("the acceptance text version is the one for Legal § 7's wording", () => expect(BOOKING_AVV_ACCEPTANCE_TEXT_VERSION).toBe("2026-12-11"));
 // A-H2: the paper shop's wording (Legal, 7 Dec); a new wording, or the ship date, takes a new date here and in booking-avv.ts.
-it("the addendum text version is the one for Legal's paper-shop wording", () => expect(BOOKING_ADDENDUM_TEXT_VERSION).toBe("2026-12-10"));
+it("the addendum text version is the one for Legal's paper-shop wording", () => expect(BOOKING_ADDENDUM_TEXT_VERSION).toBe("2026-12-11"));
 
 it("a shop on the older Fassungen (the real case) can accept: one booking row, and /api/me then says when (Reviewer W1)", async () => {
   const shop = await shopOnOlderFassung();
@@ -94,7 +94,7 @@ it("the owner accepts once: one append-only row with both Fassungen (terms and A
   expect(answer).toEqual({ acceptedAt: expect.any(String), terms: OWNER_TERMS.version, avv: OWNER_AVV.version });
   expect(await acceptedAt(shop.ownerCookie)).toBe(answer.acceptedAt);
   expect(await rows(shop.scope.tenantId)).toEqual([{ user_id: shop.owner.userId, tenant_id: shop.scope.tenantId, path: "booking", terms_version: OWNER_TERMS.version,
-    avv_version: OWNER_AVV.version, privacy_version: OWNER_PRIVACY_NOTICE.version, text_version: "2026-12-10", accepted_at: expect.any(Date) }]);
+    avv_version: OWNER_AVV.version, privacy_version: OWNER_PRIVACY_NOTICE.version, text_version: "2026-12-11", accepted_at: expect.any(Date) }]);
   expect((await toggle()).status).toBe(200);
 
   // A second tap, or two at once, adds nothing.
