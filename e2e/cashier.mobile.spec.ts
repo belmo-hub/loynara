@@ -607,6 +607,42 @@ test.describe("cashier on phones", () => {
     await expect(page.getByRole("region", { name: "Offline-Vergaben" })).toHaveCount(0);
   });
 
+  test("at 320 and 344 px the card number keeps one line beside a two-digit balance, inside the card at 100 and 200 % text (C-M4)", async ({ page }) => {
+    await signIn(page);
+    const origin = new URL(test.info().project.use.baseURL!).origin;
+    const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
+    const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
+    // The widest cases Design found: a wide number and „12 von 15“ (the real card has 0 and the demo's goal).
+    let shown = "K-WWMWMW";
+    await page.route("**/api/cashier/lookup**", async route => {
+      const answer = await (await route.fetch()).json() as { balance: number; cardLocator: string; rewards: Array<{ cost: number }> };
+      await route.fulfill({ json: { ...answer, balance: 12, cardLocator: shown, rewards: answer.rewards.map(reward => ({ ...reward, cost: 15 })) } });
+    });
+    const measure = () => page.locator(".card-result-head").first().evaluate(card => {
+      // Against the card itself (the mix-card section and its 20 px padding), not the wrapper around it (Design, #450).
+      const top = card.querySelector("[class*=top]")!, [mark, id, balance] = top.children, section = top.closest("section")!, style = getComputedStyle(section);
+      const name = id.querySelector("b")!, r = (el: Element) => el.getBoundingClientRect(), box = r(section);
+      const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+      return { nameLines: Math.round(r(name).height / parseFloat(getComputedStyle(name).lineHeight)), apart: r(id).right <= r(balance).left,
+        inside: [id, balance].every(el => r(el).right <= right + 0.5) && section.scrollWidth <= section.clientWidth, mark: getComputedStyle(mark).display !== "none" };
+    });
+    // K-WWWWWW at 320/200 % only fits because large text lets the number break.
+    const cases = [...[320, 344, 375].flatMap(width => [100, 200].map(percent => ({ width, percent, locator: "K-WWMWMW" }))), { width: 320, percent: 200, locator: "K-WWWWWW" }];
+    for (const { width, percent, locator } of cases) {
+      shown = locator;
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto("/cashier");
+      if (percent === 200) await page.evaluate(() => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "html { font-size: 200% !important } * { hyphens: manual !important }" })));
+      await page.getByLabel("Kartennummer oder Kartencode").fill(code);
+      await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+      await expect(page.locator(".card-result-head").first()).toContainText(locator);
+      const head = await measure(), at = `${locator} ${width}/${percent}`;
+      expect(head.inside, `${at} ${JSON.stringify(head)}`).toBe(true);
+      // The shop tile is decorative: it steps aside on the narrow phones and stays from 375 (Design, #450).
+      if (percent === 100) expect({ nameLines: head.nameLines, apart: head.apart, mark: head.mark }, at).toEqual({ nameLines: 1, apart: true, mark: width >= 375 });
+    }
+  });
+
   test("with reduced motion the booking confirmation does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);

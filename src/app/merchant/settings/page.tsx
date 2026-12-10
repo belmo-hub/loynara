@@ -41,8 +41,8 @@ export default function MerchantSettingsPage() {
         </Rows>
         {sender}
         <Rows title="E-Mail"><WeeklyReport key="weekly" /></Rows>
-        {/* Legal § 6: only shops that signed up online accept in the app; a paper-contract shop gets an addendum. */}
-        {me.bookingContractsAcceptedAt !== undefined && <BookingAvvRows acceptedAt={me.bookingContractsAcceptedAt} fassung={me.bookingContractsFassung ?? null} />}
+        {/* Owners only; a paper-contract shop accepts the same Fassungen as an addendum (A-H2). */}
+        {me.bookingContractsAcceptedAt !== undefined && <BookingAvvRows acceptedAt={me.bookingContractsAcceptedAt} fassung={me.bookingContractsFassung ?? null} addendum={me.bookingContractsAddendum ?? false} />}
       </div>
       {preview && <aside className="ow-split-aside">{preview}</aside>}
       </div>

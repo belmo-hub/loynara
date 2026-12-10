@@ -6,6 +6,7 @@ import { billingHandoffs, billingInvoices, billingLocationPlans, bookingSettings
 import { DomainError } from "./loyalty";
 import { checkoutOpen, planCharge, PLANS, stripeEnabled, vatNote } from "./stripe-config";
 import { NO_FREE_MONTH_TERMS } from "./owner-contract";
+import { paymentOpen } from "@/components/owner/billing-copy";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const GRACE_MS = 7 * 86_400_000;
@@ -96,6 +97,16 @@ export const checkoutFirstSql = (tenantId: SQLWrapper | string) =>
 export async function checkoutFirst(tx: Transaction | typeof db, tenantId: string) {
   const { rows: [row] } = await tx.execute<{ first: boolean }>(sql`select ${checkoutFirstSql(tenantId)} as first`);
   return row.first === true;
+}
+
+/**
+ * A-M4 (CTO, 6 Dec): whether Übersicht's payment notice shows, carried on /api/me so Übersicht spends none of Abrechnung's
+ * read budget. One indexed read, no Stripe call, by Abrechnung's own rule: reconciling only moves the local test states,
+ * so the stored status is the one Abrechnung shows.
+ */
+export async function paymentIssue(tx: Transaction | typeof db, tenantId: string) {
+  const [row] = await tx.select({ status: subscriptions.status }).from(subscriptions).where(eq(subscriptions.tenantId, tenantId));
+  return row ? paymentOpen({ liveBilling: stripeEnabled(), status: row.status }) : false;
 }
 
 /**

@@ -35,6 +35,9 @@ export function activeHappyHour(windows: HappyHourWindow[], at: Date, timeZone: 
   return windows.find(w => w.days.includes(day) && now >= minutes(w.start) && now < minutes(w.end)) ?? null;
 }
 
+/** A window's end as a guest reads it: „24:00“ is „Mitternacht“. */
+export const happyHourEnd = (end: string) => end === "24:00" ? "Mitternacht" : end;
+
 const DAY_NAMES = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 
 /** „Mo–Fr 14:00–17:00“: the window's own heading on the Happy Hour page (Design, 6 Nov). */

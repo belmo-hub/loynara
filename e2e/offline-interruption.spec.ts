@@ -243,7 +243,7 @@ test("an automatic sync's refusal never replaces „Schon gebucht“ on a card b
     const refused = f.page.waitForResponse(r => new URL(r.url()).pathname === "/api/cashier/offline/sync");
     await open();
     await refused;
-    await expect(f.page.getByText("Abgelehnt:", { exact: false })).toBeVisible(); // the refusal shows in the panel
+    await expect(f.page.getByText("Abgelehnt:", { exact: false })).toHaveCount(2); // both refusals show in the panel
     await expect(f.page.locator(".cashier-status strong")).toHaveText("Schon gebucht");
     await expect(f.page.locator(".cashier-status")).toContainText("Achtung: Auf dieser Karte wurde vor");
     // The refused row says it does not count and opens its card for an online booking (C-M5).

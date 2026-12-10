@@ -10,6 +10,7 @@
 .id { display: grid; min-width: 0; }
 .id b { font-weight: var(--weight-strong); line-height: 1.375rem; hyphens: auto; overflow-wrap: anywhere; } /* a long shop name hyphenates under large text, and breaks where German cannot be hyphenated (Linux Chrome) */
 .id span { font-size: var(--text-14); line-height: 1.25rem; color: var(--on-card); }
+.id .code { font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; letter-spacing: .02em; } /* the card number under a guest's first name (Kasse, 10 Dec) */
 .n { display: grid; flex: none; margin-left: auto; text-align: right; }
 .n b { font-size: var(--text-28); line-height: 1.875rem; font-weight: var(--weight-heavy); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* A real space before „von 8“ so it is read as „5 von 8“; the margin takes the space's width (Manrope: .2em) back. */
@@ -53,6 +54,18 @@
 .kasse .stamp { --st: 76%; }
 .kasse .id b { font-size: var(--text-18); line-height: 1.625rem; font-weight: var(--weight-heavy); hyphens: manual; overflow-wrap: break-word; } /* a card number never hyphenates, nor breaks inside while it fits a line */
 .kasse .n b { font-size: var(--display-tile); line-height: 2.75rem; }
+/* Narrow phones (320, 344): the card number keeps one line beside the balance, whose label wraps under the figure; the
+   line under the number may wrap (audit C-M4; Design keeps the balance beside the number at 100 %). Below 280 px of card
+   the decorative shop tile steps aside, so a two-digit balance still fits beside the widest number (Design, #450). */
+.kasse .id { min-width: min-content; }
+.kasse .id b { white-space: nowrap; }
+.kasse .n { flex-shrink: 4; min-width: min-content; }
+/* A guest's first name over the number (10 Dec): the name wraps, at most two lines, and the number under it keeps the
+   no-break instead (Design's FIX 1 and 2, #487). The screen-reader heading carries the full name. */
+.kasse .id:has(.code) { min-width: 0; }
+.kasse .id:has(.code) b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.kasse .id .code { white-space: nowrap; }
+@container (max-width: 280px) { .kasse .mark { display: none; } }
 .kasse .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* Under large text only (the card is narrower than 15 of its own em; at 100 % even a 320 phone is wider): the balance goes
    under the number, still on the right, and may shrink to the card; the note goes under „Andere Karte“, starting at the
@@ -60,6 +73,8 @@
 @container (max-width: 15em) {
   .kasse .top, .kasse .foot { flex-wrap: wrap; }
   .kasse .n { flex-shrink: 1; min-width: 0; }
+  .kasse .id { min-width: 0; } /* large text: a number wider than the card may break rather than leave it */
+  .kasse .id b { white-space: normal; }
   .kasse .foot > p { flex: 1 1 8rem; text-align: start; }
 }
 
