@@ -198,11 +198,10 @@ section.ticket { container: ticket / inline-size; }
 .bandSlot[data-arrive] .band { animation: band-in var(--dur-ui) var(--ease-out) var(--band-delay, var(--dur-reward)) backwards; }
 @keyframes slot-open { from { grid-template-rows: 0fr; } }
 /* The first-name ask opens like the band, after it (customer-card.tsx). */
-.askSlot { display: grid; grid-template-rows: 1fr; margin-top: calc(-1 * var(--space-4)); }
-/* The slot cancels its own page gap; the Reveal's 16 sits inside what folds, so a close ends at 16 with no step, and the
-   empty slot can leave the flow without moving anything (Design's re-checks, #487). */
+.askSlot { display: grid; grid-template-rows: 1fr; }
+/* The slot sits in a gapless group: the Reveal's 16 lies inside what folds, without its negative margin, so the ask adds
+   nothing while shut, holding or folded (Design's re-checks, #487). */
 .askSlot.askSlot > * { margin-top: 0; }
-.askSlot:empty { display: none; }
 .askSlot > * { min-height: 0; overflow: hidden; }
 /* Shut until the stamp lands, then one rise from the landing (Design's re-check, #487). */
 .askSlot[data-arrive="hold"] { grid-template-rows: 0fr; }

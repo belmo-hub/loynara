@@ -200,10 +200,11 @@ export function CustomerCard(props: CustomerCardProps) {
           foot={<Goal t={t} number={number} programType={programType} balance={told} selected={toldSelected} readyCount={toldReady} nextGoal={toldNext} opening={Boolean(opening)} />} />
         {/* A reward this booking made ready: the slot opens together with the band, after the stamps have landed. */}
         {readyCount > 0 ? <div className={styles.bandSlot} data-arrive={bandArrives || undefined} style={bandDelay}><div><p className={styles.band}><span className={styles.bandIcon}><Gift size={22} aria-hidden="true" /></span><span><b>{t.readyTitle}</b><small>{t.readyText}</small></span></p></div></div> : null}
+        {/* The ask rides in the gapless groups, so a shut, holding or folded ask adds no page gap (Design, #487). */}
+        {askArrives ? ask : null}
       </div>
 
-      {askArrives ? ask : null}
-
+      <div className={styles.cardGroup}>
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
         {cardLocator ? <p className={`customer-card-number ${styles.locator}`}><span>{t.cardNumber}</span><strong translate="no">{cardLocator}</strong><small>{toldReady > 0 ? t.showToRedeem : t.cardNumberHint}</small></p> : null}
@@ -214,6 +215,7 @@ export function CustomerCard(props: CustomerCardProps) {
         </div> : null}
       </section>
       {askArrives ? null : ask}
+      </div>
 
       {wallets.length ? <Wallet {...props} t={t} buttons={wallets} /> : null}
       {props.booking}
