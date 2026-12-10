@@ -21,7 +21,9 @@ export const GERMAN_SERVER_TEXT = new Set(["ACCOUNT_SWITCH_REQUIRED", "ADDRESS_R
   // The e-mail consent box's text changed while the card was open (ENG-165).
   "CONSENT_TEXT_CHANGED",
   // German in the programme settings; contact verification sends it in English, but that page shows its own state instead.
-  "INVALID_CHALLENGE"]);
+  "INVALID_CHALLENGE",
+  // The guest's first name (lib/guest-name): letters only, at most 40.
+  "INVALID_NAME"]);
 
 // The pick-time check's own line, before anything reaches the server.
 export const LOGO_INVALID = "Dieses Bild können wir nicht verwenden. Wähle ein PNG, JPG oder WebP bis 2 MB.";
@@ -177,6 +179,8 @@ export type EndedAccountResponse = { userId: string; tenantId: string; publicBas
 export type PublicProgram = {
   /** A confirmed programme end (YYYY-MM-DD). */
   endsOn?: string;
+  /** End (HH:MM, shop time) of a Happy Hour running now; points by purchase only. */
+  happyHourUntil?: string;
   businessName: string;
   locationName: string;
   programName: string;
@@ -224,6 +228,8 @@ export type CardResponse = {
   stampMoment?: { referralDue: boolean; referralNew: boolean; referral?: ReferralShare };
   /** Demo environment only (Legal, 9 Nov): „Demo von Loynara für …“ at the top of the card. */
   demoNotice?: string;
+  /** The optional first name (10 Dec); absent while the shop's names are off. `ask`: the one-time question is due; `text`: Legal's line under the field. */
+  name?: { firstName: string | null; ask: boolean; text: string };
   /** The shop's IANA zone: the card's days and times are the shop's (time-zone rule, 22 Nov). */
   timeZone?: string;
   scanCode: string;
