@@ -8,8 +8,8 @@
  *              verification passed (card locator, owner/manager reissue keeping membership/balance/history/locator, corrections).
  * bookingLive: flip to true only after Loynara Termin (online booking, reminders, no-show handling) is deployed to production.
  *              While false, the Termin + Treue plan, the "Für Salons" link and the /fuer-salons/ page do not exist in the build.
- *              Also only once the Vertragsbedingungen Fassung with Termin + Treue (§ 1 (6), § 3 (1) at 69 €, ENG-339) is live:
- *              /vertragsbedingungen and /register must name 69 € before the site sells it (Design and Legal, 24 Nov).
+ *              Also only once the Vertragsbedingungen Fassung with Termin + Treue (§ 1 (6), § 3 (1) at 59 €, ENG-339) is live:
+ *              /vertragsbedingungen and /register must name 59 € before the site sells it (Design and Legal, 24 Nov).
  */
 export interface Gates { nfcAccepted: boolean; rcDeployed: boolean; bookingLive: boolean }
 export const RELEASED_GATES: Gates = { nfcAccepted: true, rcDeployed: true, bookingLive: false };
@@ -83,10 +83,17 @@ export const RECOVERY_COPY = GATES.rcDeployed ? RECOVERY.rc : RECOVERY.live;
 
 /** Termin + Treue claims (docs/booking-design.md). Only what the booking slice does; out-of-scope items are listed as not included. */
 export const TERMIN_COPY = {
-  // Founder Q-115 (23 Nov): 69 € per month and location; loyalty alone stays 49 €.
-  amount: 69,
-  planNote: 'Alles aus dem 49‑€‑Paket, dazu Online-Termine.',
+  // Founder, 9 Dec: 59 € per month or 449 € per year and location; loyalty alone is 39 € or 299 €.
+  amount: 59,
+  year: 449,
+  planNote: 'Alles aus dem 39‑€‑Paket, dazu Online-Termine.',
   included: ['Online-Termine direkt von der Kundenkarte', 'Erinnerung einen Tag und zwei Stunden vorher', 'Umgang mit Nichterscheinen', 'Erinnerung zum nächsten Termin, je Leistung', 'Deine Kundenliste gehört dir: CSV-Export'],
   fine: 'Push-Erinnerungen kommen an, wenn deine Kundschaft Mitteilungen erlaubt; auf dem iPhone nur, wenn die Karte auf dem Home-Bildschirm liegt. Zahlung oder Anzahlung online gehören nicht dazu.',
   notIncluded: 'Keine Online-Zahlung und keine Anzahlung, keine Warteliste, keine Gruppenkurse, kein Abgleich mit Google Kalender, Treatwell oder Fresha, keine SMS und kein WhatsApp, keine Serientermine.',
 } as const;
+
+/** Legal, 10 Dec (founder Q-132: renewal option A, plate sold and required). A yearly price never stands without its term,
+ *  and the plate charge stands beside every price (§ 5a UWG); the VAT line stays true in every BILLING_VAT_MODE. */
+export const YEARLY_TERM = { head: 'Ein Jahr Laufzeit, im Voraus bezahlt.', text: 'Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst. Wir erinnern dich vier Wochen vorher.' };
+export const PLATE_TEXT = 'zzgl. 30\u00a0€ einmalig für das NFC\u2011Schild mit QR-Code';
+export const VAT_LINE = 'Alle Preise netto. Umsatzsteuer kommt hinzu, falls sie anfällt.';

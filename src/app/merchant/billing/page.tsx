@@ -110,7 +110,7 @@ function LiveBilling({ o, head }: { o: Overview; head: ReactNode }) {
       {head}
       {error && <ErrorNotice message={error} />}
       {paymentOpen(o) && <PaymentNotice />}
-      {/* 49 € je Standort, 69 € mit Termin + Treue (Vertragsbedingungen § 3 (1)); no charge only for a non-euro shop. */}
+      {/* 39 € je Standort, 59 € mit Termin + Treue (Vertragsbedingungen § 3 (1)); no charge only for a non-euro shop. */}
       {o.charge &&
         <NumberCard label="Monatlich" value={money(o.charge.totalMinor, o.currency)}>
           <p className="ow-board-sub">{perMonth(o.charge.quantity, o.charge.totalMinor, o.currency)}</p>

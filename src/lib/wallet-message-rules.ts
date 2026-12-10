@@ -83,6 +83,18 @@ export function germanWhen(date: Date, timeZone: string) {
   return `${day}, ${new Intl.DateTimeFormat("de-DE", { hour: "numeric", minute: "2-digit", hourCycle: "h23", timeZone }).format(date)} Uhr`;
 }
 
+/** The message preview's lock screen at the shop's local time: „Mittwoch, 10. Dezember“ over „9:41“, and whether that is
+ *  inside quiet hours (the same window promotion-policy's quietHoursDeferral holds the send to on the server). */
+export function lockScreenTime(date: Date, timeZone: string) {
+  const time = new Intl.DateTimeFormat("de-DE", { hour: "numeric", minute: "2-digit", hourCycle: "h23", timeZone }).format(date);
+  const hour = Number(time.split(":")[0]);
+  return {
+    day: new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", timeZone }).format(date),
+    time,
+    quiet: hour >= WALLET_QUIET_HOURS.startHour || hour < WALLET_QUIET_HOURS.endHour,
+  };
+}
+
 // ---- Win-back (ENG-044): fixed texts (Marketing v1.5, Legal 22 Oct). The owner picks only N and the bonus. ----------------
 
 export const WINBACK_WINDOW_DAYS = 14;

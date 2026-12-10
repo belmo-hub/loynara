@@ -296,3 +296,38 @@ describe("a booking on the open card seconds ago (sales review 10)", () => {
     expect(open({})).toContain("<strong>Ausstehend</strong>");
   });
 });
+
+describe("the guest's first name at the till (10 Dec)", () => {
+  it("titles the card with the name and keeps the K-code on its own line", () => {
+    const out = view("de", { firstName: "Sara", programType: "stamps", rewards: [{ id: "r1", name: "Kaffee", cost: 8, eligible: false }] });
+    expect(out).toContain("<b>Sara</b>");
+    expect(out).toMatch(/<b>Sara<\/b><span class="[^"]*code[^"]*">K-7QX2MA<\/span>/);
+    expect(out).toContain("Sara, K-7QX2MA");
+  });
+  it("names a card without a goal too, the K-code under the name", () => {
+    const out = view("de", { firstName: "Zoë 🌸", rewards: [] });
+    expect(out).toMatch(/id="cashier-card-title"[^>]*>Zoë 🌸<\/h2><p class="[^"]*code[^"]*">K-7QX2MA<\/p>/);
+  });
+  it("escapes the name", () => {
+    expect(view("de", { firstName: "<img src=x>" })).not.toContain("<img src=x>");
+  });
+  it("looks as today without a name", () => {
+    expect(view("de")).toBe(view("de", { firstName: null }));
+    expect(view("de")).toContain("<b>K-7QX2MA</b>");
+  });
+  it("carries the lookup's name onto the card", () => {
+    const lookup = { membershipId: "m1", cardLocator: "K-7QX2MA", firstName: "Sara", matchedBy: "code", balance: 0, programType: "stamp", earningMode: "manual", pointsPerCurrencyUnit: 1, currency: "EUR", ruleVersionId: "rv1", rewards: [] } satisfies CashierLookup;
+    expect(cashierCard(lookup, "sc").firstName).toBe("Sara");
+  });
+});
+
+describe("a long first name at the till (Design FIX 1 and 2, #487)", () => {
+  const long = "Maximiliane-Annabelle Theodora Wilhelmin";
+  it("marks the name to wrap in both layouts and keeps the full name for screen readers", () => {
+    const goal = view("de", { firstName: long, programType: "stamps", rewards: [{ id: "r1", name: "Kaffee", cost: 8, eligible: false }] });
+    expect(goal).toMatch(new RegExp(`<b>${long}</b><span class="[^"]*code`));
+    expect(goal).toContain(`${long}, K-7QX2MA`);
+    expect(view("de", { firstName: long, rewards: [] })).toMatch(new RegExp(`id="cashier-card-title" class="[^"]*named[^"]*">${long}</h2>`));
+    expect(view("de", { rewards: [] })).not.toMatch(/class="[^"]*named/);
+  });
+});
