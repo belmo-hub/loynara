@@ -5,7 +5,7 @@ import { ProgrammeEnded } from "@/components/customer/programme-ended";
 import { plateJoinPath } from "@/lib/plates";
 import { programmeEnded } from "@/lib/programme-end";
 
-export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata = { title: "Karte erstellen – Loynara", robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 // The plate's QR sticker. It has no signature, so it only leads to the shop's public join page, like the counter QR:
 // it opens no tap request and books nothing.

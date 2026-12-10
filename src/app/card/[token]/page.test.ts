@@ -7,7 +7,7 @@ const SCAN = "sc_2bMOTKkcba_GPu-PjqNd59FqALfoDoQI";
 const lookup = vi.hoisted(() => ({ qr: null as string | null }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("@/lib/programme-end", () => ({ endedCardShop: async () => null }));
-vi.mock("@/lib/card-first-paint", () => ({ firstPaintQr: async () => lookup.qr }));
+vi.mock("@/lib/card-first-paint", () => ({ cardShell: async () => lookup.qr && { qr: lookup.qr, shop: { name: "Café", brandColor: "#264C45" } } }));
 vi.mock("@/components/card-client", () => ({ CardClient: () => createElement("main", null, "card") }));
 const { cardQrSrc } = await import("@/lib/card-qr");
 const { default: CardPage } = await import("./page");

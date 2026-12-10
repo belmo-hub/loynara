@@ -16,6 +16,8 @@ import { onPlateAllowlist } from "@/lib/plates";
 import { DemoSwitchNotice } from "@/components/owner/demo-switch-notice";
 import "@/components/owner/owner.css";
 
+export const metadata = { title: "Übersicht – Loynara" };
+
 // Read per request: which surfaces exist follows the live deployment (see lib/pilot-surfaces), not the build.
 export const dynamic = "force-dynamic";
 
