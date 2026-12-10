@@ -454,6 +454,12 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 .ow-dialog { width: min(100%, 460px); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; overscroll-behavior: contain; background: var(--color-raised); border-radius: var(--radius-xl); padding: var(--space-5); box-shadow: var(--shadow-overlay); display: flex; flex-direction: column; gap: var(--space-3); animation: ow-in var(--dur-ui) var(--ease-out); }
 /* A sheet's next mode fades in where the last one was (Design, 22 Nov); a long body scrolls under pinned actions. */
 .ow-dialog-view { animation: ow-fade var(--dur-ui) var(--ease-out) both; }
+/* Leaving (OwnerDialog): the picture of a closed dialog fades with its scrim while the card scales back to .96. */
+.ow-dialog-scrim[data-leaving] { pointer-events: none; animation: ow-leave 160ms linear forwards; }
+.ow-dialog-scrim[data-leaving] > .ow-dialog { animation: ow-out 160ms var(--ease-out) forwards; }
+.ow-dialog-scrim[data-leaving] > .ow-dialog * { animation: none !important; }
+@keyframes ow-leave { to { opacity: 0; } }
+@keyframes ow-out { to { opacity: 0; transform: scale(.96); } }
 .ow-dialog--scroll { overflow-y: hidden; }
 .ow-dialog--scroll > .ow-stack { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 @media (prefers-reduced-motion: reduce) { .ow-dialog-view { animation: none; } }
