@@ -31,14 +31,14 @@ afterAll(async () => { await pool.end(); });
 const plain = (text: string) => text.replace(/ /g, " ");
 const location = (name: string) => ({ name, city: "Kassel", country: "DE" as const, timezone: "Europe/Berlin", programName: `Karte ${name}`, programType: "stamp" as const, rulesText: "Ein Stempel pro bestätigtem Kassenvorgang.", rewardTitle: "Kaffee", rewardCost: 5 });
 
-/** The spec's sample shops: Café Lindenblatt (go-live 28.08.2026, free until 27.09., 49 € a month) and Barbier Nord (go-live 20.10.2026). */
+/** The spec's sample shops: Café Lindenblatt (go-live 28.08.2026, free until 27.09., 39 € a month) and Barbier Nord (go-live 20.10.2026). */
 async function shop(goLive: string, freeUntil: string, { name = "Café Lindenblatt", second = false, type = "stamp" as "stamp" | "points" } = {}) {
   const ownerId = randomUUID();
   await pool.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, false)', [ownerId, "Synthetische Inhaberin", `${ownerId}@example.test`]);
   await pool.query('UPDATE "user" SET "emailVerified" = true WHERE id = $1', [ownerId]);
   const created = await createMerchant({ userId: ownerId, businessName: name, locationName: "Kassel Mitte", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Karte", programType: type, rulesText: "Ein Stempel pro bestätigtem Kassenvorgang.", rewardTitle: "Kaffee", rewardCost: 5 });
   if (second) await createAdditionalLocation(ownerId, location("Kassel Nord"));
-  await db.update(subscriptions).set({ status: "active", provider: "stripe", providerSubscriptionId: `sub_test${randomUUID().slice(0, 8)}`, planCode: "list", priceMinor: 4900, activeLocationCount: second ? 2 : 1,
+  await db.update(subscriptions).set({ status: "active", provider: "stripe", providerSubscriptionId: `sub_test${randomUUID().slice(0, 8)}`, planCode: "list", priceMinor: 3900, activeLocationCount: second ? 2 : 1,
     startedAt: new Date(`${goLive}T08:00:00Z`), freeUntil: new Date(`${freeUntil}T00:00:00Z`) }).where(eq(subscriptions.tenantId, created.tenantId));
   return { ...created, ownerId };
 }
@@ -53,19 +53,19 @@ describe("the three facts (ENG-167, one function for screens and emails)", () =>
   it("end of the current billing month: no further invoice, naming the last one (C2, C3)", async () => {
     const s = await shop("2026-08-28", "2026-09-28");
     expect((await lines(s.tenantId, "2026-11-27", "2026-11-01T10:00:00Z")).text).toEqual({
-      lastDay: "27.11.2026", invoice: "Keine weitere Rechnung", invoiceSub: "Die letzte kam am 28.10.2026: 49 € für 28.10.–27.11.2026.",
+      lastDay: "27.11.2026", invoice: "Keine weitere Rechnung", invoiceSub: "Die letzte kam am 28.10.2026: 39 € für 28.10.–27.11.2026.",
       exportUntil: "27.12.2026", exportSub: "Danach löschen wir alle Daten deines Geschäfts und deiner Kunden. Rechnungen und Vertragsunterlagen bewahren wir auf, solange das Gesetz es verlangt." });
   });
 
   it("one or several invoices still to come (C5, C6), totals for several locations (C4)", async () => {
     const s = await shop("2026-08-28", "2026-09-28");
-    expect((await lines(s.tenantId, "2026-12-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.11.2026 · 49 €", invoiceSub: "Für 28.11.–27.12.2026. Das ist die letzte Rechnung." });
-    expect((await lines(s.tenantId, "2027-01-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.12.2026 · 49 €", invoiceSub: "Noch 2 Rechnungen: 28.11. und 28.12.2026, je 49 €. Die am 28.12. ist die letzte." });
+    expect((await lines(s.tenantId, "2026-12-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.11.2026 · 39 €", invoiceSub: "Für 28.11.–27.12.2026. Das ist die letzte Rechnung." });
+    expect((await lines(s.tenantId, "2027-01-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.12.2026 · 39 €", invoiceSub: "Noch 2 Rechnungen: 28.11. und 28.12.2026, je 39 €. Die am 28.12. ist die letzte." });
     const two = await shop("2026-08-28", "2026-09-28", { name: "Café Zwei", second: true });
-    expect((await lines(two.tenantId, "2026-11-27", "2026-11-01T10:00:00Z")).text.invoiceSub).toBe("Die letzte kam am 28.10.2026: 98 € (2 Standorte) für 28.10.–27.11.2026.");
+    expect((await lines(two.tenantId, "2026-11-27", "2026-11-01T10:00:00Z")).text.invoiceSub).toBe("Die letzte kam am 28.10.2026: 78 € (2 Standorte) für 28.10.–27.11.2026.");
     expect((await contractFacts(two.tenantId, "2026-11-27", at("2026-11-01T10:00:00Z")))!.locations).toEqual(["Kassel Mitte", "Kassel Nord"]);
     // C2/C5 show the plain total; the location count belongs to C4 only.
-    expect((await lines(two.tenantId, "2026-12-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.11.2026 · 98 €", invoiceSub: "Für 28.11.–27.12.2026. Das ist die letzte Rechnung." });
+    expect((await lines(two.tenantId, "2026-12-27", "2026-11-18T10:00:00Z")).text).toMatchObject({ invoice: "28.11.2026 · 78 €", invoiceSub: "Für 28.11.–27.12.2026. Das ist die letzte Rechnung." });
   });
 
   it("the free month costs nothing (C7), and the days after it up to request + 14 neither (C38)", async () => {
@@ -73,7 +73,7 @@ describe("the three facts (ENG-167, one function for screens and emails)", () =>
     expect((await lines(s.tenantId, "2026-11-19", "2026-11-01T10:00:00Z", "2026-11-01")).text).toMatchObject({ invoice: "Keine Rechnung", invoiceSub: "Dein erster Monat ist kostenlos. Hörst du im ersten Monat auf, kostet es nichts." });
     expect((await lines(s.tenantId, "2026-11-26", "2026-11-12T10:00:00Z", "2026-11-12")).text).toMatchObject({ invoice: "Keine Rechnung", invoiceSub: "Dein erster Monat ist kostenlos, die Tage danach bis einschließlich 26.11.2026 auch." });
     // A later end the shop agreed to is billed: the month that opens on 20.11. has its invoice.
-    expect((await lines(s.tenantId, "2026-12-19", "2026-11-12T10:00:00Z", "2026-11-12")).text).toMatchObject({ invoice: "20.11.2026 · 49 €" });
+    expect((await lines(s.tenantId, "2026-12-19", "2026-11-12T10:00:00Z", "2026-11-12")).text).toMatchObject({ invoice: "20.11.2026 · 39 €" });
   });
 
   it("names the DS-05 period only once it is set (Legal: never a placeholder)", async () => {
@@ -81,7 +81,7 @@ describe("the three facts (ENG-167, one function for screens and emails)", () =>
     const facts = (await contractFacts(s.tenantId, "2026-11-27", at("2026-11-01T10:00:00Z")))!;
     expect(factsLines(facts, "kleinunternehmer", {}).exportUntil.sub).not.toMatch(/innerhalb|DS-05|\{/);
     expect(factsLines(facts, "kleinunternehmer", { SHOP_ERASURE_DELAY_DAYS: "14" }).exportUntil.sub).toBe("Danach löschen wir innerhalb von 14 Tagen alle Daten deines Geschäfts und deiner Kunden. Rechnungen und Vertragsunterlagen bewahren wir auf, solange das Gesetz es verlangt.");
-    expect(plain(factsLines(facts, "standard", {}).lastInvoice.sub)).toContain("49 € zzgl. USt");
+    expect(plain(factsLines(facts, "standard", {}).lastInvoice.sub)).toContain("39 € zzgl. USt");
   });
 });
 
@@ -106,7 +106,7 @@ describe("the owner's emails (M1–M3, Marketing FINAL with Legal's conditions)"
       "Hallo,", "",
       "wir haben deine Kündigung am 01.11.2026 um 10:15 Uhr erhalten. Dein Programm endet am 27.11.2026. Das gilt jetzt:", "",
       "Letzter Tag: 27.11.2026", "Bis dahin läuft alles normal: Deine Kunden sammeln weiter und lösen Prämien ein.", "",
-      "Letzte Rechnung: Keine weitere Rechnung", "Die letzte kam am 28.10.2026: 49 € für 28.10.–27.11.2026.", "",
+      "Letzte Rechnung: Keine weitere Rechnung", "Die letzte kam am 28.10.2026: 39 € für 28.10.–27.11.2026.", "",
       "Daten herunterladen bis: 27.12.2026", "Danach löschen wir alle Daten deines Geschäfts und deiner Kunden. Rechnungen und Vertragsunterlagen bewahren wir auf, solange das Gesetz es verlangt.", "",
       "Text für deine Kunden:", "Unsere Stempelkarte läuft noch bis einschließlich 27.11.2026. Bis dahin kannst du weiter sammeln und Prämien einlösen. Danach geht das nicht mehr.", "",
       "Wir schreiben deinen Kunden nichts. Auf ihrer Karte sehen sie das Enddatum ab jetzt. Hänge den Text an der Kasse aus oder schicke ihn selbst.", "",
@@ -131,10 +131,10 @@ describe("the owner's emails (M1–M3, Marketing FINAL with Legal's conditions)"
     expect(plain(changed.body)).toContain("dein Enddatum hat sich geändert. Das gilt jetzt:\n\nLetzter Tag: 27.12.2026");
     const withdrawn = (await contractEndEmailText({ tenantId: s.tenantId, shop: "Café Lindenblatt", unit: "Stempel", operator: OPERATOR, now: at("2026-11-18T09:00:00Z"), event: { event: "withdrawn", endDate: null, receivedAt: null, requestDay: null }, env: {} }))!;
     expect(withdrawn.subject).toBe("Café Lindenblatt: Dein Programm läuft weiter");
-    expect(plain(withdrawn.body)).toBe(["Hallo,", "", "deine Kündigung ist zurückgenommen. Dein Programm läuft ohne Enddatum weiter.", "", "Die Abrechnung bleibt wie bisher: nächste Rechnung am 28.11.2026, 49 €.", ...footer].join("\n"));
+    expect(plain(withdrawn.body)).toBe(["Hallo,", "", "deine Kündigung ist zurückgenommen. Dein Programm läuft ohne Enddatum weiter.", "", "Die Abrechnung bleibt wie bisher: nächste Rechnung am 28.11.2026, 39 €.", ...footer].join("\n"));
     const free = await shop("2026-10-20", "2026-11-20", { name: "Barbier Nord" });
     const freeWithdrawn = (await contractEndEmailText({ tenantId: free.tenantId, shop: "Barbier Nord", unit: "Punkte", operator: OPERATOR, now: at("2026-11-05T09:00:00Z"), event: { event: "withdrawn", endDate: null, receivedAt: null, requestDay: null }, env: {} }))!;
-    expect(plain(freeWithdrawn.body)).toContain("Nach dem kostenlosen Monat beginnt die Abrechnung am 20.11.2026, 49 € im Monat.");
+    expect(plain(freeWithdrawn.body)).toContain("Nach dem kostenlosen Monat beginnt die Abrechnung am 20.11.2026, 39 € im Monat.");
   });
 
   it("queues M1 with the cancellation and sends it once, with live billing off too; it waits an hour and tries again without the operator's settings or with email off", async () => {
