@@ -144,7 +144,8 @@ export function googleObject(pass: WalletPassData, passId: string, config: Pick<
     classId: googleClassId(pass.programId, config),
     state: "ACTIVE",
     accountId: pass.cardLocator,
-    accountName: t.memberCard,
+    // The guest's first name where Google shows the holder (Design, 10 Dec); „Mitgliedskarte“ without one.
+    accountName: pass.firstName ?? t.memberCard,
     barcode: { type: "QR_CODE", value: pass.scanCode, alternateText: pass.cardLocator },
     loyaltyPoints: { label: progress.unit, balance: pass.programType === "stamp" && pass.reward ? { string: progress.balanceText } : { int: pass.balance } },
     textModulesData: [
