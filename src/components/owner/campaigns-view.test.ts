@@ -98,3 +98,26 @@ describe("the row an action just changed (O3)", () => {
     expect(css).toMatch(/@keyframes ow-changed \{ 0%, 35% \{ opacity: 1; \} \}/);
   });
 });
+
+describe("focus after a row action", () => {
+  it("can land on the changed row once the fresh list is in, without taking it from where the owner went", () => {
+    state.campaigns = [{ id: "a", title: "Synthetic", subject: "Subject", status: "cancelled", audienceCount: 0, queuedCount: 0, scheduledAt: null }];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "a", at: 1 }, ""];
+    expect(renderToStaticMarkup(createElement(CampaignsView))).toMatch(/<li class="ow-reward"[^>]*data-campaign="a" tabindex="-1" data-changed="true"/);
+    const src = readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8");
+    expect(src).toContain("if (!freshRow || (document.activeElement && document.activeElement !== document.body)) return;");
+    expect(readFileSync(join(__dirname, "owner.css"), "utf8")).toContain(".owner-app .ow-reward[data-campaign]:focus { outline: none; }"); // no box (founder)
+  });
+});
+
+describe("a row action's outcome (toast)", () => {
+  it("shows in the toast region, where the owner is, not in the notice at the page's top", () => {
+    state.campaigns = [{ id: "a", title: "Synthetic", subject: "Subject", status: "paused", audienceCount: 0, queuedCount: 0, scheduledAt: null }];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "a", at: 1 }, "Kampagne pausiert"];
+    const html = renderToStaticMarkup(createElement(CampaignsView));
+    expect(html).toMatch(/<div class="ow-toast-region" role="status"><span class="ow-toast"><svg[^>]*>.*?<\/svg>Kampagne pausiert<\/span><\/div>/);
+    expect(html).not.toContain("ow-notice--ok");
+    // Cleared as each action starts: a second „Kampagne pausiert“ is a new status, announced and timed again.
+    expect(readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8")).toContain('setBusy(true); setError(""); setMessage(""); setToast("");');
+  });
+});

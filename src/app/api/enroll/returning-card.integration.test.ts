@@ -2,10 +2,11 @@ import { randomUUID } from "node:crypto";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { db, pool } from "@/db";
-import { memberships } from "@/db/schema";
+import { memberships, referrals } from "@/db/schema";
 import { closeCard } from "@/lib/card-lifecycle";
 import { reissueCardByStaff } from "@/lib/card-reissue";
 import { createMerchant, getCard } from "@/lib/product";
+import { configureReferrals, getCardReferralShare } from "@/lib/referrals";
 import { returningCardCookieName } from "@/lib/returning-card";
 import { tapCookieName, tapCookieHeader } from "@/lib/secure-tap";
 import { readCustomerSession } from "@/lib/customer-session";
@@ -332,5 +333,35 @@ describe("returning customer on the join page", () => {
       expect(response.headers.getSetCookie()).toEqual([]);
       expect(await (await check(elsewhere, merchant.programSlug)).json()).toEqual({ existing: false, stale: false });
     }
+  });
+
+  describe("referral links and the cards already on this device", () => {
+    const referralSetup = async () => {
+      const merchant = await shop();
+      await configureReferrals({ actorUserId: merchant.ownerId, programSlug: merchant.programSlug, enabled: true, referrerBonus: 2, referredBonus: 1 });
+      const device = new Jar();
+      const { cardToken } = await (await join(device, merchant.programSlug)).json() as { cardToken: string };
+      const { shareUrl } = await getCardReferralShare(cardToken) as { shareUrl: string };
+      return { merchant, device, referralCode: new URL(shareUrl).searchParams.get("ref")! };
+    };
+    const referralRows = async (programId: string) => (await db.select().from(referrals).where(eq(referrals.programId, programId))).length;
+
+    it("a further card on the referrer's own device gets no referral, not even after a card without one", async () => {
+      const { merchant, device, referralCode } = await referralSetup();
+      const own = await join(device, merchant.programSlug, { additionalCard: true, referralCode });
+      expect(await own.json()).toMatchObject({ code: "INVALID_REFERRAL" });
+      expect(await cardCount(merchant.programId)).toBe(1);
+      // „Ohne Empfehlungslink fortfahren“: the device now remembers the second card, and a third still cannot use the first's link.
+      expect((await join(device, merchant.programSlug, { additionalCard: true })).status).toBe(201);
+      expect(await (await join(device, merchant.programSlug, { additionalCard: true, referralCode })).json()).toMatchObject({ code: "INVALID_REFERRAL" });
+      expect(await cardCount(merchant.programId)).toBe(2);
+      expect(await referralRows(merchant.programId)).toBe(0);
+    });
+
+    it("a friend on another device still joins with the referral", async () => {
+      const { merchant, referralCode } = await referralSetup();
+      expect((await join(new Jar(), merchant.programSlug, { referralCode })).status).toBe(201);
+      expect(await referralRows(merchant.programId)).toBe(1);
+    });
   });
 });

@@ -86,7 +86,8 @@ html:has(.ow-subnav) { scroll-padding-top: 49px; }
   /* The bottom bar and the „Mehr“ page take over (ENG-122c). */
   .ow-side { display: none; }
   .ow-topbar { position: sticky; top: 0; z-index: var(--z-nav); display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: 0 var(--space-4); background: var(--color-raised); border-bottom: 1px solid var(--color-line); }
-  .ow-topbar-loc { min-width: 0; flex: 1; display: flex; flex-direction: column; line-height: 1.25; }
+  /* Two lines tall before the shop's name and place arrive, so the placeholder's one line does not grow 24 under them. */
+  .ow-topbar-loc { min-width: 0; flex: 1; display: flex; flex-direction: column; justify-content: center; line-height: 1.25; min-height: calc(1.25 * (var(--text-16) + var(--text-14))); }
   /* The shop over its location, as in the approved mocks (A-22, F-22). */
   .ow-topbar-loc strong { font-size: var(--text-16); font-weight: var(--weight-heavy); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .ow-topbar-loc span { font-size: var(--text-14); font-weight: var(--weight-body); color: var(--color-ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -430,7 +431,8 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
   .ow-savebar:not(.ow-card *, .ow-studio + *) { width: 100%; max-width: 40rem; }
 }
 /* A segmented control is as wide as its options, not the page (founder, 13 Nov); on a phone it still fills the line. */
-.ow-page > .ow-seg { align-self: flex-start; }
+.ow-page > :is(.ow-seg, .ow-segfold) { align-self: flex-start; }
+.ow-segfold > .ow-seg { overflow: clip; overflow-clip-margin: var(--space-1); } /* the fold clips, never the focus ring */
 /* Aktionen's rows keep the 40rem column of the other list pages (Kundenkarten, Programm). */
 .ow-actions > .ow-rows-section { max-width: 40rem; }
 /* So do Ergebnisse, Beratung and the manager's read-only Programm, and a page's loading rows, so the content does not
@@ -614,6 +616,9 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
    global reduced-motion rule ends it at once there. The tint bleeds 8 past the row's edges behind its content, so
    neither the text nor the rule above moves. Neutral fill, as a selected row: green is the next step only (D-020). */
 .ow-reward[data-changed] { position: relative; isolation: isolate; }
+/* A campaign row takes focus after an action only so a keyboard owner goes on from there; the tint shows the change,
+   so focus draws nothing on the row (founder, 9 Dec: no box). */
+.owner-app .ow-reward[data-campaign]:focus { outline: none; }
 .ow-reward[data-changed]::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--space-2) * -1); border-radius: var(--radius-sm); background: var(--color-fill); opacity: 0; pointer-events: none; animation: ow-changed 1200ms var(--ease-in-out); }
 @keyframes ow-changed { 0%, 35% { opacity: 1; } } /* held, then fades: ease-out alone left it almost gone by 400 ms */
 @media (prefers-reduced-motion: reduce) { .ow-reward[data-changed]::before { animation: none; } } /* not even one frame */
@@ -702,7 +707,7 @@ button.ow-prog-row { width: 100%; border: 0; color: inherit; font: inherit; text
 @media (max-width: 640px) {
   .ow-seg { display: flex; width: 100%; }
   .ow-seg button { flex: 1 1 0; font-size: var(--text-14); line-height: 1.2; }
-  .ow-field:has(> .ow-seg), .ow-row:has(> .ow-seg) { width: 100%; }
+  .ow-field:has(> .ow-seg), .ow-row:has(> .ow-seg), .ow-segfold { width: 100%; } /* a folding switch fills it too */
 }
 
 /* Programm list (ENG-099, Wegweiser): section labels on the grey, one row per setting, the whole row one link. */

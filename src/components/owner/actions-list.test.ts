@@ -62,3 +62,12 @@ describe("send confirmation (R12 FINAL)", () => {
     expect(reopenDay([sent("2026-10-27T09:00:00Z", "stopped", 0)], BERLIN, now)).toBeNull();
   });
 });
+
+describe("Aktionen holds its rows still while the Wallet read runs", () => {
+  it("gives the message row an empty second line until the read comes", () => {
+    const row = (room: Parameters<typeof actionSections>[0]["room"]) => actionSections({ me: me(), hidden: [], room }).flatMap(section => section.rows).find(item => item.key === "message")!;
+    expect(row("loading").sub).toBe("\u00a0");
+    expect(row(null).sub).toBeUndefined();
+    expect(row({ reach: 3, remaining: 1, nextAllowedAt: null, timezone: BERLIN }).sub).toBe("3 Kunden erreichbar · noch 1 frei");
+  });
+});

@@ -22,8 +22,9 @@ import { germanDate } from "@/lib/programme-end-date";
 import { PLANS } from "@/lib/stripe-config";
 import { money } from "@/components/owner/billing-copy";
 import { plateLabelFromScan } from "./plate-scan";
+import { bookingSwitch } from "./booking-switch";
 import { copyText } from "@/components/copy-text";
-import { OwnerIcon, nf } from "@/components/owner/owner-ui";
+import { Notice, OwnerDialog, OwnerIcon, nf } from "@/components/owner/owner-ui";
 import { NumberCard } from "@/components/owner/owner-rows";
 import { handTypedPoint, pickedPoint, pointRequest, ShopSearch, type ShopPlace } from "@/components/owner/shop-search";
 import fieldStyles from "@/components/ui/field.module.css";
@@ -167,18 +168,24 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     finally { setBusy(false); }
   }
   const [bookingError, setBookingError] = useState<{ locationId: string; text: string } | null>(null);
+  // A-H1: the box only asks; nothing changes until the dialog's „Einschalten“ or „Ausschalten“.
+  const [bookingAsk, setBookingAsk] = useState<{ row: Row; enabled: boolean } | null>(null);
+  const [askError, setAskError] = useState("");
+  const closeAsk = () => { setBookingAsk(null); setAskError(""); };
+  // Design r1: the dialog stays open, busy, until the answer, so focus returns to the box once it closes.
   async function setBooking(row: Row, enabled: boolean) {
-    setBusy(true); setError(""); setBookingError(null);
+    setBusy(true); setError(""); setBookingError(null); setAskError("");
     try {
       const { stripeSynced } = await postJson<{ stripeSynced: boolean }>("/api/operator/booking", { tenantId: row.tenantId, locationId: row.locationId, enabled });
+      closeAsk();
       // CTO, 3 Dec: the switch stands, but the price change did not reach Stripe yet; the daily job retries.
       if (!stripeSynced) setBookingError({ locationId: row.locationId, text: "Stripe noch nicht aktualisiert, nächster Versuch morgen." });
       router.refresh();
     }
     catch (cause) {
-      // Design r2: the AVV refusal belongs on this shop's row, in words, not as „lade die Seite neu“ at the page top.
-      if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Online-Termine bleiben aus." });
-      else setError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt.");
+      // Design r2: the AVV refusal belongs on this shop's row, in words, with where the owner accepts (A-H2).
+      if (cause instanceof ClientApiError && cause.code === "AVV_NOT_ACCEPTED") { closeAsk(); setBookingError({ locationId: row.locationId, text: "Dieses Geschäft hat die Vertragsbedingungen und die Auftragsverarbeitung mit Termin + Treue noch nicht angenommen. Das Inhaberkonto nimmt sie unter Einstellungen › Geschäft › Verträge an. Online-Termine bleiben bis dahin aus." }); }
+      else setAskError(cause instanceof ClientApiError ? cause.message : "Das hat nicht geklappt. Versuch es noch einmal.");
     }
     finally { setBusy(false); }
   }
@@ -223,6 +230,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
     if (await shop({ action: "create", businessName: text("businessName"), ...(text("locationName") ? { locationName: text("locationName") } : {}), city: text("city"), country: text("country"), timezone: text("timezone"), ownerEmail: text("ownerEmail") }, text("businessName"))) element.reset();
   }
 
+  const ask = bookingAsk ? bookingSwitch(bookingAsk.row, bookingAsk.enabled) : null;
   return <main className="ow-page" id="ow-main">
     <PageHeader title="Operator" description="Platten und Geschäfte. Nur für dich sichtbar." />
     {/* ENG-384: at a glance, how many shops there are and whether they pay. Demo shops and erased shops do not count. */}
@@ -363,7 +371,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {r.cancellationHistory.length ? <details><summary className="ow-muted">Kündigungsverlauf ({r.cancellationHistory.length})</summary>
             <ol className="ow-muted">{r.cancellationHistory.map((e, i) => <li key={i}>{when(e.at)} · {e.by}: {STEP[e.action] ?? e.action} · {e.oldEndDate ? germanDate(e.oldEndDate) : "kein Datum"} → {e.newEndDate ? germanDate(e.newEndDate) : "kein Datum"}</li>)}</ol>
           </details> : null}
-          <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => void setBooking(r, event.target.checked)}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
+          <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => setBookingAsk({ row: r, enabled: event.target.checked })}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
           {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid the Termin + Treue price for. */}
           {r.bookingEnabled && <p className="ow-muted">Erst zum Ende des Abrechnungszeitraums ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
           {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
@@ -384,6 +392,13 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
         </li>)}
       </ul>
     </Card>
+
+    {bookingAsk && ask ? <OwnerDialog title={ask.title} onClose={() => { if (!busy) closeAsk(); }} tone={bookingAsk.enabled ? "default" : "danger"}
+      actions={<><button type="button" className="ow-btn ow-btn--secondary" onClick={closeAsk} disabled={busy} data-autofocus>Abbrechen</button><button type="button" className={`ow-btn ow-btn--${bookingAsk.enabled ? "primary" : "danger"}`} onClick={() => void setBooking(bookingAsk.row, bookingAsk.enabled)} disabled={busy} aria-busy={busy}>{ask.confirm}</button></>}>
+      {ask.lead ? <p><strong>{ask.lead}</strong></p> : null}
+      {ask.lines.map(line => <p key={line}>{line}</p>)}
+      {askError ? <Notice tone="danger" role="alert">{askError}</Notice> : null}
+    </OwnerDialog> : null}
 
     <Sheet open={!!revoking} onClose={() => setRevoking(null)} title="Einladung widerrufen?"
       footer={revoking ? <><Button variant="secondary" onClick={() => setRevoking(null)}>Abbrechen</Button><Button variant="danger" loading={busy} onClick={() => void shop({ action: "revoke", inviteId: revoking.inviteId }, revoking.tenant).then(() => setRevoking(null))}>Widerrufen</Button></> : null}>

@@ -6,7 +6,7 @@ import { demoEnvironment } from "@/lib/demo-environment";
 import { experienceFlag } from "@/lib/experience-flags";
 import { programmeEnded } from "@/lib/programme-end";
 
-export const metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
+export const metadata = { title: "An der Kasse – Loynara", robots: { index: false, follow: false }, referrer: "no-referrer" };
 export default async function TapPage({ params }: { params: Promise<{ ref: string }> }) {
   const { ref } = await params;
   // Demo environment (design v3): with no demo running the plate shows a neutral sample card and writes nothing.
