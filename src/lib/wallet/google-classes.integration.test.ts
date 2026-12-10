@@ -86,6 +86,19 @@ describe("Google Wallet classes per shop (ENG-175)", () => {
     } finally { google.cleanup(); }
   });
 
+  it("leaves a class under review alone when Google echoes the colour in other letter case", async () => {
+    const s = await shop(); // stored colour #264C45
+    await withGoogle(async () => {
+      const api = fakeGoogleApi();
+      await syncGoogleClasses(process.env, api.fetcher);
+      const current = api.classes.get(classIdOf(s));
+      api.classes.set(classIdOf(s), { ...current, hexBackgroundColor: String(current?.hexBackgroundColor).toLowerCase() });
+      const before = api.calls.length;
+      await syncGoogleClasses(process.env, api.fetcher); // a PATCH here would restart Google's review every run
+      expect(classCalls(api, before).map(call => call.method)).toEqual(["GET"]);
+    });
+  });
+
   it("survives a racing create: a class that already exists is adopted, not duplicated", async () => {
     const s = await shop();
     await withGoogle(async () => {

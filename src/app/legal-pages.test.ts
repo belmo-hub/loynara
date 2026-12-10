@@ -10,6 +10,7 @@ import VertragsbedingungenPage, { metadata as TermsMetadata } from "./vertragsbe
 import AvvPage, { metadata as AvvMetadata } from "./avv/page";
 import { AVV_FILL_INS, BOOKING_AVV_VERSION, BOOKING_TERMS_VERSION, hasOpenMarks, NO_FREE_MONTH_TERMS, OWNER_AVV, OWNER_TERMS, SIGNUP_ACCEPTANCE_TEXT_VERSION } from "@/lib/owner-contract";
 import { REBOOK_CONSENT } from "@/lib/booking/rebook-consent-text";
+import { GUEST_NAME_AVV_VERSION, nameFieldText } from "@/lib/guest-name";
 
 const search = vi.hoisted(() => ({ value: "" }));
 // Lets a test show the pages with an open AVV fill-in; otherwise the real check.
@@ -61,7 +62,7 @@ describe("customer legal pages", () => {
     for (const part of ["höchstens zwei pro Woche und nicht nachts", "ohne die Karte aus deiner Wallet zu löschen", "Art. 6 Abs. 1 Buchst. a DSGVO"]) expect(html).toContain(part);
     expect(html).not.toContain("E-Mail-Angebote");
     // ENG-306a: Google is an independent controller for Wallet passes, not a Dienstleister.
-    expect(html).toContain("Als Dienstleister setzen wir ein: Railway (Hosting der Anwendung und Datenbank), Cloudflare (Auslieferung und Schutz der Verbindung) und, wenn du eine Wiederherstellungsadresse hinterlegst, Mailgun (Versand der Bestätigungs- und Wiederherstellungs-E-Mails). Speicherst du deine Karte in Google Wallet, erhält Google die Inhalte des Passes (Name und Logo des Geschäfts, Kartennummer, QR-Code, Stand, nächste Prämie und, wenn du eingewilligt hast, Nachrichten des Geschäfts) und verarbeitet sie als eigener Verantwortlicher nach den Datenschutzhinweisen von Google.");
+    expect(html).toContain("Als Dienstleister setzen wir ein: Railway (Hosting der Anwendung und Datenbank), Cloudflare (Auslieferung und Schutz der Verbindung) und, wenn du eine Wiederherstellungsadresse hinterlegst, Mailgun (Versand der Bestätigungs- und Wiederherstellungs-E-Mails). Speicherst du deine Karte in Google Wallet, erhält Google die Inhalte des Passes (Name und Logo des Geschäfts, Kartennummer, QR-Code, Stand, nächste Prämie, deinen Vornamen, wenn du ihn eingetragen hast, und, wenn du eingewilligt hast, Nachrichten des Geschäfts) und verarbeitet sie als eigener Verantwortlicher nach den Datenschutzhinweisen von Google.");
     expect(html).not.toContain("bei Google-Wallet-Karten Google");
     expect(html).toContain("Eine Verarbeitung außerhalb der Europäischen Union kann bei diesen Anbietern nicht ausgeschlossen werden. Google kann die Inhalte des Passes auch in den USA verarbeiten; Grundlage ist der Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework, nach dem die Google LLC zertifiziert ist.");
     expect(html).toContain("Wenn du es bei der Anmeldung oder auf deiner Karte ausdrücklich erlaubst, kann dir das Geschäft kurze Nachrichten mit Angeboten, Neuigkeiten und Erinnerungen auf deiner Wallet-Karte schicken, höchstens zwei pro Woche und nicht nachts. Dazu kann eine automatische Erinnerung gehören, wenn du länger nicht da warst. Diese Einwilligung ist freiwillig. Sie wird mit Zeitpunkt und Textversion protokolliert, und du kannst sie jederzeit auf deiner Karte widerrufen, ohne die Karte aus deiner Wallet zu löschen. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO). Zugestellt werden die Nachrichten bei Apple Wallet über Apple, bei Google Wallet über Google.");
@@ -70,14 +71,14 @@ describe("customer legal pages", () => {
 
   it("privacy notice names Google for Google Wallet cards and splits the pass deactivation", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage));
-    expect(html).toContain("Wenn du deine Karte zu Google Wallet hinzufügst, übermitteln wir an Google: deine Kartennummer, den QR-Kartencode für die Kasse, deinen Stempel- oder Punktestand, den Fortschritt zur nächsten Prämie sowie Name, Logo, Farbe und gegebenenfalls Standort des Geschäfts. Dein Name, deine E-Mail-Adresse, deine Telefonnummer und dein privater Kartenlink werden nicht übermittelt. Google erstellt und aktualisiert den Pass über die Google Wallet API; die weitere Verarbeitung in deinem Google-Konto richtet sich nach Googles eigenen Bedingungen.");
-    expect(html).toContain("Schließt du die Karte oder wird sie neu ausgestellt, werden gespeicherte Pässe nicht aus der Ferne gelöscht. Ein Apple-Wallet-Pass wird als ungültig markiert und sein QR-Code entfernt. Ein Google-Wallet-Pass wird deaktiviert; Kartennummer, QR-Code und Stand werden entfernt. Du kannst den Pass danach selbst aus deiner Wallet löschen.");
+    expect(html).toContain("Wenn du deine Karte zu Google Wallet hinzufügst, übermitteln wir an Google: deine Kartennummer, den QR-Kartencode für die Kasse, deinen Stempel- oder Punktestand, den Fortschritt zur nächsten Prämie, deinen Vornamen, falls du ihn eingetragen hast, sowie Name, Logo, Farbe und gegebenenfalls Standort des Geschäfts. Der Name aus einer Terminbuchung, deine E-Mail-Adresse, deine Telefonnummer und dein privater Kartenlink werden nicht übermittelt. Google erstellt und aktualisiert den Pass über die Google Wallet API; die weitere Verarbeitung in deinem Google-Konto richtet sich nach Googles eigenen Bedingungen.");
+    expect(html).toContain("Schließt du die Karte oder wird sie neu ausgestellt, werden gespeicherte Pässe nicht aus der Ferne gelöscht. Ein Apple-Wallet-Pass wird als ungültig markiert; QR-Code und Vorname werden entfernt. Ein Google-Wallet-Pass wird deaktiviert; Kartennummer, QR-Code, Stand und Vorname werden entfernt. Du kannst den Pass danach selbst aus deiner Wallet löschen.");
     expect(html).toContain("Bei Apple-Wallet-Karten erhält Apple für Aktualisierungen den Push-Token deines Geräts, aber keine Karteninhalte.");
-    expect(html).toContain("erstellen wir den Pass mit deinem Kartenstand selbst, und dein Gerät lädt ihn von unserem Server.");
+    expect(html).toContain("erstellen wir den Pass mit deinem Kartenstand und, falls du ihn eingetragen hast, deinem Vornamen selbst, und dein Gerät lädt ihn von unserem Server.");
     expect(html).not.toContain("PassFast");
-    // ENG-201: the Terminbuchung Stand, a placeholder set to the ship date like the AVV (Legal, 22 Nov).
-    expect(html).toContain("Stand: 5. Dezember 2026.");
-    expect(html).not.toContain("Stand: 21. November 2026.");
+    // The first-name Stand (Legal, 10 Dec), the ship date like the AVV.
+    expect(html).toContain("Stand: 10. Dezember 2026.");
+    expect(html).not.toContain("Stand: 5. Dezember 2026.");
   });
 
   it("announces changes to the customer's disadvantage four weeks ahead (ENG-100, Legal §3 and Q-88)", () => {
@@ -156,7 +157,7 @@ describe("owner sign-up acceptance", () => {
 
   it("states the contract above the button, links the three owner documents in a new tab, and has no checkbox", () => {
     const page = register();
-    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Loynara kostet 49 € pro Monat und Standort. Den ersten Monat zahlst du per Lastschrift oder Karte, bevor dein Programm startet, danach jeden Monat, bis du kündigst. Kündigen kannst du mit 14 Tagen Frist zum Ende eines Abrechnungsmonats. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
+    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Loynara kostet netto 39 € pro Monat und Standort, dazu einmalig 30 € für das erste NFC-Schild. Den ersten Monat zahlst du per Lastschrift oder Karte, bevor dein Programm startet, danach jeden Monat, bis du kündigst. Kündigen kannst du mit 14 Tagen Frist zum Ende eines Abrechnungsmonats. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
     expect(page.indexOf("Mit „Konto erstellen“")).toBeLessThan(page.indexOf('type="submit"'));
     expect(page).not.toContain("Es wird keine Zahlung ausgelöst.");
     expect(page).not.toContain('type="checkbox"');
@@ -196,17 +197,24 @@ describe("owner sign-up acceptance", () => {
     expect(OWNER_TERMS.version >= BOOKING_TERMS_VERSION && BOOKING_TERMS_VERSION >= NO_FREE_MONTH_TERMS).toBe(true);
     // No free month (Legal, legal-ops/2026-12-02-no-free-month-wording.md, variant B): checkout makes the Starttag;
     // shops that accepted an older Fassung keep its first-month rules.
-    expect(html).toContain(`<p>(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt. Starttag ist der Tag, an dem der Betrieb im Inhaberbereich das Abo abschließt (§ 3 Abs. 3). Erst danach schaltet der Anbieter das erste Programm frei; tut er das nach dem Starttag, schreibt er dem Betrieb das Entgelt für die Tage dazwischen gut. Jeder Abrechnungsmonat beginnt am Kalendertag des Starttags; hat ein Monat diesen Tag nicht, am letzten Tag des Monats.</p>`);
-    expect(html).toContain(`<p>(3) Der Vertrag läuft auf unbestimmte Zeit. Jede Seite kann mit einer Frist von 14 Tagen zum Ende eines Abrechnungsmonats kündigen. Textform genügt, zum Beispiel eine E-Mail. Nutzt der Betrieb den Dienst nach Vertragsende weiter, verlängert sich der Vertrag dadurch nicht (§ 545 BGB gilt nicht). Die Kündigung aus wichtigem Grund bleibt unberührt.</p>`);
-    expect(html).toContain(`<p>(1) Das Entgelt beträgt 49 € je Standort und Monat, für Standorte mit „Termin + Treue“ (§ 1 Abs. 6) 69 €. Für Standorte, die der Betrieb später hinzunimmt, zahlt er ab ihrem Starttag, im laufenden Abrechnungsmonat anteilig nach Tagen. Eine Einrichtungsgebühr fällt nicht an.</p>`);
-    expect(html).toContain(`<p>(3) Das Entgelt für den ersten Abrechnungsmonat zahlt der Betrieb beim Abschluss des Abos im Inhaberbereich per SEPA-Lastschrift oder Karte über den Zahlungsdienstleister Stripe; dafür erteilt er ein SEPA-Lastschriftmandat oder hinterlegt eine Karte. Danach zieht der Anbieter das Entgelt jeweils zu Beginn des Abrechnungsmonats auf demselben Weg ein und kündigt eine Lastschrift abweichend von der üblichen Frist mindestens zwei Tage vorher an. Die Rechnung erhält der Betrieb per E-Mail.</p>`);
-    expect(html).toContain(`(2) Vor dem Starttag fällt kein Entgelt an. Kündigt der Betrieb vor dem Starttag, endet der Vertrag mit Zugang der Kündigung. Hat der Betrieb „Konto erstellen“ vor dem ${OWNER_TERMS.stand} gewählt, gelten für seinen ersten Abrechnungsmonat weiter die Regeln der Fassung, die er damals angenommen hat.</p>`);
-    expect(html).not.toMatch(/kostenlos|gratis|zweiten Abrechnungsmonat|Programm beenden/);
+    expect(html).toContain(`<p>(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt. Starttag ist der Tag, an dem der Betrieb das Abo abschließt (§ 3 Abs. 3). Erst danach schaltet der Anbieter das erste Programm frei; tut er das nach dem Starttag, schreibt er dem Betrieb das Entgelt für die Tage dazwischen gut. Jeder Abrechnungsmonat beginnt am Kalendertag des Starttags; hat ein Monat diesen Tag nicht, am letzten Tag des Monats. Im Jahrestarif ist der Abrechnungszeitraum ein Vertragsjahr ab dem Starttag, im Monatstarif ein Abrechnungsmonat.</p>`);
+    expect(html).toContain(`<p>(3) Im Monatstarif läuft der Vertrag auf unbestimmte Zeit. Jede Seite kann mit einer Frist von 14 Tagen zum Ende eines Abrechnungsmonats kündigen. Textform genügt, zum Beispiel eine E-Mail. Nutzt der Betrieb den Dienst nach Vertragsende weiter, verlängert sich der Vertrag dadurch nicht (§ 545 BGB gilt nicht). Die Kündigung aus wichtigem Grund bleibt unberührt.</p>`);
+    expect(html).toContain(`<p>(1) Das Entgelt beträgt je Standort im Monatstarif 39 € im Monat, für Standorte mit „Termin + Treue“ (§ 1 Abs. 6) 59 €; im Jahrestarif 299 € im Jahr, für Standorte mit „Termin + Treue“ 449 €. Für Standorte, die der Betrieb später hinzunimmt, zahlt er ab ihrem Starttag, im laufenden Abrechnungszeitraum anteilig nach Tagen.</p>`);
+    // Legal, 10 Dec (founder Q-132): Jahrestarif renews with 14 days' notice and a reminder; the plate is sold; no setup fee line any more.
+    expect(html).toContain("<p>(4) Im Jahrestarif läuft der Vertrag ein Vertragsjahr und verlängert sich jeweils um ein weiteres, wenn keine Seite mit einer Frist von 14 Tagen zum Ende des Vertragsjahres kündigt.");
+    expect(html).toContain("Sonst wird nichts erstattet.</p>");
+    expect(html).toContain("<p>(6) Das erste NFC-Schild kauft der Betrieb für einmalig 30 €; es gehört ihm, sobald es bezahlt ist.");
+    expect(html).toContain("Weitere Schilder, auch als Ersatz, kosten je 30 €.</p>");
+    expect(html).not.toContain("Einrichtungsgebühr");
+    expect(html).toContain("Stellt der Anbieter einen Aufsteller, bleibt er sein Eigentum und wird nach Vertragsende auf Anfrage zurückgegeben. Für das NFC-Schild gilt § 3 Abs. 6.</p>");
+    expect(html).toContain(`<p>(3) Das Entgelt für den ersten Abrechnungszeitraum zahlt der Betrieb beim Abschluss des Abos per SEPA-Lastschrift oder Karte über den Zahlungsdienstleister Stripe, im Inhaberbereich oder über einen Zahlungslink des Anbieters; dafür erteilt er ein SEPA-Lastschriftmandat oder hinterlegt eine Karte. Danach zieht der Anbieter das Entgelt jeweils zu Beginn des Abrechnungszeitraums auf demselben Weg ein und kündigt eine Lastschrift abweichend von der üblichen Frist mindestens zwei Tage vorher an. Die Rechnung erhält der Betrieb per E-Mail.</p>`);
+    expect(html).toContain(`(2) Vor dem Starttag fällt kein Entgelt an; das NFC-Schild berechnet der Anbieter nach § 3 Abs. 6. Kündigt der Betrieb vor dem Starttag, endet der Vertrag mit Zugang der Kündigung. Hat der Betrieb „Konto erstellen“ vor dem ${OWNER_TERMS.stand} gewählt, gelten für seinen ersten Abrechnungsmonat weiter die Regeln der Fassung, die er damals angenommen hat.</p>`);
+    expect(html).not.toMatch(/Monat kostenlos|kostenlose[nr]? Monat|gratis|zweiten Abrechnungsmonat|Programm beenden/);
     // ENG-339, Legal § 5 (23 Nov): Termin + Treue, word for word.
     expect(html).toContain("</p><p>(6) Auf Wunsch des Betriebs kann der Anbieter für einzelne Standorte „Termin + Treue“ einschalten. Für diese Standorte kommt die Terminbuchung hinzu: Die Kundschaft bucht Termine über ihre Karte und kann Erinnerungen einschalten, soweit Browser und Gerät Mitteilungen erlauben. Der Betrieb kann telefonisch vereinbarte Termine bei der Karte eintragen und die Online-Buchung für Karten mit nicht wahrgenommenen Terminen pausieren. Diese Funktionen bleiben erhalten, solange der Standort „Termin + Treue“ hat. Zahlungen und Anzahlungen für Termine sind nicht enthalten.</p><h2>§ 2 Start, Laufzeit, Kündigung</h2>");
-    expect(html).toContain("</p><p>(5) „Termin + Treue“ gilt ab dem Tag, an dem der Anbieter es für den Standort einschaltet; für den Rest des laufenden Abrechnungsmonats berechnet er den Unterschied anteilig nach Tagen mit der nächsten Rechnung. Der Betrieb kann in Textform zum Ende des laufenden Abrechnungsmonats zurück zum Entgelt von 49 € wechseln. Ab dann können für den Standort keine neuen Termine gebucht oder eingetragen werden; bereits gebuchte Termine bleiben im Inhaberbereich sichtbar und exportierbar.</p><h2>§ 4 Pflichten des Betriebs</h2>");
+    expect(html).toContain("</p><p>(5) „Termin + Treue“ gilt ab dem Tag, an dem der Anbieter es für den Standort einschaltet; für den Rest des laufenden Abrechnungszeitraums berechnet er den Unterschied anteilig nach Tagen mit der nächsten Rechnung. Der Betrieb kann in Textform zum Ende des laufenden Abrechnungszeitraums zurück zum Entgelt ohne „Termin + Treue“ wechseln. Ab dann können für den Standort keine neuen Termine gebucht oder eingetragen werden; bereits gebuchte Termine bleiben im Inhaberbereich sichtbar und exportierbar.</p><p>(6) Das erste NFC-Schild");
     // ENG-323, Legal's T-2 as § 1 (5), right after (4).
-    expect(html).toContain(`Wesentliche Änderungen kündigt der Anbieter mindestens zwei Wochen vorher in Textform an.</p><p>(5) Die Lage eines Standorts bestimmt der Betrieb über eine Suche, die Google Maps nutzt, sobald der Anbieter sie anbietet. Für diese Suche gelten die <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Zusätzlichen Nutzungsbedingungen für Google Maps/Google Earth</a> und die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Google</a>.</p>`);
+    expect(html).toContain(`zu diesem Zeitpunkt in Textform kündigen.</p><p>(5) Die Lage eines Standorts bestimmt der Betrieb über eine Suche, die Google Maps nutzt, sobald der Anbieter sie anbietet. Für diese Suche gelten die <a href="https://maps.google.com/help/terms_maps/" target="_blank" rel="noopener">Zusätzlichen Nutzungsbedingungen für Google Maps/Google Earth</a> und die <a href="https://policies.google.com/privacy" target="_blank" rel="noopener">Datenschutzerklärung von Google</a>.</p>`);
     expect(html).toContain("(1) Der Vertrag kommt zustande, wenn der Betrieb bei der Registrierung „Konto erstellen“ wählt.");
     // Legal § 7: the in-app cancellation is still hidden, so § 2 (3) names only the email.
     expect(html).toContain("Textform genügt, zum Beispiel eine E-Mail.");
@@ -229,7 +237,7 @@ describe("owner sign-up acceptance", () => {
     expect(html.includes("[[")).toBe(hasOpenMarks());
     for (const mark of Object.values(AVV_FILL_INS)) expect(html).toContain(mark);
     // Founder, 20 Nov: Google Wallet is in the AVV, with Google as its own controller (Legal's text B), not a sub-processor.
-    expect(html).toContain("<p><strong>Google (nur wenn Google Wallet für den Betrieb freigeschaltet ist).</strong> Fügt eine Kundin oder ein Kunde die Karte zu Google Wallet hinzu, übermittelt der Anbieter auf Weisung des Betriebs über die Google Wallet API an Google. Vertragspartner der Google Wallet API ist die Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA; für Daten aus dem Europäischen Wirtschaftsraum ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, verantwortlich. Übermittelt werden zum Programm Name und Logo des Betriebs, Programmname, Farbe und, falls eingetragen, die Lage des Standorts; zur Karte Kartennummer, QR-Kartencode, Stempel- oder Punktestand, die nächste Prämie mit ihrem Status und, nur mit Einwilligung, Nachrichten des Betriebs auf dem Pass. Google verarbeitet diese Daten als eigener Verantwortlicher nach seinen eigenen Bedingungen und Datenschutzhinweisen; Google ist kein Unterauftragsverarbeiter im Sinne von § 5. Grundlage für den Drittlandbezug: EU-US Data Privacy Framework (Zertifizierung der Google LLC). Wird die Karte geschlossen oder neu ausgestellt, setzt der Anbieter den Pass auf ungültig und entfernt Kartennummer, QR-Kartencode und Stand.</p>");
+    expect(html).toContain("<p><strong>Google (nur wenn Google Wallet für den Betrieb freigeschaltet ist).</strong> Fügt eine Kundin oder ein Kunde die Karte zu Google Wallet hinzu, übermittelt der Anbieter auf Weisung des Betriebs über die Google Wallet API an Google. Vertragspartner der Google Wallet API ist die Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA; für Daten aus dem Europäischen Wirtschaftsraum ist Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irland, verantwortlich. Übermittelt werden zum Programm Name und Logo des Betriebs, Programmname, Farbe und, falls eingetragen, die Lage des Standorts; zur Karte Kartennummer, QR-Kartencode, Stempel- oder Punktestand, die nächste Prämie mit ihrem Status, den Vornamen, falls eingetragen, und, nur mit Einwilligung, Nachrichten des Betriebs auf dem Pass. Google verarbeitet diese Daten als eigener Verantwortlicher nach seinen eigenen Bedingungen und Datenschutzhinweisen; Google ist kein Unterauftragsverarbeiter im Sinne von § 5. Grundlage für den Drittlandbezug: EU-US Data Privacy Framework (Zertifizierung der Google LLC). Wird die Karte geschlossen oder neu ausgestellt, setzt der Anbieter den Pass auf ungültig und entfernt Kartennummer, QR-Kartencode, Stand und Vorname.</p>");
     expect(html.indexOf("<strong>Apple.</strong>")).toBeLessThan(html.indexOf("<strong>Google (nur wenn"));
     expect(html).toContain("<p><strong>Art der Verarbeitung:</strong> Erheben, Speichern, Abfragen, Verwenden, Anzeigen für das Team, Übermitteln an Unterauftragsverarbeiter und, soweit Google Wallet freigeschaltet ist, an Google als eigenen Verantwortlichen (Anlage 3), Export, Löschen.</p>");
     expect(html).toContain("Einträge eines Programms bei Google Wallet lassen sich nicht löschen; der Anbieter deaktiviert die Pässe und überschreibt den Eintrag mit neutralen Angaben ohne Namen und Logo des Betriebs.</p>");
@@ -253,12 +261,12 @@ describe("Loynara Termin legal texts", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
     expect(html).toContain("<p>Loynara setzt auf deinem Gerät nur technisch notwendige Cookies und Browserspeicher ein. Sie verbinden dein Gerät mit deiner Karte, damit du sie wieder öffnen kannst und das Team einen Besuch für die richtige Karte bestätigen kann. Es gibt keine Werbe- oder Analyse-Cookies und keine Tracker von Drittanbietern.</p>");
     expect(html).not.toContain("bleiben auf deinem Gerät gespeichert, damit sie beim nächsten Termin schon eingetragen sind");
-    expect(html).toContain("Stand: 5. Dezember 2026.");
+    expect(html).toContain("Stand: 10. Dezember 2026.");
   });
 
   it("the privacy notice's Terminbuchung section is Legal's five paragraphs, in order, and nothing of the old one", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
-    const section = html.slice(html.indexOf('<h2 id="terminbuchung">'), html.indexOf('<h2 id="geburtstag">'));
+    const section = html.slice(html.indexOf('<h2 id="terminbuchung">'), html.indexOf('<h2 id="vorname">'));
     expect(section).toBe(['<h2 id="terminbuchung">Terminbuchung</h2>',
       "<p><strong>Terminbuchung.</strong> Bietet das Geschäft Online-Termine an, kannst du über deine Karte einen Termin buchen. Vereinbarst du einen Termin am Telefon, kann das Geschäft ihn über deine Kartennummer bei deiner Karte eintragen. Dafür speichern wir deinen Namen, freiwillig deine Telefonnummer, die gebuchte Leistung mit Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit sowie den Verlauf des Termins (angefragt, bestätigt, verschoben, abgesagt, erledigt oder nicht erschienen). Das Geschäft sieht Name und Telefonnummer bei seinen Terminen und kann sie exportieren. Rechtsgrundlage ist die Durchführung des Termins (Art. 6 Abs. 1 Buchst. b DSGVO).</p>",
       "<p><strong>Erinnerungen.</strong> Schaltest du auf deiner Karte Erinnerungen ein, speichern wir die Push-Adresse deines Browsers. Du bekommst dann einen Tag und zwei Stunden vor dem Termin eine Mitteilung, außerdem eine, wenn das Geschäft deinen Termin bestätigt, verschiebt oder absagt. Zwischen 21 und 8 Uhr schicken wir keine Mitteilungen, außer das Geschäft sagt einen Termin vor 8 Uhr ab, verschiebt oder bestätigt ihn. Sie gehen verschlüsselt über den Push-Dienst deines Browsers (zum Beispiel von Apple, Google oder Mozilla). Schaltest du die Erinnerungen aus, löschen wir die Push-Adresse. Rechtsgrundlage ist die Durchführung des Termins (Art. 6 Abs. 1 Buchst. b DSGVO).</p>",
@@ -278,16 +286,16 @@ describe("Loynara Termin legal texts", () => {
     const html = renderToStaticMarkup(createElement(AvvPage)).replaceAll("<!-- -->", "");
     for (const part of [
       "<p><strong>Betroffene Personen:</strong> (a) Kundinnen und Kunden des Betriebs, die eine Karte anlegen, einschließlich Personen, die über eine Empfehlung kommen. (b) Beschäftigte und andere Personen, denen der Betrieb Zugang gibt (Leitung, Kasse), sowie Beschäftigte, die der Betrieb für Termine einträgt, auch ohne eigenen Zugang.</p>",
-      "; Terminbuchung: Name, freiwillig Telefonnummer, Leistung, Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit, Verlauf des Termins, Zahl nicht wahrgenommener Termine in zwölf Monaten, Pause der Online-Buchung mit Grund; Push-Adresse des Browsers für Erinnerungen; Einwilligung in die Mitteilung zum nächsten Termin mit Zeitpunkt und Textversion; Art und Zeitpunkt versendeter Mitteilungen.</p>",
-      "<p><strong>Nicht erhoben:</strong> Anschrift, Geburtsdatum und Zahlungsdaten der Kundschaft; Name und Telefonnummer nur bei einer Terminbuchung.",
+      "; Terminbuchung: Name, freiwillig Telefonnummer, Leistung, Mitarbeiterin oder Mitarbeiter, Datum und Uhrzeit, Verlauf des Termins, Zahl nicht wahrgenommener Termine in zwölf Monaten, Pause der Online-Buchung mit Grund; Push-Adresse des Browsers für Erinnerungen; Einwilligung in die Mitteilung zum nächsten Termin mit Zeitpunkt und Textversion; Art und Zeitpunkt versendeter Mitteilungen",
+      "<p><strong>Nicht erhoben:</strong> Anschrift, Geburtsdatum und Zahlungsdaten der Kundschaft; Name und Telefonnummer nur bei einer Terminbuchung, ein Vorname nur, wenn die Kundin oder der Kunde ihn selbst einträgt.",
       "Push-Abonnement des Kassengeräts (falls genutzt); Anmeldedaten: Passwort nur als Prüfwert, bei Passkeys öffentlicher Schlüssel, Kennung, Zähler und Angaben zum Speicherort; für Termine: Name, Arbeitszeiten und Leistungen, auch für Beschäftigte ohne Zugang.</p>",
-      "Benachrichtigung auf dem Kassengerät, Online-Terminbuchung und Eintragen telefonisch vereinbarter Termine bei der Karte, mit Erinnerungen und Umgang mit nicht wahrgenommenen Terminen.</p>",
+      "Benachrichtigung auf dem Kassengerät, Online-Terminbuchung und Eintragen telefonisch vereinbarter Termine bei der Karte, mit Erinnerungen und Umgang mit nicht wahrgenommenen Terminen; Anrede mit einem Vornamen, den die Kundin oder der Kunde mit Einwilligung selbst einträgt, auf der Karte, dem Wallet-Pass und für das Team.</p>",
       "Push-Dienste der Kassengeräte (Apple, Google, Mozilla) erhalten nur eine verschlüsselte Benachrichtigung ohne Kundendaten. Mitteilungen zu Terminen gehen verschlüsselt über den Push-Dienst des Browsers der Kundin oder des Kunden; diesen Dienst wählt der Browser, nicht der Anbieter.",
     ]) expect(html).toContain(part);
     expect(html).not.toContain("Nicht erhoben:</strong> Name, Telefonnummer");
     expect(OWNER_AVV.version >= BOOKING_AVV_VERSION).toBe(true);
     // ENG-371 (Legal § 5): the deletion after 12 months is a processing step the instruction names.
-    expect(html).toContain("Kontakt- und Wiederherstellungsdaten entfernt. Name und Telefonnummer aus Terminbuchungen werden zwölf Monate nach dem Termin gelöscht. Buchungen,");
+    expect(html).toContain("Vorname, Kontakt- und Wiederherstellungsdaten entfernt. Name und Telefonnummer aus Terminbuchungen werden zwölf Monate nach dem Termin gelöscht. Buchungen,");
     // ENG-339: new sign-ups accept the terms Fassung with „Termin + Treue“ (OWNER_TERMS is what /register records).
     expect(OWNER_TERMS.version >= BOOKING_TERMS_VERSION).toBe(true);
     expect(html).toContain(OWNER_AVV.stand);
@@ -295,5 +303,28 @@ describe("Loynara Termin legal texts", () => {
 
   it("the rebook consent box is Legal's v2 text", () => {
     expect(REBOOK_CONSENT).toEqual({ version: "booking-rebook-v2", label: "Das Geschäft darf mir eine Mitteilung schicken, wenn es Zeit für den nächsten Termin wäre.", description: "Höchstens einmal nach jedem Termin, nie nachts. Freiwillig, jederzeit hier abschaltbar." });
+  });
+});
+
+// Guest first name: Legal's texts, verbatim (legal-ops/2026-12-10-guest-first-name.md).
+describe("guest first name legal texts", () => {
+  it("the privacy notice has the „Vorname“ section before „Geburtstag“, on consent", () => {
+    const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
+    expect(html).toContain('<h2 id="vorname">Vorname</h2><p>Nach deinem ersten Stempel fragt dich deine Karte einmal nach deinem Vornamen. Die Angabe ist freiwillig; die Karte funktioniert auch ohne. Trägst du einen Vornamen ein, zeigen ihn deine Karte und deine Wallet-Karte, und das Team des Geschäfts sieht ihn an der Kasse, bei Terminen, in der Kundenübersicht und in seinem Datenexport. Für Nachrichten oder Werbung wird er nicht genutzt. Du kannst ihn auf deiner Karte jederzeit ändern oder löschen. Löschst du ihn, entfernen wir ihn sofort; deine Wallet-Karte zeigt ihn nach ihrer nächsten Aktualisierung nicht mehr. Spätestens wenn du die Karte schließt oder das Geschäft seinen Vertrag mit Loynara beendet, löschen wir ihn. Rechtsgrundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO). Sie wird mit Zeitpunkt und Textversion protokolliert; mit dem Löschen widerrufst du sie.</p><h2 id="geburtstag">');
+    for (const part of ["(zu Vorname und Terminbuchung siehe unten)", "Das Geschäft sieht den Stand und den Verlauf deiner Karte, deinen Vornamen, wenn du ihn eingetragen hast, sowie Namen und Telefonnummer, die du bei einer Terminbuchung angibst.",
+      "Beim Schließen werden Link und QR-Code ungültig, dein Vorname und hinterlegte Kontakt- und Wiederherstellungsdaten werden entfernt."]) expect(html).toContain(part);
+    expect(html).not.toContain("aber keinen Namen");
+  });
+
+  it("the AVV lists the first name in Anlage 1 and 2, and names turn on only with this Fassung or a later one", () => {
+    const html = renderToStaticMarkup(createElement(AvvPage)).replaceAll("<!-- -->", "");
+    for (const part of ["; Vorname, den die Kundin oder der Kunde selbst einträgt, mit Zeitpunkt und Textversion der Einwilligung.</p>",
+      "Kein Pflichtname und keine Pflicht-E-Mail für die Karte. Das Team sieht Kartennummern und einen Vornamen nur, wenn die Kundin oder der Kunde ihn selbst eingetragen hat."]) expect(html).toContain(part);
+    expect(html).not.toContain("Kartennummern statt Namen");
+    expect(GUEST_NAME_AVV_VERSION).toBe(OWNER_AVV.version);
+  });
+
+  it("the line under the field is Legal's", () => {
+    expect(nameFieldText("Café Kurz")).toBe("Freiwillig. Dein Vorname steht dann auf deiner Karte und in deiner Wallet, und das Team von Café Kurz sieht ihn. Du kannst ihn jederzeit ändern oder löschen.");
   });
 });
