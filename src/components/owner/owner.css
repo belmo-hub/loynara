@@ -433,6 +433,10 @@ form .ow-btn--primary[type="submit"]:not(.ow-btn--sm), .ow-savebar .ow-btn { min
 /* A segmented control is as wide as its options, not the page (founder, 13 Nov); on a phone it still fills the line. */
 .ow-page > :is(.ow-seg, .ow-segfold) { align-self: flex-start; }
 .ow-segfold > .ow-seg { overflow: clip; overflow-clip-margin: var(--space-1); } /* the fold clips, never the focus ring */
+/* Ergebnisse after a period pick: the last period's figures dim until the new ones come, then stand at full ink again. */
+/* The dim waits 300 ms (DESIGN.md Loading), so a quick read is never seen; .6 keeps the figures readable meanwhile. */
+.ow-results :is(.ow-board, .ow-rows-section) { transition: opacity var(--dur-ui) var(--ease-out); }
+.ow-results[data-stale] :is(.ow-board, .ow-rows-section):not([data-now]) { opacity: .6; transition-delay: 300ms; }
 /* Aktionen's rows keep the 40rem column of the other list pages (Kundenkarten, Programm). */
 .ow-actions > .ow-rows-section { max-width: 40rem; }
 /* So do Ergebnisse, Beratung and the manager's read-only Programm, and a page's loading rows, so the content does not

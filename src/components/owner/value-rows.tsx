@@ -15,12 +15,13 @@ export type ValueRow = { key: string; icon: LucideIcon; title: string; sub?: str
 export type Help = { title?: string; text: ReactNode };
 
 /** A section head on the grey; its „?“ opens the section's live help texts in the shared „So zählen wir“ sheet. */
-export function RowSection({ title, help, helpTitle = BROUGHT_COPY.howWeCountTitle, children }: { title: string; help?: Help[] | null; helpTitle?: string; children: ReactNode }) {
+/** `now`: the section reads today, whatever period the page shows, so a period pick never dims it (owner.css). */
+export function RowSection({ title, help, helpTitle = BROUGHT_COPY.howWeCountTitle, now, children }: { title: string; help?: Help[] | null; helpTitle?: string; now?: boolean; children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const close = () => setOpen(false);
   return (
-    <section className="ow-rows-section" aria-labelledby={id}>
+    <section className="ow-rows-section" aria-labelledby={id} data-now={now || undefined}>
       <div className="ow-rows-head">
         <h2 id={id} className="ow-tiles-title">{title}</h2>
         {help && <button type="button" className="ow-tile-q" aria-haspopup="dialog" onClick={() => setOpen(true)}><CircleHelp size={22} aria-hidden="true" /><span className="ow-sr">{helpTitle} „{title}“</span></button>}
