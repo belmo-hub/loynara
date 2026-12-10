@@ -8,7 +8,7 @@ import type { LocationList } from "@/components/owner/locations-data";
 import { useDirtyGuard, useOwner } from "@/components/owner/owner-context";
 import { locationCreateMessage, locationSwitchMessage } from "@/components/owner/owner-errors";
 import { PageTitle } from "@/components/owner/owner-rows";
-import { ErrorNotice, LoadingBlock, Notice } from "@/components/owner/owner-ui";
+import { ErrorNotice, LoadingBlock, Notice, BusyLabel } from "@/components/owner/owner-ui";
 import { EXTRA_RULES_LABEL, QUESTIONS, RULE_PLACEHOLDER, SETUP_EXTRA_RULES_HINT } from "@/components/owner/program-helpers";
 import { useLoad } from "@/components/owner/use-load";
 import { FieldError } from "@/components/owner/question-form";
@@ -91,7 +91,7 @@ export default function NewLocationPage() {
           <Field error={fields.error} id="lc-reward" label="Erste Prämie"><input id="lc-reward" {...fields.aria("lc-reward")} className="ow-input" value={draft.rewardTitle} onChange={event => set({ rewardTitle: event.target.value })} minLength={2} maxLength={180} required /></Field>
           <Field error={fields.error} id="lc-cost" label={`Kosten in ${draft.programType === "stamp" ? "Stempeln" : "Punkten"}`}><input id="lc-cost" {...fields.aria("lc-cost")} className="ow-input ow-field--narrow" type="number" value={draft.rewardCost} onChange={event => set({ rewardCost: Number(event.target.value) })} min={1} max={100000} step={1} required /></Field>
         </div>
-        <div className="ow-qsave"><button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}>{busy ? "Wird angelegt …" : "Standort und Programm anlegen"}</button></div>
+        <div className="ow-qsave"><button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}><BusyLabel busy={busy} label="Standort und Programm anlegen" busyLabel="Wird angelegt …" /></button></div>
       </form>
     </div>
   );

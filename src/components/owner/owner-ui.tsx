@@ -13,6 +13,12 @@ const ICONS: Record<IconName, LucideIcon> = {
   menu: Menu, close: X, check: Check, plus: Plus, minus: Minus, till: ScanLine, alert: TriangleAlert, info: Info, phone: Smartphone, eye: Eye, pencil: Pencil, calendar: CalendarDays,
 };
 
+/** A button's label and its busy label in one place: both are laid out, so the button keeps the wider one's width and
+ *  never jumps when a request starts or ends; the two crossfade, and the busy one carries a spinner. */
+export function BusyLabel({ busy, label, busyLabel }: { busy: boolean; label: ReactNode; busyLabel: ReactNode }) {
+  return <span className="ow-busy" data-busy={busy || undefined}><span aria-hidden={busy || undefined}>{label}</span><span aria-hidden={!busy || undefined}><span className="ow-spinner" aria-hidden="true" />{busyLabel}</span></span>;
+}
+
 export function OwnerIcon({ name, size = 20 }: { name: IconName; size?: number }) {
   const Icon = ICONS[name];
   return <Icon size={size} aria-hidden="true" focusable="false" />;
@@ -152,13 +158,13 @@ export function SaveBar({ state, errorLabel, onSave, onDiscard, canSave = true, 
       {/* Saved (Design, #426): the status alone, „Gespeichert“ with its check, until the next edit. */}
       {state !== "saved" && <span className="ow-row">
         {onDiscard && <button type="button" className="ow-btn ow-btn--secondary" onClick={onDiscard} disabled={busy}>{discardLabel}</button>}
-        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={() => { pressed.current = true; if (!asSubmit) onSave?.(); }} disabled={busy || !canSave} aria-busy={busy}>{busy ? "Speichern …" : saveLabel}</button>
+        <button type={asSubmit ? "submit" : "button"} className="ow-btn ow-btn--primary" onClick={() => { pressed.current = true; if (!asSubmit) onSave?.(); }} disabled={busy || !canSave} aria-busy={busy}><BusyLabel busy={busy} label={saveLabel} busyLabel="Speichern …" /></button>
       </span>}
       {/* The buttons as they stood while saving, a picture only: they blur out in place while „Gespeichert“ blurs in where
           the save button was (owner.css, Saved). Never shown under reduced motion. */}
       {afterSave && <span className="ow-row ow-savebar-leaving" aria-hidden="true" inert>
         {onDiscard && <span className="ow-btn ow-btn--secondary" aria-disabled="true">{discardLabel}</span>}
-        <span className="ow-btn ow-btn--primary" aria-disabled="true">Speichern …</span>
+        <span className="ow-btn ow-btn--primary" aria-disabled="true"><BusyLabel busy label={saveLabel} busyLabel="Speichern …" /></span>
       </span>}
     </div>
   );

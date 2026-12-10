@@ -26,7 +26,7 @@ import { DemoDataChip, type Tile } from "./overview-board";
 import { useOwner } from "./owner-context";
 import { freshFade } from "./owner-shell";
 import styles from "./customers-view.module.css";
-import { ErrorNotice, LinkPending, LoadingBlock, nf, OwnerIcon, Skeleton } from "./owner-ui";
+import { BusyLabel, ErrorNotice, LinkPending, LoadingBlock, nf, OwnerIcon, Skeleton } from "./owner-ui";
 import { WINBACK_HREF } from "./retention-insights";
 import { useLoad } from "./use-load";
 import type { Winback } from "./winback-card";
@@ -386,7 +386,7 @@ function CardList({ filters, fresh, title, count, lead, controls }: { filters: F
             <LinkPending />
           </Link></li>;
         })}
-          {next && <li><button type="button" className={styles.more} onClick={() => void loadMore()} disabled={moreBusy} aria-busy={moreBusy}>{moreBusy ? "Wird geladen …" : "Weitere Karten laden"}</button></li>}
+          {next && <li><button type="button" className={styles.more} onClick={() => void loadMore()} disabled={moreBusy} aria-busy={moreBusy}><BusyLabel busy={moreBusy} label="Weitere Karten laden" busyLabel="Wird geladen …" /></button></li>}
         </ul>}
       {moreError && <ErrorNotice message={moreError} onRetry={() => void loadMore()} />}
     </section>

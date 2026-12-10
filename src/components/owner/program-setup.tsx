@@ -12,7 +12,7 @@ import { almostGap, winbackBonusMax } from "@/lib/wallet-message-rules";
 import { setupExtras, setupLocation, setupReviewValidation, shopToday } from "./program-setup-validation";
 import { useDirtyGuard, useOwner } from "./owner-context";
 import { ShopSearch, type ShopPlace } from "./shop-search";
-import { CardLinePreview, Notice, NumberStepper } from "./owner-ui";
+import { CardLinePreview, Notice, NumberStepper, BusyLabel } from "./owner-ui";
 import { quoteStart } from "./program-list";
 import { Choices, Control, FieldError, SwitchRow } from "./question-form";
 import { confirmSentence, draftRules, euro, EXTRA_RULES_LABEL, MAX_POINTS_PER_CURRENCY_UNIT, minimumSpendMinor, MIN_SPEND_LABEL, noMinSpendNote, parseWholeNumber, purchaseExample, REWARD_NAME_MISSING, RULE_PLACEHOLDER, ruleKind, SETUP_EXTRA_RULES_HINT, SHORT_NAME, SHORT_RULE, unitDative, unitName, WHOLE_NUMBER, type EarningMode, type ProgramKind } from "./program-helpers";
@@ -282,7 +282,7 @@ export function ProgramSetup() {
           <p className="ow-hint">Papierstempel werden nicht automatisch übernommen. Dein Team prüft und bestätigt jede Übertragung einzeln.</p>
           {error && <div ref={fail} className="ow-qfail"><Notice tone="danger" role="alert">{error} Deine Eingaben sind noch da.</Notice></div>}
         </>}
-        <div className="ow-qsave">{step < LAST ? <button type="submit" className="ow-btn ow-btn--primary">Weiter</button> : <button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}>{busy ? "Speichern …" : "Programm starten"}</button>}</div>
+        <div className="ow-qsave">{step < LAST ? <button type="submit" className="ow-btn ow-btn--primary">Weiter</button> : <button type="submit" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy}><BusyLabel busy={busy} label="Programm starten" busyLabel="Speichern …" /></button>}</div>
       </form>
     </div>
   );

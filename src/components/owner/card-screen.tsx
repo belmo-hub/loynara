@@ -16,7 +16,7 @@ import { unitWord, withUnit } from "@/lib/units";
 import { correctable, CorrectionStep, ReissueStep, sourceLabel } from "./card-actions";
 import { useOwner } from "./owner-context";
 import { BERLIN, daysBetween, shopZone, zoneDay } from "@/lib/german-date";
-import { ErrorNotice, germanDate, nf, Notice } from "./owner-ui";
+import { ErrorNotice, germanDate, nf, Notice, BusyLabel } from "./owner-ui";
 import { useReview } from "./question-form";
 import { useLoad } from "./use-load";
 import s from "./card-screen.module.css";
@@ -141,7 +141,7 @@ export function CardScreen({ id, seed: given, back, onMember }: { id: string; se
                 onCorrect={canAct && correctable(entry) ? () => openStep(`correct:${entry.id}`) : undefined} />)}
             </div>)}
           {olderError && <div className={s.olderError}><ErrorNotice message={olderError} onRetry={() => void loadOlder()} /></div>}
-          {nextCursor && <button type="button" className={cx(mixStyles.more, s.more)} onClick={() => void loadOlder()} disabled={olderBusy}>{olderBusy ? "Wird geladen …" : "Ältere Vorgänge laden"}</button>}
+          {nextCursor && <button type="button" className={cx(mixStyles.more, s.more)} onClick={() => void loadOlder()} disabled={olderBusy}><BusyLabel busy={olderBusy} label="Ältere Vorgänge laden" busyLabel="Wird geladen …" /></button>}
         </section>
         <MixPanel className={s.details} head={<h2 className={mixStyles.h}>Details</h2>}>
           {details.map(([label, value]) => <div key={label} className={mixStyles.row}><div className={`${mixStyles.body} ${s.pair}`}><span className={s.key}>{label}</span><span className={s.value}>{value}</span></div></div>)}

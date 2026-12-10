@@ -3,7 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { postJson, type MeResponse } from "@/components/client-api";
 import { useDirtyGuard, useOwner } from "./owner-context";
-import { SaveBar, type SaveState } from "./owner-ui";
+import { SaveBar, type SaveState, BusyLabel } from "./owner-ui";
 import { useLoad } from "./use-load";
 import { tapModesFor, type TapMode as Mode } from "./tap-modes";
 import { FieldError } from "./question-form";
@@ -53,7 +53,7 @@ function PlateActivation({ programId, onLinked }: { programId: string; onLinked:
     <div className="ow-field"><label htmlFor="plate-code">Code von der Karte in der Box</label><input id="plate-code" {...fields.aria("plate-code")} name="code" className="ow-input" placeholder="XXXX-XXXX-XXXX" autoCapitalize="characters" autoComplete="one-time-code" spellCheck={false} required maxLength={20} style={{ maxWidth: 240 }} /><FieldError id="plate-code-error">{fields.error("plate-code") ?? ""}</FieldError></div>
     {error && <p className="ow-error" role="alert">{error}</p>}
     {linked && <p role="status">{linked}</p>}
-    <div><button type="submit" className="ow-btn ow-btn--secondary" disabled={busy}>{busy ? "Wird geprüft …" : "Platte aktivieren"}</button></div>
+    <div><button type="submit" className="ow-btn ow-btn--secondary" disabled={busy}><BusyLabel busy={busy} label="Platte aktivieren" busyLabel="Wird geprüft …" /></button></div>
   </form>;
 }
 

@@ -5,7 +5,7 @@ import { ChevronLeft } from "lucide-react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { postJson } from "@/components/client-api";
-import { ErrorNotice, LoadingBlock, PageHead } from "@/components/owner/owner-ui";
+import { ErrorNotice, LoadingBlock, PageHead, BusyLabel } from "@/components/owner/owner-ui";
 import { useLoad } from "@/components/owner/use-load";
 
 type Handoff = { id: string; status: "pending" | "complete"; amountMinor: number; currency: "EUR" | "MAD" };
@@ -35,7 +35,7 @@ export default function BillingFixturePage() {
           <p><strong>{amount}</strong> für eine Monatsperiode. Steuerberechnung, externe Zahlung und gültige Rechnung sind nicht Teil dieser Vorschau.</p>
           {error && <ErrorNotice message={error} />}
           <div className="ow-row">
-            {h.status === "pending" && !done && <button type="button" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy} onClick={() => void complete()}>{busy ? "Wird geprüft …" : "Testbuchung bestätigen"}</button>}
+            {h.status === "pending" && !done && <button type="button" className="ow-btn ow-btn--primary" disabled={busy} aria-busy={busy} onClick={() => void complete()}><BusyLabel busy={busy} label="Testbuchung bestätigen" busyLabel="Wird geprüft …" /></button>}
             <Link href="/merchant/billing" className="ow-btn ow-btn--secondary">Zur Abrechnung</Link>
           </div>
         </section>
