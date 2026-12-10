@@ -10,7 +10,7 @@ describe("the example calculation", () => {
     expect(r.rows.map(m => m.visits)).toEqual([4, 8, 12, 16, 20, 24]);
     expect(r.rows.map(m => m.revenue)).toEqual([32, 64, 96, 128, 160, 192]);
     expect(r.totalRevenue).toBe(672);
-    expect(r.totalCost).toBe(294);
+    expect(r.totalCost).toBe(234);
   });
 
   it("follows the inputs instead of fixed numbers", () => {
@@ -47,14 +47,14 @@ describe("the shop-type variants", () => {
       const r = calc(v.numbers);
       expect(r.rows.reduce((sum, m) => sum + m.visits, 0)).toBe(expected[id].visits);
       expect(r.totalRevenue).toBe(expected[id].revenue);
-      expect(r.totalCost).toBe(294);
+      expect(r.totalCost).toBe(234);
       const t = timeline(v);
       const text = Object.fromEntries(t.lines.map(l => [l.id, l.text]));
       expect(text["m1-share"]).toBe("2 von 20 kommen pro Nachricht zurück.");
       expect(text["m1-sum"]).toBe(expected[id].firstMonth);
       expect(text["bar-revenue-value"]).toBe(eur(expected[id].revenue));
       expect(text.few).toBe("Mit nur 2 Nachrichten im Monat");
-      expect(text.assumption).toBe(`Beispiel: ${eur(v.numbers.receiptEur)} pro Besuch, ${eur(49)} im Monat.`);
+      expect(text.assumption).toBe(`Beispiel: ${eur(v.numbers.receiptEur)} pro Besuch, ${eur(39)} im Monat.`);
       expect(t.notes.filter(n => n.id.startsWith("note-1-"))).toHaveLength(v.numbers.messagesPerMonth);
     });
   }
@@ -95,7 +95,7 @@ describe("the video", () => {
     expect(text["m1-share"]).toBe("2 von 20 kommen pro Nachricht zurück.");
     expect(text["m1-sum"]).toBe("2 Nachrichten im Monat = 4 Besuche.");
     expect(text["total-6"]).toBe("672 €");
-    expect(text["bar-cost-value"]).toBe("294 €");
+    expect(text["bar-cost-value"]).toBe("234 €");
   });
 
   it("uses a different shop type for every message of the mixed video", () => {

@@ -7,7 +7,7 @@ export const base = {
   messagesPerMonth: 2,
   returnShare: 0.1, // share of those cardholders who come back per message
   receiptEur: 8, // average receipt, an example
-  priceEur: 49, // Loynara per month
+  priceEur: 39, // Loynara per month, Treue plan net
 };
 
 export type Offer = { sender: string; text: string };

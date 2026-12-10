@@ -12,7 +12,7 @@ excluded from the root tsconfig, lint and Docker build context.
 | `nagelstudio` | Ihr Nagelstudio | 40 € | 2 | 3.360 € |
 | `cafe` | Ihr Café (also Bäckerei) | 6 € | 2 | 504 € |
 
-All share +20 cardholders who allow messages a month, 6 months, 10 % back per message and 49 € a month.
+All share +20 cardholders who allow messages a month, 6 months, 10 % back per message and 39 € a month (Treue, net).
 
 ## Change a receipt or another number
 
