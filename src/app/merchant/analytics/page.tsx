@@ -89,7 +89,7 @@ export default function MerchantAnalyticsPage() {
           ]} />
         </RowSection>
         {/* Today's figures, the same for every period: they never dim with a period pick (owner.css). */}
-        <div style={{ display: "contents" }} data-now><Retention state={retention} reload={reloadRetention} /></div>
+        <Retention state={retention} reload={reloadRetention} />
         <RowSection title="Häufigste eingelöste Prämien">
           {r.rewards.topTitles.length
             ? <Rows rows={r.rewards.topTitles.map(item => ({ key: item.title, icon: Gift, title: item.title, value: nf.format(item.count) }))} />
@@ -129,7 +129,7 @@ function Retention({ state, reload }: { state: Loadable<RetentionSummary>; reloa
   const row = (key: string, icon: ValueRow["icon"], title: string, sub: string, count: number, href: string): ValueRow =>
     ({ key, icon, title, sub, value: nf.format(count), href: count > 0 ? href : undefined });
   return (
-    <RowSection title="Kundenbindung heute" help={s && [
+    <RowSection now title="Kundenbindung heute" help={s && [
       { text: "Stand jetzt, unabhängig vom Zeitraum oben." },
       { title: "Länger nicht da", text: `Früher bestätigte Buchungen, seit ${s.inactiveDays}+ Tagen keine mehr.` },
       { title: "Kurz vor der Prämie", text: "„Kurz vor der Prämie“ rundet auf ganze Einheiten auf." },
