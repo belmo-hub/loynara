@@ -356,8 +356,8 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
             <ol className="ow-muted">{r.cancellationHistory.map((e, i) => <li key={i}>{when(e.at)} · {e.by}: {STEP[e.action] ?? e.action} · {e.oldEndDate ? germanDate(e.oldEndDate) : "kein Datum"} → {e.newEndDate ? germanDate(e.newEndDate) : "kein Datum"}</li>)}</ol>
           </details> : null}
           <Checkbox checked={r.bookingEnabled} disabled={busy} onChange={event => void setBooking(r, event.target.checked)}>Termin + Treue (Online-Buchung für {r.location})</Checkbox>
-          {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid 69 € for. */}
-          {r.bookingEnabled && <p className="ow-muted">Zurück zu 49 €: erst am letzten Tag des Abrechnungsmonats ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
+          {/* Legal § 8 (3 Dec): § 3 (5) keeps Termin + Treue to the end of the month the shop paid the Termin + Treue price for. */}
+          {r.bookingEnabled && <p className="ow-muted">Erst zum Ende des Abrechnungszeitraums ausschalten (Vertragsbedingungen § 3 Abs. 5).</p>}
           {bookingError?.locationId === r.locationId && <p role="alert">{bookingError.text}</p>}
           {/* H0: the row's text actions in one stack, 12 under the block above (the hint, or the checkbox's 44 box when no hint shows), 24 between them; „Keine Koordinaten“ 12 above its action. */}
           {r.status === "active" || rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-6)", marginTop: "var(--space-3)" }}>

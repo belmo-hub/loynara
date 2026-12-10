@@ -238,7 +238,7 @@ describe("shop erasure (ENG-166, DS-05)", () => {
       external: { googleCards: 1, mailgunAddresses: 1 }, confirmationName: "Synthetic owner A", confirmationSentAt: null, confirmationSendableAt: expect.any(Date) });
     expect(record.confirmationEmail).toMatch(/@example\.test$/);
     expect(record.contract).toMatchObject({ cancellation: [expect.objectContaining({ action: "end", by: `operator ${operatorId}`, newEndDate: today }), expect.objectContaining({ action: "end" })] });
-    expect(record.contract).toMatchObject({ plan: { planCode: null, priceMinor: 4900, currency: "EUR", locationCount: 2, providerSubscriptionId: null } });
+    expect(record.contract).toMatchObject({ plan: { planCode: null, priceMinor: 3900, currency: "EUR", locationCount: 2, providerSubscriptionId: null } });
     expect(record.contract.locationPlans).toEqual(expect.arrayContaining([expect.objectContaining({ location: gone.locationId, priceMinor: expect.any(Number), currency: "EUR" })]));
     expect(record.contract.locationPlans).toHaveLength(2);
     for (const text of [gone.email.toLowerCase(), "Am Markt", "Bahnhof A", "Kassel", "laden-a@example.test"]) expect(JSON.stringify(record).toLowerCase()).not.toContain(text.toLowerCase());
