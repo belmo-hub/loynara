@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { pool } from "@/db";
 import { GET as program } from "@/app/api/program/[slug]/route";
-import { createMerchant } from "@/lib/product";
+import { createMerchant, updateProgram } from "@/lib/product";
 import { withEnv } from "@/lib/wallet/test-support";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Integration tests require looplocal_test");
@@ -47,5 +47,23 @@ describe("the public programme read is paced per address", () => {
       expect((await get(programSlug, "198.51.100.41")).status).toBe(429);
       expect((await get(programSlug, "198.51.100.42")).status).toBe(200);
     });
+  });
+});
+
+describe("the public programme names a running Happy Hour for the first page (9 Dec)", () => {
+  const allDay = { days: [1, 2, 3, 4, 5, 6, 7], start: "00:00", end: "24:00" };
+  it("gives its end only while one runs on a points-by-purchase programme", async () => {
+    const owner = randomUUID();
+    await pool.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, false)', [owner, "Happy", `${owner}@example.test`]);
+    const m = await createMerchant({ userId: owner, businessName: "Happy Pizza", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Punktekarte", programType: "points", rulesText: "Punkte pro Euro.", rewardTitle: "Pizza gratis", rewardCost: 100 });
+    await updateProgram({ actorUserId: owner, programSlug: m.programSlug, name: "Punktekarte", rulesText: "Ein Punkt pro Euro.", programType: "points", earningMode: "purchase", pointsPerCurrencyUnit: 1, worse: false });
+    expect(await read(m.programSlug)).not.toHaveProperty("happyHourUntil");
+    await pool.query("UPDATE programs SET happy_hour_enabled = true, happy_hour_windows = $2 WHERE id = $1", [m.programId, JSON.stringify([allDay])]);
+    expect(await read(m.programSlug)).toMatchObject({ happyHourUntil: "24:00" });
+    await pool.query("UPDATE programs SET happy_hour_enabled = false WHERE id = $1", [m.programId]);
+    expect(await read(m.programSlug)).not.toHaveProperty("happyHourUntil");
+  });
+  it("never gives it on a stamp programme", async () => {
+    expect(await read((await shop("Stamp Café")).programSlug)).not.toHaveProperty("happyHourUntil");
   });
 });
