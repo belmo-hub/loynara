@@ -21,8 +21,8 @@ export function inviteWords({ programType, referrerBonus: mine, referredBonus: t
   const parts = [theirs > 0 && `${unit(theirs)} für deine Freundin oder deinen Freund`, mine > 0 && `${unit(mine)} für dich`].filter(Boolean).join(", ");
   return {
     row: `${mine === theirs ? `Je ${unit(mine)} für euch beide` : parts}, beim ersten bestätigten Einkauf`,
-    // Only the inviter gets a bonus: the row names no friend, so the small print does.
-    small: `${theirs === 0 ? "Den Bonus gibt es beim ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte." : "Gilt für eine neue Karte deiner Freundin oder deines Freundes."} Auffällige Fälle prüft das Geschäft vorher.`,
+    // Says whose purchase counts, whichever sides get a bonus (Legal 10 Dec).
+    small: "Gilt für den ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte. Auffällige Fälle prüft das Geschäft vorher.",
   };
 }
 
