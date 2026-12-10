@@ -94,6 +94,8 @@ describe("Demo-Modus (design v3)", () => {
     const cards = await db.select().from(memberships).where(eq(memberships.tenantId, demo.tenantId));
     expect(cards).toHaveLength(6);
     expect(cards.every(card => card.balance > 0 && card.balance < 8)).toBe(true);
+    // /api/qr draws only this shape, so a shorter code leaves the sample card without its QR.
+    expect(cards.every(card => /^sc_[A-Za-z0-9_-]{32}$/.test(card.scanCode))).toBe(true);
     const entries = await db.select().from(ledgerEntries).where(eq(ledgerEntries.tenantId, demo.tenantId));
     expect(entries.length).toBe(cards.reduce((sum, card) => sum + card.balance, 0));
     expect(entries.every(entry => entry.source === "synthetic_seed" && entry.createdAt.getTime() < Date.now() - HOUR)).toBe(true);
