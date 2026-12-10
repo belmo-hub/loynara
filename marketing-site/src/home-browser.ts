@@ -13,30 +13,50 @@ const sheet = $('#sheet');
 sheet.addEventListener('click', event => { if ((event.target as Element).closest('a') && sheet.matches(':popover-open')) sheet.hidePopover(); });
 
 // Hero: the visitor's tap books a stamp on the example card. The same card carries into the scene below.
-const tap = $('#tap'), heroStamps = $$('#heroStamps .st'), banner = $('#heroBanner');
-let stamps = 3, busy = false;
+const tap = $('#tap'), heroStamps = $$('#heroStamps .st'), banner = $('#heroBanner'), heroCard = $('#heroPhone .card'), heroCount = $('#heroCount');
+let stamps = 3, queued = 0, hideBanner: ReturnType<typeof setTimeout> | undefined;
 const goal = (have: number) => have < STAMPS ? `Noch ${STAMPS - have} Stempel bis zu deiner Prämie:` : 'Deine Prämie ist bereit:';
 /** Restarts a CSS animation that is tied to a class. */
 function replay(element: HTMLElement, name: string) { element.classList.remove(name); void element.offsetWidth; element.classList.add(name); }
+/** Number ticker: inside its .tk box (CSS) a rising value rolls in from below, a falling one from above; with reduced
+ *  motion it just changes. Duration and curve are --t-ui and --ease. */
+const tokens = getComputedStyle(document.documentElement), tUi = parseFloat(tokens.getPropertyValue('--t-ui')), ease = tokens.getPropertyValue('--ease').trim();
+const amount = (text: string) => Number(text.replace(/[^\d−]/g, '').replace('−', '-'));
+function roll(element: HTMLElement, text: string) {
+  const old = element.textContent ?? '';
+  if (old === text) return;
+  element.textContent = text;
+  const from = amount(text) < amount(old) ? '-100%' : '100%';
+  if (!reduce) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: tUi, easing: ease });
+}
+// Every tap answers at once and books its own stamp, so a quick second tap is never swallowed.
 tap.addEventListener('click', () => {
-  if (busy) return;
-  busy = true;
-  if (stamps >= STAMPS) { stamps = 3; heroStamps.forEach((stamp, i) => { stamp.classList.remove('pop'); stamp.classList.toggle('on', i < 3); }); }
   tap.classList.add('done'); replay(tap, 'flash');
-  banner.classList.add('show');
-  setTimeout(() => {
-    const stamp = heroStamps[stamps];
-    stamp.style.setProperty('--rot', `${stamps % 2 ? 6 : -7}deg`);
-    stamp.classList.add('on');
-    if (!reduce) replay(stamp, 'pop');
-    stamps++;
-    $('#heroCount').textContent = `${stamps} von ${STAMPS}`;
-    $('#heroGoal').textContent = goal(stamps);
-    $('#tapStatus').textContent = `Beispiel: Dein Team hat bestätigt. Stempel ${stamps} von ${STAMPS} gelandet.`;
-    syncScene();
-    setTimeout(() => { banner.classList.remove('show'); busy = false; }, 1600);
-  }, 420);
+  if (stamps + queued >= STAMPS) {
+    // A full card starts over only once its last stamp and the reward press have played.
+    // With reduced motion nothing animates, so the reward holds while its banner shows.
+    if (queued || heroCard.getAnimations({ subtree: true }).length || (reduce && banner.classList.contains('show'))) return;
+    stamps = 3; heroCount.textContent = '3'; $('#heroGoal').textContent = goal(3);
+    heroStamps.forEach((stamp, i) => { stamp.classList.remove('pop'); stamp.classList.toggle('on', i < 3); });
+  }
+  queued++;
+  banner.classList.add('show'); clearTimeout(hideBanner);
+  setTimeout(land, 420);
 });
+function land() {
+  queued--;
+  const stamp = heroStamps[stamps];
+  stamp.style.setProperty('--rot', `${stamps % 2 ? 6 : -7}deg`);
+  stamp.classList.add('on');
+  if (!reduce) replay(stamp, 'pop');
+  stamps++;
+  roll(heroCount, String(stamps));
+  $('#heroGoal').textContent = goal(stamps);
+  $('#tapStatus').textContent = `Beispiel: Dein Team hat bestätigt. Stempel ${stamps} von ${STAMPS} gelandet.`;
+  syncScene();
+  if (stamps === STAMPS) replay(heroCard, 'press');
+  if (!queued) hideBanner = setTimeout(() => banner.classList.remove('show'), 1600);
+}
 
 // Scene: four steps driven by scroll, on the hero's card. With reduced motion the steps are stacked stills (CSS).
 const scene = $('#ablauf'), track = $$('.track i'), sceneStamps = $$('#sceneStamps .st'), passDots = $$('#passDots i');

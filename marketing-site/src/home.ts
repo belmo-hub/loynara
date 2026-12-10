@@ -42,7 +42,7 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         <p class="goalline" id="heroGoal">Noch 5 Stempel bis zu deiner Prämie:</p>
         <div class="card"><b>Pizza aufs Haus</b><small>ab 8 Stempeln</small>
           <div class="stamps" id="heroStamps"><i class="st on" data-rot="-8"></i><i class="st on" data-rot="5"></i><i class="st on" data-rot="-3"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i><i class="st"></i></div>
-          <div class="count"><span>Beispiel</span><span id="heroCount">3 von 8</span></div>
+          <div class="count"><span>Beispiel</span><span><span class="tk"><span id="heroCount">3</span></span> von 8</span></div>
         </div>
       </div></div>
       <div class="side r">
