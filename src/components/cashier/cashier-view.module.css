@@ -44,8 +44,10 @@
 .stack > :global(button):last-child:not(:first-child) { justify-self: start; }
 .eyebrow { color: var(--color-ink-muted); font-size: var(--text-14); font-weight: var(--weight-label); }
 .locator { margin: 0; font: var(--weight-heavy) var(--text-28)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
-/* Under a guest's first name, the card number keeps the locator's figures on its own line (Design, 10 Dec). */
-.code { margin: var(--space-1) 0 0; font: var(--weight-strong) var(--text-18)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+/* A guest's first name in the locator's place wraps, at most two lines (Design's FIX 2, #487); the number under it
+   keeps the locator's figures on its own line (Design, 10 Dec). */
+.named { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.code { margin: var(--space-1) 0 0; white-space: nowrap; font: var(--weight-strong) var(--text-18)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .meta { margin: 0; font-weight: var(--weight-label); }
 .help { margin: 0; color: var(--color-ink-muted); font-size: var(--text-14); line-height: var(--leading-body); }
 

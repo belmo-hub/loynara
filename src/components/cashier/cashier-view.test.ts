@@ -320,3 +320,14 @@ describe("the guest's first name at the till (10 Dec)", () => {
     expect(cashierCard(lookup, "sc").firstName).toBe("Sara");
   });
 });
+
+describe("a long first name at the till (Design FIX 1 and 2, #487)", () => {
+  const long = "Maximiliane-Annabelle Theodora Wilhelmin";
+  it("marks the name to wrap in both layouts and keeps the full name for screen readers", () => {
+    const goal = view("de", { firstName: long, programType: "stamps", rewards: [{ id: "r1", name: "Kaffee", cost: 8, eligible: false }] });
+    expect(goal).toMatch(new RegExp(`<b>${long}</b><span class="[^"]*code`));
+    expect(goal).toContain(`${long}, K-7QX2MA`);
+    expect(view("de", { firstName: long, rewards: [] })).toMatch(new RegExp(`id="cashier-card-title" class="[^"]*named[^"]*">${long}</h2>`));
+    expect(view("de", { rewards: [] })).not.toMatch(/class="[^"]*named/);
+  });
+});
