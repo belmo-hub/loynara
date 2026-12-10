@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { withUnit } from "@/lib/units";
 import { apiJson, type ReferralShare } from "./client-api";
-import { Check, ChevronDown, Gift, Share2, UserPlus } from "lucide-react";
+import { Check, ChevronDown, Copy, Gift, Share2, UserPlus } from "lucide-react";
 import { Button } from "./ui/button";
 import { TextField } from "./ui/field";
 import { MixTile, mixStyles as mix } from "./ui/mix";
@@ -26,30 +26,36 @@ export function inviteWords({ programType, referrerBonus: mine, referredBonus: t
   };
 }
 
-const shownKey = (cardLocator: string) => `loynara:invite-shown:${cardLocator}`;
-function shownFor(cardLocator: string) { try { return localStorage.getItem(shownKey(cardLocator)); } catch { return null; } }
-function markShown(cardLocator: string, prompt: string) { try { localStorage.setItem(shownKey(cardLocator), prompt); } catch { /* no storage: it opens again on the next load, until the next booking */ } }
+// What this device has already shown by itself: the invite opening ("invite-shown") and the thanks row ("invite-thanks").
+const shownKey = (what: string, cardLocator: string) => `loynara:${what}:${cardLocator}`;
+function shownFor(key: string) { try { return localStorage.getItem(key); } catch { return null; } }
+function markShown(key: string, value: string) { try { localStorage.setItem(key, value); } catch { /* no storage: it shows again on the next load, until the next booking */ } }
 
 /**
  * „Freunde einladen“ (German cards): one row under the card, naming the bonus, that opens in place to the small print and
  * one button. It opens by itself once per `prompt` (the second booking, a redeemed reward); while `hold` is "held" the stamp
- * is still landing, so it opens after. `thanks`: the inviter's bonus that just landed.
+ * is still landing, so it opens after. `thanks`: the inviter's bonus that just landed, shown on one load per device.
  * French cards keep the earlier panel (no new French copy until the founder asks): without `hold` in the panels below,
  * with it (ENG-206) the compact block under the card, "held" shut while the stamp lands and "released" opening in place.
  * `share` is what the card read brought: the block is then part of the card's first paint and asks for nothing itself.
  */
-export function CardReferral({ token, locale, hold, share: fromCard, cardLocator = "", prompt, thanks }: { token: string; locale: "de" | "fr"; hold?: ReferralHold; share?: ReferralShare; cardLocator?: string; prompt?: string; thanks?: number }) {
+export function CardReferral({ token, locale, hold, share: fromCard, cardLocator = "", prompt, thanks }: { token: string; locale: "de" | "fr"; hold?: ReferralHold; share?: ReferralShare; cardLocator?: string; prompt?: string; thanks?: { amount: number; at: string } }) {
   const [fetched, setShare] = useState<ReferralShare | null>(null);
   const share = fromCard ?? fetched;
   const [error, setError] = useState("");
   const { copied, copy: copyLink } = useCopy();
   const { text: copiedText, live, announce } = useCardStatus("referral");
-  const promptNow = prompt && hold !== "held" && shownFor(cardLocator) !== prompt ? prompt : undefined;
+  const promptNow = prompt && hold !== "held" && shownFor(shownKey("invite-shown", cardLocator)) !== prompt ? prompt : undefined;
   const [open, setOpen] = useState(Boolean(promptNow));
   const [opened, setOpened] = useState(promptNow);
   if (promptNow !== opened) { setOpened(promptNow); if (promptNow) setOpen(true); }
   // Opening by itself counts as the once: it does not open again at the counter on the next load.
-  useEffect(() => { if (promptNow) markShown(cardLocator, promptNow); }, [promptNow, cardLocator]);
+  useEffect(() => { if (promptNow) markShown(shownKey("invite-shown", cardLocator), promptNow); }, [promptNow, cardLocator]);
+  // The thanks row the same way: on the load that first sees the bonus, then it lives in „Letzte Aktivität“ only.
+  const thanksNow = thanks && shownFor(shownKey("invite-thanks", cardLocator)) !== thanks.at ? thanks.at : undefined;
+  const [thanksAt, setThanksAt] = useState(thanksNow);
+  if (thanksNow && thanksNow !== thanksAt) setThanksAt(thanksNow);
+  useEffect(() => { if (thanksNow) markShown(shownKey("invite-thanks", cardLocator), thanksNow); }, [thanksNow, cardLocator]);
   const panelId = useId();
   useEffect(() => {
     if (fromCard) return;
@@ -76,13 +82,13 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
     if (await copyLink(share.shareUrl)) { announce(french ? "Lien copié." : "Link kopiert."); setError(""); }
     else { setError(french ? "Copie impossible. Sélectionnez et copiez le lien ci-dessous." : "Kopieren fehlgeschlagen. Wähle den Link unten aus und kopiere ihn manuell."); }
   }
-  const copyButton = (variant?: "secondary", className?: string) => <Button variant={variant} size="sm" className={className} onClick={() => void copy()}><CopyLabel copied={copied} label={french ? "Copier le lien" : "Link kopieren"} done={french ? "Copié" : "Kopiert"} /></Button>;
+  const copyButton = (variant?: "secondary", className?: string, icon?: ReactNode) => <Button variant={variant} size="sm" className={className} icon={icon} onClick={() => void copy()}><CopyLabel copied={copied} label={french ? "Copier le lien" : "Link kopieren"} done={french ? "Copié" : "Kopiert"} /></Button>;
 
   if (!french) {
     const words = inviteWords(share);
     return <Reveal open gap="var(--space-4)"><section className={mix.panel}>
-      {thanks ? <div className={mix.row} data-lead="tile"><MixTile><Check size={20} /></MixTile>
-        <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt.</b><small>+{withUnit(thanks, share.programType, "de")} auf deiner Karte</small></span></span>
+      {thanks && thanks.at === thanksAt ? <div className={mix.row} data-lead="tile"><MixTile><Check size={20} /></MixTile>
+        <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt.</b><small>+{withUnit(thanks.amount, share.programType, "de")} auf deiner Karte</small></span></span>
       </div> : null}
       <button type="button" className={`${mix.row} ${styles.inviteRow}`} data-lead="tile" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         <MixTile><UserPlus size={20} /></MixTile>
@@ -92,7 +98,7 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
         <p className={styles.muted}>{words.small}</p>
         {share.progress && share.progress.signedUp > 0 && <p className={styles.state}>{`${share.progress.signedUp} ${share.progress.signedUp === 1 ? "Anmeldung" : "Anmeldungen"} über deinen Link, davon ${share.progress.qualified} mit gutgeschriebenem Bonus.`}</p>}
         {/* One button: the phone's share sheet has „Kopieren“ in it; without one, copying is the action. */}
-        {canShare ? <Button size="sm" className={styles.inviteAction} icon={<Share2 size={16} />} onClick={() => void nativeShare()}>Einladung teilen</Button> : copyButton(undefined, styles.inviteAction)}
+        {canShare ? <Button size="sm" className={styles.inviteAction} icon={<Share2 size={16} />} onClick={() => void nativeShare()}>Einladung teilen</Button> : copyButton(undefined, styles.inviteAction, <Copy size={16} />)}
         <CardStatusLine text={copiedText} live={live} className={styles.state} />
         {error && <><p role="alert" className={styles.error}>{error}</p><TextField label="Link zum Teilen" readOnly value={share.shareUrl} onFocus={event => event.target.select()} /></>}
       </div></Reveal>
