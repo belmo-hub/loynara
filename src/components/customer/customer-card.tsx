@@ -163,6 +163,14 @@ export function CustomerCard(props: CustomerCardProps) {
   const bandStart = programType === "points" && crossed ? `calc(var(--dur-ui) + var(--dur-reward) + ${(crossed - 1) * 90}ms)` : undefined;
   const bandDelay = bandStart ? { "--band-delay": bandStart } as CSSProperties : undefined;
   const bandArrives = readyCount > 0 && Boolean(moment && !rewards.some((reward) => moment.balance - moment.credited >= reward.cost));
+  // The first-name ask (Design, 10 Dec, re-check FIX 3 and 4): on the visit whose stamp brings it, it sits above the
+  // ticket and rises once with the booking moment (keyed on the moment, set in the same render as the read, so it never
+  // paints open first), after the stamps land and one --dur-ui after a band that arrives too. Unanswered on a later
+  // visit it stands still after the ticket, so the QR the guest shows at the counter stays in view.
+  const [askArrives, setAskArrives] = useState(false);
+  if (props.name?.ask && moment && !askArrives) setAskArrives(true);
+  const ask = props.name?.ask ? <div className={styles.askSlot} data-arrive={(askArrives && moment) ? true : undefined}
+    style={{ "--ask-delay": bandArrives ? `calc(${bandStart ?? "var(--dur-reward)"} + var(--dur-ui))` : "var(--dur-reward)" } as CSSProperties}>{props.name.ask}</div> : null;
   const rewardMoment = Boolean(moment && rewards.some((reward) => reward.cost <= moment.balance && reward.cost > moment.balance - moment.credited));
   const notes = goodToKnow({ t, locale, programType, happyHourUntil, winback, pointsExpiry, challenge, level, changes, openRules: () => setSheet("rules") });
   const wallets = walletButtons(props, t);
@@ -194,8 +202,7 @@ export function CustomerCard(props: CustomerCardProps) {
         {readyCount > 0 ? <div className={styles.bandSlot} data-arrive={bandArrives || undefined} style={bandDelay}><div><p className={styles.band}><span className={styles.bandIcon}><Gift size={22} aria-hidden="true" /></span><span><b>{t.readyTitle}</b><small>{t.readyText}</small></span></p></div></div> : null}
       </div>
 
-      {/* The first-name ask (Design, 10 Dec): after the stamps have landed, one --dur-ui after a band that arrives too. */}
-      {props.name?.ask ? <div className={styles.askSlot} data-arrive={landed !== undefined || undefined} style={{ "--ask-delay": bandArrives ? `calc(${bandStart ?? "var(--dur-reward)"} + var(--dur-ui))` : "var(--dur-reward)" } as CSSProperties}>{props.name.ask}</div> : null}
+      {askArrives ? ask : null}
 
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
@@ -206,6 +213,7 @@ export function CustomerCard(props: CustomerCardProps) {
           {props.refreshFailed ? <p className={styles.alert} role="alert">{t.refreshFailed}</p> : null}
         </div> : null}
       </section>
+      {askArrives ? null : ask}
 
       {wallets.length ? <Wallet {...props} t={t} buttons={wallets} /> : null}
       {props.booking}

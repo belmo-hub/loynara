@@ -60,6 +60,11 @@
 .kasse .id { min-width: min-content; }
 .kasse .id b { white-space: nowrap; }
 .kasse .n { flex-shrink: 4; min-width: min-content; }
+/* A guest's first name over the number (10 Dec): the name wraps, at most two lines, and the number under it keeps the
+   no-break instead (Design's FIX 1 and 2, #487). The screen-reader heading carries the full name. */
+.kasse .id:has(.code) { min-width: 0; }
+.kasse .id:has(.code) b { white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.kasse .id .code { white-space: nowrap; }
 @container (max-width: 280px) { .kasse .mark { display: none; } }
 .kasse .foot { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
 /* Under large text only (the card is narrower than 15 of its own em; at 100 % even a 320 phone is wider): the balance goes

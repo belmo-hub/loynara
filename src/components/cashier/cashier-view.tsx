@@ -419,7 +419,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     </div>}
     {shown && !goal && <section className={styles.card} aria-labelledby="cashier-card-title">
       <div className={cx("card-result-head", styles.cardHead)}>
-        <div><span className={styles.eyebrow}>{verifiedLine}</span><h2 id="cashier-card-title" className={styles.locator}>{shown.firstName || shown.cardLocator}</h2>{shown.firstName && <p className={styles.code}>{shown.cardLocator}</p>}</div>
+        <div><span className={styles.eyebrow}>{verifiedLine}</span><h2 id="cashier-card-title" className={cx(styles.locator, shown.firstName && styles.named)}>{shown.firstName || shown.cardLocator}</h2>{shown.firstName && <p className={styles.code}>{shown.cardLocator}</p>}</div>
         {card || !camera ? <Button variant="secondary" size="lg" onClick={() => { setConfirm(null); onClear(); }}>{t.other}</Button> : null}
       </div>
       {doneNote}
