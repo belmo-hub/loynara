@@ -1,0 +1,22 @@
+{
+  "name": "loynara-snowball-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "render": "sh render.sh"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.544",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "remotion": "4.0.544"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.0",
+    "typescript": "5.9.3",
+    "vitest": "5.0.2"
+  }
+}

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +11,7 @@ vi.mock("react", async original => {
 });
 vi.mock("next/navigation", () => ({ useSearchParams: () => new URLSearchParams(state.query), useRouter: () => ({ push: () => {} }) }));
 vi.mock("./owner-context", () => ({ useDirtyGuard: () => {}, useOwner: () => ({ me: { role: state.role, businessName: "Synthetic Café", locationName: "Berlin", programSlug: "synthetic", programType: "stamp", hiddenSurfaces: [] }, locations: [], announce: () => {} }) }));
-vi.mock("./use-load", () => ({ useLoad: (url: string) => [{ state: "ok", data: url.startsWith("/api/merchant/campaigns") ? { deliveryMode: state.mode, campaigns: state.campaigns } : { rewards: [{ id: "version", rewardId: "75e35319-6a75-4377-bb91-a6c5ce1bcd00", title: "Coffee", cost: 8 }] } }, () => {}] }));
+vi.mock("./use-load", () => ({ useLoad: (url: string) => [{ state: "ok", at: 2, data: url.startsWith("/api/merchant/campaigns") ? { deliveryMode: state.mode, campaigns: state.campaigns } : { rewards: [{ id: "version", rewardId: "75e35319-6a75-4377-bb91-a6c5ce1bcd00", title: "Coffee", cost: 8 }] } }, () => {}] }));
 
 import { CampaignsView } from "./campaigns-view";
 import MerchantAudiencesPage from "@/app/merchant/audiences/page";
@@ -77,5 +79,45 @@ describe("campaign builder rejects invalid audience thresholds before API calls"
   ])("allows valid selected audiences and ignores inactive fields: %j", patch => {
     expect(buttonMarkup(builderMarkup(patch), "Weiter")).not.toContain('disabled=""');
     expect(buttonMarkup(builderMarkup(patch, 2), "Entwurf speichern")).not.toContain('disabled=""');
+  });
+});
+
+describe("the row an action just changed (O3)", () => {
+  it("marks only that row, and the mark fades once over 1.2 s", () => {
+    const row = (id: string) => ({ id, title: `Synthetic ${id}`, subject: "Subject", status: "scheduled", audienceCount: 0, queuedCount: 0, scheduledAt: null });
+    state.campaigns = [row("a"), row("b")];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "b", at: 1 }];
+    const html = renderToStaticMarkup(createElement(CampaignsView));
+    expect(html.match(/data-changed="true"/g)).toHaveLength(1);
+    expect(html.indexOf('data-changed="true"')).toBeGreaterThan(html.indexOf("Synthetic a"));
+    // The mark waits for the list read after the action: on the old list (read before the action) it never shows.
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "b", at: 3 }];
+    expect(renderToStaticMarkup(createElement(CampaignsView))).not.toContain("data-changed");
+    const css = readFileSync(join(__dirname, "owner.css"), "utf8");
+    expect(css).toMatch(/\.ow-reward\[data-changed\]::before \{[^}]*animation: ow-changed 1200ms var\(--ease-in-out\);[^}]*\}/);
+    expect(css).toMatch(/@keyframes ow-changed \{ 0%, 35% \{ opacity: 1; \} \}/);
+  });
+});
+
+describe("focus after a row action", () => {
+  it("can land on the changed row once the fresh list is in, without taking it from where the owner went", () => {
+    state.campaigns = [{ id: "a", title: "Synthetic", subject: "Subject", status: "cancelled", audienceCount: 0, queuedCount: 0, scheduledAt: null }];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "a", at: 1 }, ""];
+    expect(renderToStaticMarkup(createElement(CampaignsView))).toMatch(/<li class="ow-reward"[^>]*data-campaign="a" tabindex="-1" data-changed="true"/);
+    const src = readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8");
+    expect(src).toContain("if (!freshRow || (document.activeElement && document.activeElement !== document.body)) return;");
+    expect(readFileSync(join(__dirname, "owner.css"), "utf8")).toContain(".owner-app .ow-reward[data-campaign]:focus { outline: none; }"); // no box (founder)
+  });
+});
+
+describe("a row action's outcome (toast)", () => {
+  it("shows in the toast region, where the owner is, not in the notice at the page's top", () => {
+    state.campaigns = [{ id: "a", title: "Synthetic", subject: "Subject", status: "paused", audienceCount: 0, queuedCount: 0, scheduledAt: null }];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "a", at: 1 }, "Kampagne pausiert"];
+    const html = renderToStaticMarkup(createElement(CampaignsView));
+    expect(html).toMatch(/<div class="ow-toast-region" role="status"><span class="ow-toast"><svg[^>]*>.*?<\/svg>Kampagne pausiert<\/span><\/div>/);
+    expect(html).not.toContain("ow-notice--ok");
+    // Cleared as each action starts: a second „Kampagne pausiert“ is a new status, announced and timed again.
+    expect(readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8")).toContain('setBusy(true); setError(""); setMessage(""); setToast("");');
   });
 });

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { FIRST_OPEN_WINDOW_MS, JOINED_WINDOW_MS, joinedPill, keepShare, laterMark, markJoined, MOMENT_PILL_MS, momentFor, peekJoined, readSeen, referralHoldFor, referralPlace, takeJoined, unseenAwards } from "./booking-moment";
+import { FIRST_OPEN_WINDOW_MS, invitePrompt, JOINED_WINDOW_MS, joinedPill, keepShare, laterMark, markJoined, MOMENT_PILL_MS, momentFor, peekJoined, readSeen, referralHoldFor, referralPlace, takeJoined, unseenAwards } from "./booking-moment";
 
 const now = Date.parse("2026-11-10T12:00:00Z");
 const at = (minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
@@ -113,6 +113,17 @@ describe("the referral block while the flag is on", () => {
     expect(referralHoldFor({ referralNew: true }, { stepped: false }, true)).toBe("held");
     expect(referralHoldFor({ referralNew: false }, { stepped: false }, true)).toBe("released");
     expect(referralHoldFor({ referralNew: true }, null, true)).toBe("released");
+  });
+});
+
+describe("what opens „Freunde einladen“ by itself", () => {
+  it("is the second booking, then a reward just redeemed, each its own prompt; anything else opens nothing", () => {
+    const redeemed = { kind: "redeem", createdAt: "2026-12-10T10:00:00.000Z" };
+    expect(invitePrompt({ stampMoment: { referralNew: true }, activity: [redeemed] })).toBe("second-visit");
+    expect(invitePrompt({ stampMoment: { referralNew: false }, activity: [redeemed] })).toBe("redeem:2026-12-10T10:00:00.000Z");
+    expect(invitePrompt({ activity: [redeemed] })).toBe("redeem:2026-12-10T10:00:00.000Z");
+    expect(invitePrompt({ stampMoment: { referralNew: false }, activity: [{ kind: "award", createdAt: "2026-12-10T11:00:00.000Z" }, redeemed] })).toBeUndefined();
+    expect(invitePrompt({ activity: [] })).toBeUndefined();
   });
 });
 

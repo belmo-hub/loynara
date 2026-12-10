@@ -103,7 +103,7 @@ function Loaded({ slug, head, settings, list, reloadList }: { slug: string; head
         {!untouched && <Rows title="Letzte 100 Empfehlungen">
           {list.state === "loading" ? <LoadingBlock key="loading" rows={1} height={64} />
             : list.state === "error" ? <ErrorNotice key="error" message={list.message} onRetry={reloadList} />
-              : referrals.length === 0 ? <EmptyState key="none" level={3} size="compact" title="Noch keine Anmeldungen über Empfehlungslinks.">Gäste finden ihren Empfehlungslink auf ihrer Karte unter „Karte empfehlen“.</EmptyState>
+              : referrals.length === 0 ? <EmptyState key="none" level={3} size="compact" title="Noch keine Anmeldungen über Empfehlungslinks.">Kunden finden ihren Empfehlungslink auf ihrer Karte unter „Freunde einladen“.</EmptyState>
                 : referrals.map(item => <Row key={item.id} icon={Users} title={`${item.referrerCard} → ${item.referredCard}`}
                   sub={item.status === "review" && item.reviewReason ? reviewReason(item.reviewReason) : status(item.status)}
                   {...(item.status === "review" ? { chip: { label: status(item.status), warn: true }, onClick: () => open(`review:${item.id}`) } : {})} />)}

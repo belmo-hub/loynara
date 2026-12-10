@@ -16,6 +16,8 @@ export function createRefreshGate(minIntervalMs: number, now: () => number = Dat
       return true;
     },
     finish() { inFlight = false; },
+    /** Milliseconds until tryStart may succeed, or null while a refresh is running. */
+    wait(): number | null { return inFlight ? null : Math.max(0, last + minIntervalMs - now()); },
     /** Records a load that happened outside the gate (the first page load), so an immediate focus does not repeat it. */
     markLoaded() { last = now(); },
   };

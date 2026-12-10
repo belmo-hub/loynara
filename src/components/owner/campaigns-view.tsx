@@ -1,8 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft } from "lucide-react";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "@/components/client-api";
 import { audienceDefinitionSchema, type AudienceDefinition } from "@/lib/audience-definition";
 import { useDirtyGuard, useOwner } from "./owner-context";
@@ -107,6 +107,22 @@ export function CampaignsView() {
   const [message, setMessage] = useState("");
   const [when, setWhen] = useState<Record<string, string>>({});
   const [confirmCancel, setConfirmCancel] = useState<Campaign | null>(null);
+  const [changed, setChanged] = useState<{ id: string; at: number } | null>(null); // the row an action just changed, tinted once (O3)
+  // A row action's outcome shows where the owner is, not in the notice at the page's top, which is off-screen by then
+  // (the list's own pattern, program-list): for 4 s, announced as a status.
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+  // The button an action came from is disabled while it runs and may be gone after (a cancelled row has no „Abbrechen“),
+  // so focus falls to the page. Once the fresh row is in, focus lands on it, unless the owner has moved on.
+  const freshRow = changed && list.state === "ok" && list.at > changed.at ? changed.id : null;
+  useEffect(() => {
+    if (!freshRow || (document.activeElement && document.activeElement !== document.body)) return;
+    document.querySelector<HTMLElement>(`[data-campaign="${CSS.escape(freshRow)}"]`)?.focus({ preventScroll: true });
+  }, [freshRow]);
   useDirtyGuard("campaign-builder", Boolean(builder) && dirty);
 
   const unit = me.programType === "points" ? "Punkte" : "Stempel";
@@ -164,7 +180,7 @@ export function CampaignsView() {
     finally { setBusy(false); }
   }
   async function act(id: string, action: "schedule" | "pause" | "cancel") {
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setToast(""); // cleared first, so a second same outcome is announced again
     try {
       let payload: Record<string, unknown> = { action, campaignId: id };
       if (action === "schedule") {
@@ -177,7 +193,8 @@ export function CampaignsView() {
       reloadList();
       if (detail?.campaign.id === id) setDetail(await apiJson<Detail>(`/api/merchant/campaigns/${encodeURIComponent(id)}`));
       if (action === "schedule") setBuilder(null);
-      setMessage(action === "schedule" ? "Termin gespeichert. Der aktuelle Status steht in der Liste." : action === "pause" ? "Kampagne pausiert." : "Kampagne abgebrochen.");
+      setChanged({ id, at: list.state === "ok" ? list.at : 0 }); // the read before the action: the tint waits for a newer one
+      setToast(action === "schedule" ? "Termin gespeichert" : action === "pause" ? "Kampagne pausiert" : "Kampagne abgebrochen");
     } catch (cause) { setError(reason(cause)); }
     finally { setBusy(false); }
   }
@@ -203,6 +220,7 @@ export function CampaignsView() {
   const notices = <>
     {error && <Notice tone="danger" role="alert">{error}</Notice>}
     {message && <div role="status"><Notice tone="ok">{message}</Notice></div>}
+    <div className="ow-toast-region" role="status">{toast && <span className="ow-toast"><Check size={20} aria-hidden="true" />{toast}</span>}</div>
   </>;
 
   if (!builder) {
@@ -220,7 +238,7 @@ export function CampaignsView() {
           {list.state === "ok" && list.data.campaigns.length === 0 && <EmptyState level={3} icon={<OwnerIcon name="megaphone" size={24} />} title="Noch keine Kampagne.">Wähle oben ein Ziel. Daraus entsteht ein Entwurf, den du in Ruhe anpasst.</EmptyState>}
           {list.state === "ok" && list.data.campaigns.length > 0 && (
             <ul className="ow-rewards">{list.data.campaigns.map(campaign => (
-              <li key={campaign.id} className="ow-reward" style={{ alignItems: "flex-start" }}>
+              <li key={campaign.id} className="ow-reward" style={{ alignItems: "flex-start" }} data-campaign={campaign.id} tabIndex={-1} data-changed={campaign.id === freshRow || undefined} onAnimationEnd={event => { if (event.animationName === "ow-changed") setChanged(null); }}>
                 <div className="ow-reward-main ow-campaign-main"><strong>{campaign.title}</strong><span className="ow-muted">{campaign.subject}</span>{campaign.audienceDefinition && <span className="ow-hint">{audienceSentence(editorFrom({ ...campaign, body: "", audienceDefinition: campaign.audienceDefinition }), unit)}</span>}<span className="ow-hint">{campaign.status === "draft" ? "Noch nicht geplant, nichts versendet." : <>Zielgruppe bei Planung: {campaign.audienceCount}</>}{campaign.status !== "draft" && <> · eingereiht: {campaign.queuedCount} · Termin: {campaign.scheduledAt ? germanDate(campaign.scheduledAt, "feed") : "nicht geplant"}</>}</span>
                   {campaign.blockedReason && <span className="ow-error">{blockedLine(campaign.blockedReason)}</span>}
                   {campaign.status === "paused" && mode !== "disabled" && <div className="ow-row ow-mt-2"><label className="ow-sr" htmlFor={`w-${campaign.id}`}>Neuer Termin</label><input id={`w-${campaign.id}`} className="ow-input" style={{ maxWidth: 240 }} type="datetime-local" value={when[campaign.id] ?? ""} onChange={event => setWhen(current => ({ ...current, [campaign.id]: event.target.value }))} /><button type="button" className="ow-btn ow-btn--primary ow-btn--sm" disabled={busy || senderMissing || !when[campaign.id]} onClick={() => void act(campaign.id, "schedule")}>Erneut planen</button></div>}
