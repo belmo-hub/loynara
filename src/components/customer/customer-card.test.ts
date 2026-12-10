@@ -646,10 +646,13 @@ describe("the guest's first name (10 Dec)", () => {
     const arriving = renderToStaticMarkup(h(CustomerCard, { ...base, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
     expect(arriving.indexOf("customer-card ")).toBeLessThan(arriving.indexOf(ask));
     expect(arriving.indexOf(ask)).toBeLessThan(arriving.indexOf("customer-qr-panel"));
-    expect(arriving).toMatch(/data-arrive="true"[^>]*>(<[^>]+>)*Wie dürfen/);
+    // Held shut until the stamp lands, then one rise from the landing (Design's re-check).
+    expect(arriving).toMatch(/data-arrive="hold"[^>]*>(<[^>]+>)*Wie dürfen/);
+    const landing = renderToStaticMarkup(h(CustomerCard, { ...base, landed: 1, landedCount: 1, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
+    expect(landing).toMatch(/data-arrive="rise"[^>]*>(<[^>]+>)*Wie dürfen/);
     const later = named(null, ask);
     expect(later.indexOf("customer-qr-panel")).toBeLessThan(later.indexOf(ask));
-    expect(later).not.toMatch(/data-arrive="true"[^>]*>(<[^>]+>)*Wie dürfen/);
+    expect(later).not.toMatch(/data-arrive="[a-z]+"[^>]*>(<[^>]+>)*Wie dürfen/);
   });
   it("lists „Dein Name“ under „Deine Karte“", () => {
     const out = named(null, "Wie dürfen wir dich nennen?");

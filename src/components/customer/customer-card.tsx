@@ -163,13 +163,13 @@ export function CustomerCard(props: CustomerCardProps) {
   const bandStart = programType === "points" && crossed ? `calc(var(--dur-ui) + var(--dur-reward) + ${(crossed - 1) * 90}ms)` : undefined;
   const bandDelay = bandStart ? { "--band-delay": bandStart } as CSSProperties : undefined;
   const bandArrives = readyCount > 0 && Boolean(moment && !rewards.some((reward) => moment.balance - moment.credited >= reward.cost));
-  // The first-name ask (Design, 10 Dec, re-check FIX 3 and 4): on the visit whose stamp brings it, it sits above the
-  // ticket and rises once with the booking moment (keyed on the moment, set in the same render as the read, so it never
-  // paints open first), after the stamps land and one --dur-ui after a band that arrives too. Unanswered on a later
-  // visit it stands still after the ticket, so the QR the guest shows at the counter stays in view.
+  // The first-name ask (Design, 10 Dec, re-checks): on the visit whose stamp brings it, it sits above the ticket. It is
+  // held shut from the booking moment's first render (the moment comes in the same render as the read, so it never
+  // paints open), then rises once from the landing, the band's anchor: --dur-reward after it, or one --dur-ui after a
+  // band that arrives too. Unanswered on a later visit it stands still after the ticket, so the QR stays in view.
   const [askArrives, setAskArrives] = useState(false);
   if (props.name?.ask && moment && !askArrives) setAskArrives(true);
-  const ask = props.name?.ask ? <div className={styles.askSlot} data-arrive={(askArrives && moment) ? true : undefined}
+  const ask = props.name?.ask ? <div className={styles.askSlot} data-arrive={askArrives && moment ? (landed === undefined ? "hold" : "rise") : undefined}
     style={{ "--ask-delay": bandArrives ? `calc(${bandStart ?? "var(--dur-reward)"} + var(--dur-ui))` : "var(--dur-reward)" } as CSSProperties}>{props.name.ask}</div> : null;
   const rewardMoment = Boolean(moment && rewards.some((reward) => reward.cost <= moment.balance && reward.cost > moment.balance - moment.credited));
   const notes = goodToKnow({ t, locale, programType, happyHourUntil, winback, pointsExpiry, challenge, level, changes, openRules: () => setSheet("rules") });
