@@ -370,7 +370,7 @@ export function OperatorClient({ numbers, rows, plates, awaiting, billing, guara
           {/* Guest first names are per shop (Legal, 10 Dec): only its first row carries the switch; never a name here (condition 3). */}
           {rows.findIndex(other => other.tenantId === r.tenantId) === index ? <>
             <Checkbox checked={r.guestNames} disabled={busy} onChange={event => void setGuestNames(r, event.target.checked)}>Vornamen der Gäste (Papiervertrag)</Checkbox>
-            <p className="ow-muted">Nur einschalten, wenn das Geschäft den Vertrag zur Auftragsverarbeitung in der Fassung vom {OWNER_AVV.stand} oder später angenommen hat (online oder auf Papier im Vertragsregister). Ausschalten löscht die gespeicherten Vornamen.</p>
+            <p className="ow-muted">Nur einschalten, wenn das Geschäft einen Vertrag zur Auftragsverarbeitung angenommen hat, der den Vornamen der Kundschaft nennt: online ab der Fassung vom {OWNER_AVV.stand}, auf Papier laut Vertragsregister. Ausschalten löscht die gespeicherten Vornamen.</p>
           </> : null}
           {/* H0: the row's text actions in one stack, 12 under the block above (the hint, or the checkbox's 44 box when no hint shows), 24 between them; „Keine Koordinaten“ 12 above its action. */}
           {r.status === "active" || rows.findIndex(other => other.locationId === r.locationId) === index ? <div style={{ display: "grid", justifyItems: "start", rowGap: "var(--space-6)", marginTop: "var(--space-3)" }}>
