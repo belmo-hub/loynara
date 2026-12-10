@@ -200,8 +200,11 @@ section.ticket { container: ticket / inline-size; }
 /* The first-name ask opens like the band, after it (customer-card.tsx). */
 .askSlot { display: grid; grid-template-rows: 1fr; }
 .askSlot > * { min-height: 0; overflow: hidden; }
-.askSlot[data-arrive] { animation: slot-open var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
-.askSlot[data-arrive] > * { animation: band-in var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
+/* Shut until the stamp lands, then one rise from the landing (Design's re-check, #487). */
+.askSlot[data-arrive="hold"] { grid-template-rows: 0fr; }
+.askSlot[data-arrive="hold"] > * { opacity: 0; }
+.askSlot[data-arrive="rise"] { animation: slot-open var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
+.askSlot[data-arrive="rise"] > * { animation: band-in var(--dur-ui) var(--ease-out) var(--ask-delay) backwards; }
 /* Points: a sub-line the booking's words add opens with the band, in its own slot (Design, 20 Nov). */
 .subSlot { display: grid; grid-template-rows: 1fr; animation: slot-open var(--dur-ui) var(--ease-out) backwards; }
 .subSlot > .goalSub { min-height: 0; overflow: hidden; margin: 0; padding-top: var(--space-1); }
@@ -213,7 +216,7 @@ section.ticket { container: ticket / inline-size; }
 @keyframes pill-rise { from { opacity: 0; transform: translateY(8px); } }
 @media (prefers-reduced-motion: reduce) {
   .pill { --pill-shift: 0px; }
-  .pillCheck, .pillCheck path, .pillChip, .bandSlot[data-arrive], .bandSlot[data-arrive] .band, .subSlot, .askSlot[data-arrive], .askSlot[data-arrive] > * { animation: none; }
+  .pillCheck, .pillCheck path, .pillChip, .bandSlot[data-arrive], .bandSlot[data-arrive] .band, .subSlot, .askSlot[data-arrive="rise"], .askSlot[data-arrive="rise"] > * { animation: none; }
 }
 
 /* The placeholder's groups are the page's own (.lead, .rest), so its wrapper takes no box. Its blocks fade in, so
