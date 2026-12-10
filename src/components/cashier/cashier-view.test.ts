@@ -1,7 +1,9 @@
 import { createElement as h } from "react";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { awardDelta, awardParts, bookedAward, CashierAccessState, cashierCard, CashierView, kasseGoal, purchasePreviewOf, type CashierCard, type CashierLookup } from "./cashier-view";
+import { awardDelta, awardParts, bookedAward, CashierAccessState, cashierCard, CashierView, kasseGoal, morphsFrom, purchasePreviewOf, type CashierCard, type CashierLookup } from "./cashier-view";
 
 const card: CashierCard = {
   id: "m1", code: "sc_synthetic", cardLocator: "K-7QX2MA", balance: 1, programType: "points", earningMode: "manual", pointsPerCurrencyUnit: 1, currency: "EUR", ruleVersionId: "rv1",
@@ -162,7 +164,7 @@ describe("the mix Kasse (ENG-256)", () => {
     // The card's terms in one line; the live sentence and the number stay for screen readers and the specs.
     expect(out).toMatch(/>Neuer Stand: 6 Stempel\.<\/p><p[^>]*aria-hidden="true">K-7QX2MA<\/p><p[^>]*aria-hidden="true">6\u00a0von 8 · K-7QX2MA<\/p>/);
     expect(out).toContain("Bereit für die nächste Karte");
-    expect(out).toContain("data-booked=\"\"");
+    expect(out).toContain("data-booked=\"success\"");
     expect(out).toMatch(/<b data-figure="">.*>6<\/span><small>\u00a0von 8<\/small><\/b>/);
     // Only the digit rolls in: „Noch“ and the unit stand still.
     expect(out).toMatch(/<small>Noch <span class="[^"]*">2<\/span>\u00a0Stempel<\/small>/);
@@ -294,6 +296,38 @@ describe("a booking on the open card seconds ago (sales review 10)", () => {
 
   it("a really pending result keeps „Ausstehend“", () => {
     expect(open({})).toContain("<strong>Ausstehend</strong>");
+  });
+});
+
+// The founder's motion layer (9 Dec): only transform, opacity, filter, clip-path and colour move, nothing loops, and
+// reduced motion shows the end state at once.
+describe("the Kasse's motion layer", () => {
+  const css = readFileSync(join(__dirname, "cashier-view.module.css"), "utf8");
+  const layer = ["stamp", "stamp-mark", "stamp-ring", "tint", "morph", "blur-out", "blur-in"];
+  it("moves only transform, opacity, filter, clip-path and colour", () => {
+    for (const name of layer) {
+      const body = css.match(new RegExp(`@keyframes ${name} \\{([\\s\\S]*?\\})\\s*\\}`))?.[1];
+      expect(body, name).toBeTruthy();
+      const moved = new Set([...body!.matchAll(/([a-z-]+)\s*:/g)].map(match => match[1]));
+      for (const property of moved) expect(["transform", "opacity", "filter", "clip-path", "color", "background-color", "animation-timing-function"], `${name}: ${property}`).toContain(property);
+    }
+    expect(css).not.toMatch(/(stamp|tint|morph|blur-in|blur-out)[^;{}]*infinite/);
+  });
+  it("turns the landing and the morph off under reduced motion, and keeps the tint (colour, not movement)", () => {
+    const reduce = [...css.matchAll(/@media \(prefers-reduced-motion: reduce\) \{([\s\S]*?)\n\}/g)].map(match => match[1]).join("\n");
+    for (const selector of [".kasse :global([data-on]) > svg", ".kasse :global([data-on])::after", ".booked[data-morph]"]) expect(reduce).toContain(selector);
+    expect(css).toMatch(/--pop: calc\(1\.5 \* var\(--dur-reward\)\)/); // --dur-reward is 0 under reduced motion
+    expect(css).toMatch(/\[data-booked="success"\] :global\(\[data-figure\]\) \{ animation: tint 1200ms [^}]*!important/);
+    expect(reduce).toMatch(/\.morph \{ display: none; \}/);
+  });
+});
+
+describe("„Gebucht“ opens out of the working button", () => {
+  it("only right after that button's own booking, and only when it went through", () => {
+    expect(morphsFrom({ token: 3 }, { tone: "success" }, 4)).toBe(true);
+    expect(morphsFrom({ token: 2 }, { tone: "success" }, 4)).toBe(false); // an older tap never shapes a later panel
+    expect(morphsFrom({ token: 3 }, { tone: "pending" }, 4)).toBe(false);
+    expect(morphsFrom(undefined, { tone: "success" }, 4)).toBe(false);
   });
 });
 

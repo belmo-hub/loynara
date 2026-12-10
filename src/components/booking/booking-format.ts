@@ -66,16 +66,19 @@ export type PushView = { publicKey?: string; subscribed: boolean; rebookConsent:
 /** Audit H4 (Design r1): inside the deadline, say the rule going forward and what to do, never a past date. */
 export const lateBooking = (maxReschedulesPerMonth: number) => `Absagen geht bis zum Termin, zählt so kurz vorher aber als kurzfristige Absage.${maxReschedulesPerMonth > 0 ? " Zum Verschieben ruf kurz im Geschäft an." : ""}`;
 
-const CALL = /([Rr])uf kurz (?:im Geschäft )?an/;
+// „ruf dann kurz an“ is the default terms' sentence, which an owner who edits the terms keeps in their own text.
+const CALL = /(?<!\p{L})([Rr])uf (?:dann )?kurz (?:im Geschäft )?an(?!\p{L})/u;
 /** B-H1 (audit 5 Dec): a line that says to call splits around the shop's number, which the page renders as a tel: link.
  *  Without a number the guest is sent to ask in the shop instead. */
 export function callParts(text: string, phone: string | null): [before: string, phone: string | null, after: string] {
   const match = CALL.exec(text);
   if (!match) return [text, null, ""];
   const before = text.slice(0, match.index), after = text.slice(match.index + match[0].length);
+  // An owner who wrote their own number after „ruf … an“ keeps it as written (Reviewer, #456).
+  if (/^\s*(?::|unter)?\s*[+(\d]/.test(after)) return [text, null, ""];
   // „Das Geschäft hat …“ already names the shop: „Frag dort nach“ (Design, #454).
   if (!phone) return [`${before}${match[1] === "R" ? "F" : "f"}rag ${before.includes("Geschäft") ? "dort" : "im Geschäft"} nach${after}`, null, ""];
-  return [`${before}${match[1]}uf kurz an: `, phone, after];
+  return [`${before}${match[0].replace(/ im Geschäft/, "")}: `, phone, after];
 }
 
 /** The number as the phone dials it: a „(0)“ after the country code is the trunk prefix and is left out. */
