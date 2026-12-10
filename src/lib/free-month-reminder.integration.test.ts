@@ -133,7 +133,7 @@ describe("free-month reminder (ENG-123)", () => {
     const [job] = await jobs(s.tenantId);
     const { sent, provider } = fakeProvider();
     await deliverFreeMonthReminder(job, provider);
-    expect(plain(sent[0].body)).toContain("Ab dem 10. Dezember kostet Loynara 49 € zzgl. USt im Monat für Am Markt.");
+    expect(plain(sent[0].body)).toContain("Ab dem 10. Dezember kostet Loynara 39 € zzgl. USt im Monat für Am Markt.");
   });
 
   it("quotes 59 € for a location with Termin + Treue and the total with it (ENG-382)", async () => {
