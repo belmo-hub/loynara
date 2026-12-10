@@ -123,7 +123,7 @@ async function seedDemoCards(tx: Transaction, shop: { tenantId: string; location
   for (const [card, wanted] of SAMPLE_VISITS.entries()) {
     // Below the reward, so no sample card waits for a redemption.
     const visits = Math.min(wanted, Math.floor((shop.cost - 1) / perVisit));
-    const [member] = await tx.insert(memberships).values({ tenantId: shop.tenantId, programId: shop.programId, scanCode: `sc_${randomBytes(18).toString("base64url")}`, cardToken: `card_${randomBytes(24).toString("base64url")}`, balance: visits * perVisit }).returning({ id: memberships.id });
+    const [member] = await tx.insert(memberships).values({ tenantId: shop.tenantId, programId: shop.programId, scanCode: `sc_${randomBytes(24).toString("base64url")}`, cardToken: `card_${randomBytes(24).toString("base64url")}`, balance: visits * perVisit }).returning({ id: memberships.id });
     for (let visit = 0; visit < visits; visit++) {
       const daysAgo = ((card * 5 + visit * 6) % 27) + 1;
       await tx.insert(ledgerEntries).values({ tenantId: shop.tenantId, locationId: shop.locationId, membershipId: member.id, delta: perVisit, kind: "award", source: "synthetic_seed",
