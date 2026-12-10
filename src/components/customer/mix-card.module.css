@@ -10,6 +10,7 @@
 .id { display: grid; min-width: 0; }
 .id b { font-weight: var(--weight-strong); line-height: 1.375rem; hyphens: auto; overflow-wrap: anywhere; } /* a long shop name hyphenates under large text, and breaks where German cannot be hyphenated (Linux Chrome) */
 .id span { font-size: var(--text-14); line-height: 1.25rem; color: var(--on-card); }
+.id .code { font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; letter-spacing: .02em; } /* the card number under a guest's first name (Kasse, 10 Dec) */
 .n { display: grid; flex: none; margin-left: auto; text-align: right; }
 .n b { font-size: var(--text-28); line-height: 1.875rem; font-weight: var(--weight-heavy); letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* A real space before „von 8“ so it is read as „5 von 8“; the margin takes the space's width (Manrope: .2em) back. */

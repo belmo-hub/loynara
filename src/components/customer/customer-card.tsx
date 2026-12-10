@@ -90,6 +90,8 @@ export type CustomerCardProps = {
   referral?: ReactNode;
   /** ENG-165: the „E-Mail“ (or, while marketing mail is off, „Karte sichern“) row in „Deine Karte“ and the sheet it opens. */
   email?: { title: string; sub: string; sheet: (open: boolean, onClose: () => void) => ReactNode };
+  /** The optional first name (10 Dec): „Hallo Sara“ in the header, the one-time ask under the card, „Dein Name“ in „Deine Karte“. Absent while the shop's names are off. */
+  name?: { firstName: string | null; ask?: ReactNode; sheet: (open: boolean, onClose: () => void) => ReactNode };
   /** With a confirmed address, „So findest du deine Karte wieder“ names the recovery page as a fourth way (E39). */
   recoverUrl?: string;
   onRefresh?: () => void;
@@ -112,9 +114,13 @@ export function CustomerCard(props: CustomerCardProps) {
   const t = copyFor(locale);
   const number = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "de-DE");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<"rules" | "return" | "email" | null>(null);
+  const [sheet, setSheet] = useState<"rules" | "return" | "email" | "name" | null>(null);
   const [allActivity, setAllActivity] = useState(false);
   const closeSheet = () => setSheet(null);
+  const greeting = props.name?.firstName ? `Hallo ${props.name.firstName}` : t.yourCard;
+  // The crossfade only for a change on this page, not the first paint.
+  const [firstGreeting] = useState(greeting);
+  const greeted = greeting !== firstGreeting;
   // The first paint only: the placeholder fades off the page, the card settles and, without a booking moment, its
   // ladder fill grows. A later re-read (the page reads itself every few seconds) finds this off and replays nothing.
   const [arriving, setArriving] = useState(true);
@@ -154,7 +160,9 @@ export function CustomerCard(props: CustomerCardProps) {
   const opening = programType === "points" && moment && crossed > 0 && !held && !goalSub({ t, number, programType, balance: moment.balance - moment.credited, ...wordsAt(moment.balance - moment.credited) });
   // The reward moment (ENG-206): this booking made a reward ready. The card presses once the stamps have landed (CSS).
   // Points: the band opens once the last marker this booking crossed has pressed, 90 ms apart after --dur-ui (Design, 19 Nov).
-  const bandDelay = programType === "points" && crossed ? { "--band-delay": `calc(var(--dur-ui) + var(--dur-reward) + ${(crossed - 1) * 90}ms)` } as CSSProperties : undefined;
+  const bandStart = programType === "points" && crossed ? `calc(var(--dur-ui) + var(--dur-reward) + ${(crossed - 1) * 90}ms)` : undefined;
+  const bandDelay = bandStart ? { "--band-delay": bandStart } as CSSProperties : undefined;
+  const bandArrives = readyCount > 0 && Boolean(moment && !rewards.some((reward) => moment.balance - moment.credited >= reward.cost));
   const rewardMoment = Boolean(moment && rewards.some((reward) => reward.cost <= moment.balance && reward.cost > moment.balance - moment.credited));
   const notes = goodToKnow({ t, locale, programType, happyHourUntil, winback, pointsExpiry, challenge, level, changes, openRules: () => setSheet("rules") });
   const wallets = walletButtons(props, t);
@@ -175,15 +183,19 @@ export function CustomerCard(props: CustomerCardProps) {
         <p>{t.endsWindow(programType === "points")}</p>
       </section> : null}
 
-      <h1 className={`customer-header ${styles.eyebrow}`}>{t.yourCard}</h1>
+      {/* Design: „Hallo Sara“ in the header's style; a saved name crossfades in (keyed). */}
+      <h1 className={`customer-header ${styles.eyebrow}`}>{props.name ? <span key={greeting} className={greeted ? styles.greet : undefined}>{greeting}</span> : greeting}</h1>
       {props.walletSaved ? <p className={styles.saved}><Check size={16} aria-hidden="true" />In Apple Wallet gespeichert</p> : null}
 
       <div className={`customer-balance-panel ${styles.cardGroup}`}>
         <GuestMixCard className={`customer-card ${styles.object} ${styles.mix}`} businessName={businessName} locationName={locationName} programType={programType} balance={balance} reward={selected ?? NO_REWARD} rewards={rewards} landed={landed} landedCount={landedCount} grow={arriving && !moment && !quiet} locale={locale}
           foot={<Goal t={t} number={number} programType={programType} balance={told} selected={toldSelected} readyCount={toldReady} nextGoal={toldNext} opening={Boolean(opening)} />} />
         {/* A reward this booking made ready: the slot opens together with the band, after the stamps have landed. */}
-        {readyCount > 0 ? <div className={styles.bandSlot} data-arrive={(moment && !rewards.some((reward) => moment.balance - moment.credited >= reward.cost)) || undefined} style={bandDelay}><div><p className={styles.band}><span className={styles.bandIcon}><Gift size={22} aria-hidden="true" /></span><span><b>{t.readyTitle}</b><small>{t.readyText}</small></span></p></div></div> : null}
+        {readyCount > 0 ? <div className={styles.bandSlot} data-arrive={bandArrives || undefined} style={bandDelay}><div><p className={styles.band}><span className={styles.bandIcon}><Gift size={22} aria-hidden="true" /></span><span><b>{t.readyTitle}</b><small>{t.readyText}</small></span></p></div></div> : null}
       </div>
+
+      {/* The first-name ask (Design, 10 Dec): after the stamps have landed, one --dur-ui after a band that arrives too. */}
+      {props.name?.ask ? <div className={styles.askSlot} data-arrive={landed !== undefined || undefined} style={{ "--ask-delay": bandArrives ? `calc(${bandStart ?? "var(--dur-reward)"} + var(--dur-ui))` : "var(--dur-reward)" } as CSSProperties}>{props.name.ask}</div> : null}
 
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
         {qrSrc ? <div className={`customer-qr ${styles.qr}`}><Image unoptimized src={qrSrc} alt={t.qrAlt} width={220} height={220} loading="eager" fetchPriority="high" /></div> : <p className={styles.missingQr}>{t.missingQr}</p>}
@@ -244,6 +256,7 @@ export function CustomerCard(props: CustomerCardProps) {
 
       <Section name="more" title={t.yourCardHead}>
         <div className={mix.panel}>
+          {props.name ? <Signpost title="Dein Name" sub={props.name.firstName ?? "Nicht angegeben"} onOpen={() => setSheet("name")} /> : null}
           {props.email ? <Signpost title={props.email.title} sub={props.email.sub} onOpen={() => setSheet("email")} /> : null}
           {hasRules ? <Signpost title={t.rules} onOpen={() => setSheet("rules")} /> : null}
           <Signpost title={t.save} onOpen={() => setSheet("return")} />
@@ -263,6 +276,7 @@ export function CustomerCard(props: CustomerCardProps) {
       </Sheet> : null}
       <ReturnSteps t={t} french={locale === "fr"} cardLocator={cardLocator} recoverUrl={locale === "de" ? props.recoverUrl : undefined} open={sheet === "return"} onClose={closeSheet} />
       {props.email?.sheet(sheet === "email", closeSheet)}
+      {props.name?.sheet(sheet === "name", closeSheet)}
 
       {props.onCloseCard ? <CloseCard {...props} t={t} /> : null}
     </div>
