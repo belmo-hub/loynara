@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { apiJson, ClientApiError, type CardResponse, type PublicProgram } from "./client-api";
 import { CardContact } from "./card-contact";
@@ -21,6 +22,7 @@ const STATES_WITH_CARD_NUMBER: ReadonlyArray<TapState> = ["pending_staff", "conf
 
 const POLL_MS = 4000;
 export const TAP_RETURN_KEY = "loynara_tap_return";
+export const TAP_SLUG_KEY = "loynara_tap_slug";
 const TAP_URL = /^\/tap\/[A-Za-z0-9_-]{24}\?e=[a-fA-F0-9]{32}&c=[a-fA-F0-9]{16}$/;
 
 /** What the customer is told for each state of the same tap. Reloading never produces an error for a request that exists. */
@@ -81,7 +83,11 @@ export function TapCardFace({ card, balance, moment, credited }: { card: CardRes
     goal={cardGoal(rewards, balance - (credited ?? 1))} landed={moment ? balance : undefined} landedCount={credited} />;
 }
 
-export function TapClient({ refId }: { refId: string }) {
+/** FIRST_TAP_HOOK: a tap that found no card opens the shop's first page at once; a guest whose access expired keeps the recovery step. */
+export const goesToJoin = (firstTap: boolean, state: string, preview: { recoveryRequired?: boolean } | null) => firstTap && state === "needs_enrollment" && preview !== null && !preview.recoveryRequired;
+
+export function TapClient({ refId, firstTap = false }: { refId: string; firstTap?: boolean }) {
+  const router = useRouter();
   const [preview, setPreview] = useState<Preview | null>(null);
   const [result, setResult] = useState<Result | null>(null);
   const [card, setCard] = useState<CardResponse | null>(null);
@@ -150,12 +156,17 @@ export function TapClient({ refId }: { refId: string }) {
     return () => { active = false; if (timer) clearTimeout(timer); pollingController?.abort(); };
   }, [refId, selected]);
 
-  const state: TapState | "loading" | "error" = loading ? "loading" : error ? "error" : (result?.state ?? "loading");
+  const raw: TapState | "loading" | "error" = loading ? "loading" : error ? "error" : (result?.state ?? "loading");
+  // It stays on loading while the first page opens, instead of showing its own „Karte erstellen“ step for a frame.
+  const toJoin = goesToJoin(firstTap, raw, preview);
+  const state = toJoin ? "loading" : raw;
   // A card created or opened later in this tab continues this tap (the join page and the card page read the stored path).
   useEffect(() => {
     const here = `${window.location.pathname}${window.location.search}`;
-    if ((state === "needs_enrollment" || selectionRequired) && TAP_URL.test(here)) sessionStorage.setItem(TAP_RETURN_KEY, here);
-  }, [state, selectionRequired]);
+    if ((raw === "needs_enrollment" || selectionRequired) && TAP_URL.test(here)) sessionStorage.setItem(TAP_RETURN_KEY, here);
+    // The shop it was for, so another shop's page in this tab never claims this tap (join-client reads both).
+    if (toJoin && preview) { sessionStorage.setItem(TAP_SLUG_KEY, preview.programSlug); router.replace(`/join/${encodeURIComponent(preview.programSlug)}`); }
+  }, [raw, selectionRequired, toJoin, preview, router]);
 
   const points = preview?.programType === "points";
   const { title, detail } = selectionRequired ? { title: "Welche Karte gehört zu diesem Besuch?", detail: "Dieses Gerät wird geteilt. Bestätige deine gespeicherte Karte oder öffne deinen eigenen privaten Kartenlink." } : preview?.recoveryRequired && state === "needs_enrollment" ? { title: "Deine Karte wiederfinden", detail: "Der gespeicherte Zugang ist abgelaufen oder wurde widerrufen. Öffne deinen aktuellen privaten Kartenlink oder nutze die sichere Wiederherstellung." } : tapCopy(state, error, points);

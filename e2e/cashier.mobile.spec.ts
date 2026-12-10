@@ -5,18 +5,12 @@ import { smallTargets } from "./support/targets";
 import { pool } from "../src/db";
 import { signUp } from "./support/sign-up";
 import { dockSettled } from "./support/dock";
+import { seedBalance } from "./support/seed-balance";
 
 // The counter on phones: dark whatever the system setting, nothing sideways, text at least 14 px, every control at
 // least 44 px, the booking button 64 px in the dock, and "Gebucht" there at once, without movement, its badge popping in.
 const demo = JSON.parse(readFileSync(resolve("var/demo-access.json"), "utf8")) as { cashierEmail: string; cashierPassword: string; ownerEmail: string; ownerPassword: string; programSlug: string };
 test.afterAll(async () => { await pool.end(); });
-
-async function scanCode() {
-  const { rows } = await pool.query<{ scan_code: string }>(
-    "select m.scan_code from memberships m join programs p on p.id = m.program_id where p.slug = $1 and m.closed_at is null order by m.created_at desc limit 1",
-    [demo.programSlug]);
-  return rows[0].scan_code;
-}
 
 async function signIn(page: Page) {
   const origin = new URL(test.info().project.use.baseURL!).origin;
@@ -68,7 +62,7 @@ async function ownShop(page: Page, goals: number[]) {
     const found = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string; cardLocator: string };
     await guest.dispose();
     const { membershipId } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(found.scanCode)}`)).json() as { membershipId: string };
-    if (balance) expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: balance, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    if (balance) await seedBalance(membershipId, balance);
     return found;
   };
 }
@@ -129,8 +123,7 @@ test.describe("cashier on phones", () => {
     const { cardToken } = await joined.json() as { cardToken: string };
     const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     const { membershipId, rewards } = await (await page.request.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
-    const award = await page.request.post("/api/cashier/award", { data: { membershipId, quantity: Math.min(...rewards.map(reward => reward.cost)), idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } });
-    expect(award.ok()).toBe(true);
+    await seedBalance(membershipId, Math.min(...rewards.map(reward => reward.cost)));
 
     await page.goto("/cashier");
     // C4: on a phone the dot sits on the label's line, not on a line of its own.
@@ -275,7 +268,7 @@ test.describe("cashier on phones", () => {
     const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     const { membershipId, rewards } = await (await page.request.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
     expect(rewards).toHaveLength(1);
-    expect((await page.request.post("/api/cashier/award", { data: { membershipId, quantity: rewards[0].cost - 1, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    await seedBalance(membershipId, rewards[0].cost - 1);
     await page.goto("/cashier");
     await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -309,7 +302,7 @@ test.describe("cashier on phones", () => {
     await guest.dispose();
     const { membershipId, rewards } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(code)}`)).json() as { membershipId: string; rewards: Array<{ cost: number }> };
     expect(rewards).toHaveLength(2);
-    expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: 4, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+    await seedBalance(membershipId, 4);
     await page.goto("/cashier");
     await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -385,7 +378,7 @@ test.describe("cashier on phones", () => {
       const { cardToken } = await (await guest.post("/api/enroll", { data: { slug: programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true } })).json() as { cardToken: string };
       const { scanCode, cardLocator } = await (await guest.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string; cardLocator: string };
       const { membershipId } = await (await api.get(`/api/cashier/lookup?code=${encodeURIComponent(scanCode)}`)).json() as { membershipId: string };
-      expect((await api.post("/api/cashier/award", { data: { membershipId, quantity: balance, idempotencyKey: crypto.randomUUID(), requestId: crypto.randomUUID() }, headers: { Origin: origin } })).ok()).toBe(true);
+      await seedBalance(membershipId, balance);
       await page.goto("/cashier");
       await page.getByLabel("Kartennummer oder Kartencode").fill(cardLocator);
       await page.getByRole("button", { name: "Prüfen", exact: true }).click();
@@ -556,6 +549,7 @@ test.describe("cashier on phones", () => {
       // A tap, not Playwright's click: that first scrolls the sticky dock's button to its place in the page flow, which
       // a finger never does, and would move the card itself.
       await page.locator(".cashier-award-now").dispatchEvent("click");
+      await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
       await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
       await expect(page.locator(".cashier-notice-kept")).toContainText("Auf dieser Karte wurde vor");
       await dockSettled(page);
@@ -594,6 +588,7 @@ test.describe("cashier on phones", () => {
     expect(open.last, JSON.stringify(open)).toBeLessThanOrEqual(open.dock);
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
     await page.locator(".cashier-award-now").dispatchEvent("click");
+    await page.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
     await expect(page.locator(".cashier-booked")).toContainText("Neuer Stand:");
     await expect(page.locator(".cashier-notice-kept")).toContainText("Auf dieser Karte wurde vor");
     const booked = await atEnd();
@@ -601,11 +596,51 @@ test.describe("cashier on phones", () => {
     expect(booked.last, JSON.stringify(booked)).toBeLessThanOrEqual(booked.dock);
   });
 
+  test("at 320 and 344 px the card number keeps one line beside a two-digit balance, inside the card at 100 and 200 % text (C-M4)", async ({ page }) => {
+    await signIn(page);
+    const origin = new URL(test.info().project.use.baseURL!).origin;
+    const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
+    const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
+    // The widest cases Design found: a wide number and „12 von 15“ (the real card has 0 and the demo's goal).
+    let shown = "K-WWMWMW";
+    await page.route("**/api/cashier/lookup**", async route => {
+      const answer = await (await route.fetch()).json() as { balance: number; cardLocator: string; rewards: Array<{ cost: number }> };
+      await route.fulfill({ json: { ...answer, balance: 12, cardLocator: shown, rewards: answer.rewards.map(reward => ({ ...reward, cost: 15 })) } });
+    });
+    const measure = () => page.locator(".card-result-head").first().evaluate(card => {
+      // Against the card itself (the mix-card section and its 20 px padding), not the wrapper around it (Design, #450).
+      const top = card.querySelector("[class*=top]")!, [mark, id, balance] = top.children, section = top.closest("section")!, style = getComputedStyle(section);
+      const name = id.querySelector("b")!, r = (el: Element) => el.getBoundingClientRect(), box = r(section);
+      const right = box.right - parseFloat(style.paddingRight) - parseFloat(style.borderRightWidth);
+      return { nameLines: Math.round(r(name).height / parseFloat(getComputedStyle(name).lineHeight)), apart: r(id).right <= r(balance).left,
+        inside: [id, balance].every(el => r(el).right <= right + 0.5) && section.scrollWidth <= section.clientWidth, mark: getComputedStyle(mark).display !== "none" };
+    });
+    // K-WWWWWW at 320/200 % only fits because large text lets the number break.
+    const cases = [...[320, 344, 375].flatMap(width => [100, 200].map(percent => ({ width, percent, locator: "K-WWMWMW" }))), { width: 320, percent: 200, locator: "K-WWWWWW" }];
+    for (const { width, percent, locator } of cases) {
+      shown = locator;
+      await page.setViewportSize({ width, height: 640 });
+      await page.goto("/cashier");
+      if (percent === 200) await page.evaluate(() => document.head.appendChild(Object.assign(document.createElement("style"), { textContent: "html { font-size: 200% !important } * { hyphens: manual !important }" })));
+      await page.getByLabel("Kartennummer oder Kartencode").fill(code);
+      await page.getByRole("button", { name: "Prüfen", exact: true }).click();
+      await expect(page.locator(".card-result-head").first()).toContainText(locator);
+      const head = await measure(), at = `${locator} ${width}/${percent}`;
+      expect(head.inside, `${at} ${JSON.stringify(head)}`).toBe(true);
+      // The shop tile is decorative: it steps aside on the narrow phones and stays from 375 (Design, #450).
+      if (percent === 100) expect({ nameLines: head.nameLines, apart: head.apart, mark: head.mark }, at).toEqual({ nameLines: 1, apart: true, mark: width >= 375 });
+    }
+  });
+
   test("with reduced motion the booking confirmation does not animate", async ({ page }) => {
     await page.emulateMedia({ reducedMotion: "reduce" });
     await signIn(page);
+    // A card of its own: the newest demo card was just booked by the specs above, so it would open with „Schon gebucht“ (C-M1).
+    const origin = new URL(test.info().project.use.baseURL!).origin;
+    const { cardToken } = await (await page.request.post("/api/enroll", { data: { slug: demo.programSlug, acceptedTerms: true, marketingOptIn: false, additionalCard: true }, headers: { Origin: origin } })).json() as { cardToken: string };
+    const { scanCode: code } = await (await page.request.get(`/api/card/${encodeURIComponent(cardToken)}`)).json() as { scanCode: string };
     await page.goto("/cashier");
-    await page.getByLabel("Kartennummer oder Kartencode").fill(await scanCode());
+    await page.getByLabel("Kartennummer oder Kartencode").fill(code);
     await page.getByRole("button", { name: "Prüfen", exact: true }).click();
     await page.locator(".cashier-award-now").click();
     const booked = page.locator(".cashier-booked");
@@ -613,16 +648,30 @@ test.describe("cashier on phones", () => {
     expect(await booked.evaluate(el => getComputedStyle(el).transitionProperty)).toBe("none");
   });
 
-  test("a failed access check says what to do, never the server's text", async ({ page }) => {
+  test("a failed load says which kind it is and offers a reload; only a missing access sends to the sign-in (C-M2)", async ({ page }) => {
     await signIn(page);
-    const screen = page.locator("section").filter({ has: page.getByRole("heading", { name: "Zugang gesperrt oder nicht eingerichtet" }) });
+    const screen = page.locator("section").filter({ has: page.getByRole("heading", { name: "Kasse nicht geladen" }) });
     await page.route("**/api/me", route => route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Internal error" }) }));
     await page.goto("/cashier");
-    await expect(screen).toContainText("Die Kasse kann gerade nicht geladen werden. Lade die Seite in einem Moment neu.");
+    await expect(screen).toContainText("Gerade hat etwas nicht geklappt. Lade die Kasse in einem Moment noch mal.");
+    await expect(screen.getByRole("alert")).toHaveText("Gerade hat etwas nicht geklappt. Lade die Kasse in einem Moment noch mal.");
+    await expect(page.getByText("Störung", { exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toHaveCount(0);
+    expect(await screen.innerText()).not.toMatch(/Internal error|Zugang/);
     await page.unroute("**/api/me");
     await page.route("**/api/me", route => route.abort("internetdisconnected"));
     await page.reload();
-    await expect(screen).toContainText("weil die Verbindung fehlt");
-    expect(await screen.innerText()).not.toMatch(/Internal error|Keine Verbindung\. Bitte/);
+    await expect(screen).toContainText("Prüfe deine Verbindung und lade die Kasse dann noch mal.");
+    await expect(page.getByText("Keine Verbindung", { exact: true })).toBeVisible();
+    // „Noch mal laden“ loads the counter once the connection is back.
+    await page.unroute("**/api/me");
+    await screen.getByRole("button", { name: "Noch mal laden" }).click();
+    await expect(page.getByRole("heading", { name: /Karte scannen/ })).toBeVisible();
+    // A real refusal keeps the access screen and its way to the sign-in.
+    await page.route("**/api/me", route => route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ error: "Forbidden", code: "FORBIDDEN" }) }));
+    await page.reload();
+    await expect(page.getByRole("heading", { name: "Zugang gesperrt oder nicht eingerichtet" })).toBeVisible();
+    await expect(page.locator("section").filter({ has: page.getByRole("heading", { name: "Zugang gesperrt oder nicht eingerichtet" }) }).getByRole("alert")).toContainText("Standort");
+    await expect(page.getByRole("link", { name: "Zur Anmeldung" })).toBeVisible();
   });
 });

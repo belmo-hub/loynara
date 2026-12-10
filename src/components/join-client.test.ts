@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicProgram } from "./client-api";
-import { FIRST_TAP_PILL_MS, FIRST_TAP_STEP_MS, firstCardHeight, firstPage, firstTapHold, joinEndLine, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
+import { atCounterLine, FIRST_TAP_PILL_MS, FIRST_TAP_STEP_MS, firstCardHeight, firstPage, firstTapHold, joinEndLine, leadReward, joinConsent, joinNeedsTick, joinOffersMessages, staleJoin, staleLine } from "./join-client";
 
 describe("a join refused because the shop changed the programme (ENG-100 W58)", () => {
   const shown = { programName: "Alt" } as PublicProgram, fresh = { programName: "Neu" } as PublicProgram;
@@ -148,7 +148,13 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     expect(source.indexOf('<Reveal open={returning.state === "checking"}', page)).toBeGreaterThan(order[4]);
   });
   it("sizes the placeholder's card like the card it stands for, and speaks once when the card exists", async () => {
-    expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([140, 140, 184, 120, 120]);
+    expect([firstCardHeight(), firstCardHeight({ programType: "stamp", rewardCost: 8 }), firstCardHeight({ programType: "stamp", rewardCost: 12 }), firstCardHeight({ programType: "points", rewardCost: 80 }), firstCardHeight({ programType: "stamp", rewardCost: 40 })]).toEqual([188, 188, 256, 120, 120]);
+    expect([firstCardHeight(undefined, false), firstCardHeight({ programType: "points", rewardCost: 80 }, false)]).toEqual([156, 74]);
+    const pizzeria = { programType: "points" as const, rewardTitle: "Pizza gratis", rewardCost: 100, headStart: 7, rewards: [{ id: "a", rewardId: "a", title: "Pizza gratis", cost: 100, sortOrder: 0 }, { id: "b", rewardId: "b", title: "Cola gratis", cost: 30, sortOrder: 1 }] };
+    const barber = { programType: "stamp" as const, rewardTitle: "Haarschnitt mit Bartpflege gratis", rewardCost: 10, headStart: 2 };
+    expect([firstCardHeight(pizzeria, false), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false), firstCardHeight(barber, false)]).toEqual([146, 188, 207]);
+    // A phone under 700 px tall: places stop at 48 px and the other rewards sit 8 px closer.
+    expect([firstCardHeight(pizzeria, false, true), firstCardHeight({ programType: "stamp", rewardCost: 8, headStart: 2 }, false, true), firstCardHeight(barber, false, true)]).toEqual([138, 172, 192]);
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("const cover = newPage && covered ? { main: placeholder } : undefined;");
     expect(source.match(/role="status">\{created \? /g)).toHaveLength(1);
@@ -187,7 +193,7 @@ describe("the Startbonus on the first page (ENG-207)", () => {
   it("promises only what the server said this button gives, on the plain join, after the returning check", async () => {
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain('const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";');
-    expect(source).toContain('Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.');
+    expect(source).toContain('Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.');
     // The join sends the promised amount, so a changed setting is refused as stale instead of breaking the promise.
     expect(source).toContain("...(plain && program?.headStart ? { headStart: program.headStart } : {}),");
   });
@@ -195,13 +201,14 @@ describe("the Startbonus on the first page (ENG-207)", () => {
     const source = await read("src/components/join-client.tsx");
     expect(source.match(/setCredited\(/g)).toHaveLength(1);
     expect(source).toContain("const bonus = result.headStart ?? 0, still = matchMedia(\"(prefers-reduced-motion: reduce)\").matches;\n        setCredited(bonus);");
-    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} />");
+    expect(source).toContain("<FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} lead={goal ? lead : undefined}");
     // The rings stay through the card's press; the booked places take their place at the step and land with no delay.
     expect(source).toContain("const filled = landedBonus ? credited : 0;");
     expect(source).toContain("if (bonus > 0) { if (still) setLandedBonus(true); else setTimeout(() => setLandedBonus(true), FIRST_TAP_STEP_MS); }");
     expect(FIRST_TAP_STEP_MS).toBe(300);
     const css = await read("src/components/customer/first-page.module.css");
-    expect(css).toContain('.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border-color: var(--merchant-ink); }');
+    expect(css).toContain('.card[data-promised="1"] .stamps li:nth-child(-n + 1), .card[data-promised="2"] .stamps li:nth-child(-n + 2) { border: 2px solid var(--merchant-ink); }');
+    expect(css).toContain('content: "+1"'); // shape and label carry the gift, not colour alone
     expect(css).not.toMatch(/data-promised[^{]*\{[^}]*(--color-stamp|background)/);
   });
   it("lands the booked places without a hole: no fade on this page, the second 40 ms after the first, none under reduced motion", async () => {
@@ -227,5 +234,46 @@ describe("the Startbonus on the first page (ENG-207)", () => {
     // One mark, in the page's memory: what the pill says and when it dropped in. Never the card link.
     expect(source.match(/markJoined\(/g)).toHaveLength(1);
     expect(source).toContain('markJoined(Date.now(), pillAt ? { credited: bonus, points: program?.programType === "points", at: pillAt } : undefined);');
+  });
+});
+
+describe("the first page after a tag tap (9 Dec)", () => {
+  it("says what the guest gets at the counter now, the next one after a Startbonus", () => {
+    expect(atCounterLine("stamp", 0)).toBe("Den ersten Stempel gibt es gleich an der Kasse.");
+    expect(atCounterLine("stamp", 2)).toBe("Den nächsten Stempel gibt es gleich an der Kasse.");
+    expect(atCounterLine("points", 0)).toBe("Die ersten Punkte gibt es gleich an der Kasse.");
+    expect(atCounterLine("points", 25)).toBe("Weitere Punkte gibt es gleich an der Kasse.");
+  });
+  it("leads with the Startbonus line, then the nearest reward, the card and a running Happy Hour under it", async () => {
+    const source = (await import("node:fs")).readFileSync("src/components/join-client.tsx", "utf8");
+    const top = source.slice(source.indexOf("const top = newPage &&"), source.indexOf("<FirstCard program={program} label={t.cardPreview}"));
+    expect(source).toContain("<>{keepUnits(withUnit(lead.cost, program.programType, \"de\"))}, dann <span className={first.reward}>{leadTitle}</span></>");
+    expect(source).toContain("foot={!goal}"); // the card does not repeat the reward under the headline (C-R4)
+    expect(top).toContain("Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, \"de\"))} geschenkt.");
+    expect(top.indexOf("geschenkt.")).toBeLessThan(top.indexOf("<p className={first.goal} data-wait"));
+    expect(source.indexOf("Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}")).toBeGreaterThan(source.indexOf("</FirstCard>"));
+    expect(source).toContain("Noch {keepUnits(withUnit(lead.cost - offer, program.programType, \"de\"))}, dann <strong>{leadTitle}</strong>");
+    // The Startbonus headline waits for the returning check, so a guest without one is never told they start with it.
+    expect(source).toContain("<p className={first.goal} data-wait={(offer > 0 && !offerShown) || undefined}>{goal}</p>");
+    expect(source).toContain("<>Du startest mit {keepUnits(`${offer} von ${withUnit(lead.cost, program.programType, \"de\", \"dat\")}`)}.</>");
+    // Round 2: the counter line only for a new card, hidden until the returning check answered; the gift line goes once the card exists.
+    expect(source).toContain("{fromTap && plain && <p className={first.next} data-wait={returning.state === \"checking\" || created || undefined}>");
+    expect(source).toContain("data-wait={!offerShown || created || undefined}");
+    expect(source).toContain('sessionStorage.getItem("loynara_tap_slug") === slug');
+    // The counter line and the iPhone steps list sit under the button, so the button stays in the first screen.
+    expect(source.indexOf("{fromTap && plain && <p className={first.next}")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
+    expect(source).toContain('{line.split("\\n\\n").map((part, at) => <p key={at}>{part}</p>)}');
+    expect(source.indexOf("{iphone && <ol className={styles.steps}>")).toBeGreaterThan(source.indexOf("<Button type=\"submit\" block loading={busy}"));
+    const css = (await import("node:fs")).readFileSync("src/components/customer/first-page.module.css", "utf8");
+    expect(css).toContain(".start[data-wait], .next[data-wait], .left[data-wait], .goal[data-wait] { opacity: 0; visibility: hidden; }");
+  });
+});
+
+describe("the reward the first page leads with (9 Dec)", () => {
+  const rewards = [{ id: "a", rewardId: "a", title: "Pizza gratis", cost: 100, sortOrder: 0 }, { id: "b", rewardId: "b", title: "Cola gratis", cost: 30, sortOrder: 1 }];
+  it("is the nearest reward above the Startbonus, else the shop's main reward", () => {
+    expect(leadReward({ rewardTitle: "Pizza gratis", rewardCost: 100, rewards }, 7)).toEqual({ title: "Cola gratis", cost: 30 });
+    expect(leadReward({ rewardTitle: "Pizza gratis", rewardCost: 100, rewards }, 30)).toEqual({ title: "Pizza gratis", cost: 100 });
+    expect(leadReward({ rewardTitle: "Gratiskaffee", rewardCost: 8, rewards: [] })).toEqual({ title: "Gratiskaffee", cost: 8 });
   });
 });

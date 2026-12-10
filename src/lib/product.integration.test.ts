@@ -34,7 +34,7 @@ describe("merchant and customer journey", () => {
     const roles = await db.select().from(staffRoles).where(eq(staffRoles.userId, userId));
     expect(roles).toMatchObject([{ tenantId: merchant.tenantId, role: "owner", active: true, locationId: null, userId, createdAt: expect.any(Date) }]);
     const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.tenantId, merchant.tenantId));
-    expect(subscription).toMatchObject({ status: "manual_pending", currency: "EUR", priceMinor: 4900 });
+    expect(subscription).toMatchObject({ status: "manual_pending", currency: "EUR", priceMinor: 3900 });
   });
 
   it("refuses a first reward that advertises tobacco, with the Wallet message line, and saves nothing", async () => {
@@ -57,7 +57,7 @@ describe("merchant and customer journey", () => {
       const userId = await createUser();
       const merchant = await createMerchant({ userId, businessName: "Synthetic Café", city: "Kassel", country: "DE", timezone: "Europe/Berlin", locale: "de", currency: "EUR", programName: "Kaffeekarte", programType: "stamp", rulesText: "Ein Stempel pro Kaffee.", rewardTitle: "Kaffee gratis", rewardCost: 8 });
       const [subscription] = await db.select().from(subscriptions).where(eq(subscriptions.tenantId, merchant.tenantId));
-      expect(subscription.priceMinor).toBe(4900);
+      expect(subscription.priceMinor).toBe(3900);
     } finally {
       if (previous === undefined) delete process.env.NEXT_PUBLIC_DRAFT_EUR_PRICE_MINOR;
       else process.env.NEXT_PUBLIC_DRAFT_EUR_PRICE_MINOR = previous;

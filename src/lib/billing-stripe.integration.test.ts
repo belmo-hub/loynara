@@ -9,7 +9,8 @@ import { createMerchant, enroll } from "./product";
 import { operatorProgramme, requestCancellation, withdrawCancellation } from "./programme-end";
 import { contractBasis, contractFacts, factsLines } from "./contract-end";
 import { freeMonthsEndingSoon, queueFreeMonthReminders } from "./free-month-reminder";
-import { awaitsAbo, getBillingOverview, joinAwaitsAbo, setupAwaitsAbo } from "./billing";
+import { awaitsAbo, getBillingOverview, joinAwaitsAbo, paymentIssue, setupAwaitsAbo } from "./billing";
+import { paymentOpen } from "@/components/owner/billing-copy";
 import { operatorOverview, setBookingEnabled } from "./operator";
 import { applyStripeWebhook, createStripeCheckout, createStripePortal, endInFreeMonth, runBillingJob, syncShopEnd, setStripeClient, startBilling, STRIPE_STATUS, verifyStripeSignature, type StripeClient } from "./billing-stripe";
 import { expectedFreeUntil, GUARANTEE_LINE, VAT_NOTE, VAT_STANDARD_NOTE } from "./stripe-config";
@@ -33,8 +34,8 @@ function fakeStripe() {
   const prices: Record<string, object> = {
     // A real Stripe price at another amount: naming it as the list price must be refused, never charged.
     price_wrong000001: { id: "price_wrong000001", active: true, currency: "eur", unit_amount: 4500, recurring: { interval: "month", interval_count: 1 } },
-    price_list00000001: { id: "price_list00000001", active: true, currency: "eur", unit_amount: 4900, recurring: { interval: "month", interval_count: 1 } },
-    price_termin000001: { id: "price_termin000001", active: true, currency: "eur", unit_amount: 6900, recurring: { interval: "month", interval_count: 1 } },
+    price_list00000001: { id: "price_list00000001", active: true, currency: "eur", unit_amount: 3900, recurring: { interval: "month", interval_count: 1 } },
+    price_termin000001: { id: "price_termin000001", active: true, currency: "eur", unit_amount: 5900, recurring: { interval: "month", interval_count: 1 } },
   };
   const invoices = new Map<string, object>();
   const failing = new Set<string>();
@@ -238,7 +239,7 @@ describe("plans and checkout", () => {
     await createAdditionalLocation(s.ownerId, { name: "Second counter", city: "Berlin", country: "DE", timezone: "Europe/Berlin", programName: "Second card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Tea", rewardCost: 5 });
     const page = await getBillingOverview(s.ownerId);
     expect(page).toMatchObject({ liveBilling: true, planCode: null });
-    expect(page.charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 2, lines: [{ key: "list", unitMinor: 4900, quantity: 2 }], totalMinor: 9800 });
+    expect(page.charge).toEqual({ planCode: "list", unitMinor: 3900, quantity: 2, lines: [{ key: "list", unitMinor: 3900, quantity: 2 }], totalMinor: 7800 });
     await createStripeCheckout(s.ownerId);
     // The page's amount is what Stripe charges: the handoff total, the line quantity, and the verified Stripe unit price.
     const [handoff] = await db.select().from(billingHandoffs).where(eq(billingHandoffs.tenantId, s.tenantId));
@@ -246,18 +247,18 @@ describe("plans and checkout", () => {
     const session = stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!;
     expect(session.params).toMatchObject({ "line_items[0][price]": "price_list00000001", "line_items[0][quantity]": "2" });
     expect((stripe.prices.price_list00000001 as { unit_amount: number }).unit_amount).toBe(page.charge!.unitMinor);
-    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 4900 });
+    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 3900 });
   });
 
   it("bills a shop still holding the retired plan code at the list price, never at its old amount", async () => {
     const s = await checkoutShop();
-    await pool.query("UPDATE subscriptions SET plan_code = 'founding', price_minor = 3900 WHERE tenant_id = $1", [s.tenantId]);
-    await pool.query("UPDATE billing_location_plans SET price_minor = 3900 WHERE tenant_id = $1", [s.tenantId]);
-    expect((await getBillingOverview(s.ownerId)).charge).toEqual({ planCode: "list", unitMinor: 4900, quantity: 1, lines: [{ key: "list", unitMinor: 4900, quantity: 1 }], totalMinor: 4900 });
+    await pool.query("UPDATE subscriptions SET plan_code = 'founding', price_minor = 4900 WHERE tenant_id = $1", [s.tenantId]);
+    await pool.query("UPDATE billing_location_plans SET price_minor = 4900 WHERE tenant_id = $1", [s.tenantId]);
+    expect((await getBillingOverview(s.ownerId)).charge).toEqual({ planCode: "list", unitMinor: 3900, quantity: 1, lines: [{ key: "list", unitMinor: 3900, quantity: 1 }], totalMinor: 3900 });
     await createStripeCheckout(s.ownerId);
     expect(stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!.params["line_items[0][price]"]).toBe("price_list00000001");
-    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 4900 });
-    expect((await db.select().from(billingLocationPlans).where(eq(billingLocationPlans.tenantId, s.tenantId))).map(plan => plan.priceMinor)).toEqual([4900]);
+    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 3900 });
+    expect((await db.select().from(billingLocationPlans).where(eq(billingLocationPlans.tenantId, s.tenantId))).map(plan => plan.priceMinor)).toEqual([3900]);
   });
 
   it("takes the VAT line from the VAT setting, never from the page: none by default (D-021), § 19 or 19 % only when set", async () => {
@@ -287,7 +288,7 @@ describe("plans and checkout", () => {
     expect(customer.params).toMatchObject({ "metadata[tenant_id]": s.tenantId, "invoice_settings[footer]": VAT_NOTE, "preferred_locales[0]": "de", "invoice_settings[custom_fields][0][name]": "Geschäft", "invoice_settings[custom_fields][0][value]": "Synthetic Stripe Café" });
     const session = stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!;
     expect(session.params).toMatchObject({ mode: "subscription", "line_items[0][price]": "price_list00000001", "line_items[0][quantity]": "2", "subscription_data[metadata][tenant_id]": s.tenantId });
-    expect((await getBillingOverview(s.ownerId))).toMatchObject({ liveBilling: true, planCode: "list", monthlySubtotalMinor: 9800, status: "pending_checkout" });
+    expect((await getBillingOverview(s.ownerId))).toMatchObject({ liveBilling: true, planCode: "list", monthlySubtotalMinor: 7800, status: "pending_checkout" });
     // A second click reuses the open session instead of opening a second one.
     expect((await createStripeCheckout(s.ownerId)).url).toBe(checkout.url);
     expect(stripe.calls.filter(call => call.method === "POST" && call.path === "/checkout/sessions")).toHaveLength(1);
@@ -325,6 +326,15 @@ describe("plans and checkout", () => {
     expect(stripe.calls).toEqual([]);
     await pool.query("UPDATE subscriptions SET status = 'cancelled' WHERE tenant_id = $1", [s.tenantId]);
     expect((await createStripeCheckout(s.ownerId)).url).toMatch(/^https:\/\/checkout\.stripe\.com\//); // a restart after a cancellation still checks out
+  });
+
+  // A-M4: /api/me's open payment and Abrechnung's read cannot disagree.
+  it.each(["manual_pending", "active", "past_due", "suspended", "cancelled"])("/api/me's open payment matches Abrechnung's read (%s)", async status => {
+    const s = await shop();
+    await pool.query("UPDATE subscriptions SET status = $1 WHERE tenant_id = $2", [status, s.tenantId]);
+    const open = await paymentIssue(db, s.tenantId);
+    expect(open).toBe(paymentOpen(await getBillingOverview(s.ownerId)));
+    expect(open).toBe(["past_due", "suspended"].includes(status));
   });
 
   it.each(["active", "past_due"])("sells no second subscription to a running shop (%s): checkout refused, no Stripe call", async status => {
@@ -458,7 +468,7 @@ describe("start guarantee (per location, decided on the month-2 invoice)", () =>
     await customers(s, 1, windowEnd); // nor the same day a month later
     const invoice = await cycleInvoice(s, PERIOD_END);
     expect(invoice.result).toEqual({ status: "applied" });
-    expect(credits()).toMatchObject([{ path: "/invoiceitems", params: { customer: s.customer, invoice: invoice.id, amount: "-4900", currency: "eur", description: GUARANTEE_LINE, "metadata[guarantee_key]": `guarantee-${invoice.id}-${s.locationId}` }, key: `guarantee-${invoice.id}-${s.locationId}` }]);
+    expect(credits()).toMatchObject([{ path: "/invoiceitems", params: { customer: s.customer, invoice: invoice.id, amount: "-3900", currency: "eur", description: GUARANTEE_LINE, "metadata[guarantee_key]": `guarantee-${invoice.id}-${s.locationId}` }, key: `guarantee-${invoice.id}-${s.locationId}` }]);
     expect(await plan(s.tenantId, s.locationId)).toMatchObject({ guaranteeOutcome: "credit", guaranteeCustomers: 19, guaranteeInvoiceId: invoice.id, guaranteeCreditRef: expect.stringMatching(/^ii_/) });
     expect(await deliver(invoice.raw)).toEqual({ status: "duplicate" });
     await cycleInvoice(s, new Date("2027-01-02T10:00:00.000Z"));
@@ -544,7 +554,7 @@ describe("start guarantee (per location, decided on the month-2 invoice)", () =>
     const s = await subscribed();
     setEnv({ BILLING_VAT_MODE: "standard", STRIPE_TAX_RATE_ID: "txr_test00000001" });
     const invoice = await cycleInvoice(s, PERIOD_END, { status: "open" });
-    expect(credits()).toMatchObject([{ path: "/credit_notes", key: `guarantee-${invoice.id}-${s.locationId}`, params: { invoice: invoice.id, "lines[0][type]": "custom_line_item", "lines[0][description]": GUARANTEE_LINE, "lines[0][quantity]": "1", "lines[0][unit_amount]": "4900", "lines[0][tax_rates][0]": "txr_test00000001" } }]);
+    expect(credits()).toMatchObject([{ path: "/credit_notes", key: `guarantee-${invoice.id}-${s.locationId}`, params: { invoice: invoice.id, "lines[0][type]": "custom_line_item", "lines[0][description]": GUARANTEE_LINE, "lines[0][quantity]": "1", "lines[0][unit_amount]": "3900", "lines[0][tax_rates][0]": "txr_test00000001" } }]);
     expect(await plan(s.tenantId, s.locationId)).toMatchObject({ guaranteeOutcome: "credit", guaranteeCreditRef: expect.stringMatching(/^cn_/) });
   });
 
@@ -622,20 +632,20 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
   const update = (subscriptionId: string) => stripe.calls.filter(call => call.method === "POST" && call.path === `/subscriptions/${subscriptionId}` && ("items[0][id]" in call.params || "items[0][price]" in call.params)).at(-1)?.params;
   const held = (fake: FakeSub) => fake.items.data.map(item => [item.price?.id, item.quantity]);
 
-  it("charges 69 € for the location with Termin + Treue and 49 € for the other, as two checkout lines", async () => {
+  it("charges 59 € for the location with Termin + Treue and 39 € for the other, as two checkout lines", async () => {
     const s = await checkoutShop();
     await createAdditionalLocation(s.ownerId, SECOND);
     await booking(s.tenantId, s.locationId, true);
     const overview = await getBillingOverview(s.ownerId);
-    expect(overview.charge).toMatchObject({ quantity: 2, totalMinor: 11800, lines: [{ key: "list", unitMinor: 4900, quantity: 1 }, { key: "termin", unitMinor: 6900, quantity: 1 }] });
-    expect(overview.locations.map(location => [location.bookingEnabled, location.priceMinor])).toEqual([[true, 6900], [false, 4900]]);
-    expect(overview.monthlySubtotalMinor).toBe(11800);
+    expect(overview.charge).toMatchObject({ quantity: 2, totalMinor: 9800, lines: [{ key: "list", unitMinor: 3900, quantity: 1 }, { key: "termin", unitMinor: 5900, quantity: 1 }] });
+    expect(overview.locations.map(location => [location.bookingEnabled, location.priceMinor])).toEqual([[true, 5900], [false, 3900]]);
+    expect(overview.monthlySubtotalMinor).toBe(9800);
     await createStripeCheckout(s.ownerId);
     expect(stripe.calls.find(call => call.method === "POST" && call.path === "/checkout/sessions")!.params).toMatchObject({ "line_items[0][price]": "price_list00000001", "line_items[0][quantity]": "1", "line_items[1][price]": "price_termin000001", "line_items[1][quantity]": "1" });
-    expect((await db.select().from(billingHandoffs).where(eq(billingHandoffs.tenantId, s.tenantId)))[0].amountMinor).toBe(11800);
+    expect((await db.select().from(billingHandoffs).where(eq(billingHandoffs.tenantId, s.tenantId)))[0].amountMinor).toBe(9800);
   });
 
-  it("refuses a termin price that is not 69 € a month, and charges nothing", async () => {
+  it("refuses a termin price that is not 59 € a month, and charges nothing", async () => {
     setEnv({ STRIPE_PRICE_TERMIN: "price_wrong000001" });
     const s = await checkoutShop();
     await booking(s.tenantId, s.locationId, true);
@@ -643,7 +653,7 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(stripe.calls.some(call => call.path === "/checkout/sessions")).toBe(false);
   });
 
-  it("switched on: the difference pro rata from that day on the next invoice; switched off: back to 49 € from the next month", async () => {
+  it("switched on: the difference pro rata from that day on the next invoice; switched off: back to 39 € from the next month", async () => {
     const s = await subscribed();
     const on = new Date(Date.now() - 3_600_000);
     await booking(s.tenantId, s.locationId, true, on);
@@ -652,15 +662,15 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(update(s.subscriptionId)).toEqual({ "items[0][id]": `si_${s.subscriptionId}`, "items[0][deleted]": "true", "items[1][price]": "price_termin000001", "items[1][quantity]": "1", proration_behavior: "create_prorations", proration_date: String(Math.floor(on.getTime() / 1000)) });
     expect(held(s.fake())).toEqual([["price_termin000001", 1]]);
     expect((await runBillingJob()).quantities).toBe(0);
-    expect((await getBillingOverview(s.ownerId)).charge?.totalMinor).toBe(6900);
+    expect((await getBillingOverview(s.ownerId)).charge?.totalMinor).toBe(5900);
     await booking(s.tenantId, s.locationId, false);
     expect((await runBillingJob()).quantities).toBe(1);
     // Its one location back to the list price: the list item comes back, the termin item goes, from the next invoice.
     expect(update(s.subscriptionId)).toMatchObject({ "items[0][price]": "price_list00000001", "items[0][quantity]": "1", "items[1][deleted]": "true", proration_behavior: "none" });
     expect(held(s.fake())).toEqual([["price_list00000001", 1]]);
     expect((await runBillingJob()).quantities).toBe(0);
-    expect((await getBillingOverview(s.ownerId)).charge).toMatchObject({ totalMinor: 4900, lines: [{ key: "list", quantity: 1 }] });
-    expect((await getBillingOverview(s.ownerId)).locations[0].priceMinor).toBe(4900);
+    expect((await getBillingOverview(s.ownerId)).charge).toMatchObject({ totalMinor: 3900, lines: [{ key: "list", quantity: 1 }] });
+    expect((await getBillingOverview(s.ownerId)).locations[0].priceMinor).toBe(3900);
   });
 
   it("the operator's switch reaches Stripe at once, for that shop only, so a switch-off on the month's last day beats the invoice (Legal § 8)", async () => {
@@ -725,12 +735,12 @@ describe("Termin + Treue is billed at the termin price per location (ENG-382, Ve
     expect(grown).toMatchObject({ quantity: "2", proration_behavior: "create_prorations", proration_date: String(Math.floor(start.getTime() / 1000)) });
   });
 
-  it("the contract-end figure counts a Termin + Treue location at 69 € (Reviewer N-2)", async () => {
+  it("the contract-end figure counts a Termin + Treue location at 59 € (Reviewer N-2)", async () => {
     const s = await subscribed();
     await booking(s.tenantId, s.locationId, true);
-    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(6900);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(5900);
     await booking(s.tenantId, s.locationId, false);
-    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(4900);
+    expect((await contractBasis(s.tenantId))!.totalMinor).toBe(3900);
   });
 
   it("one shop's Stripe error does not stop the next shop's sync; the failure is counted (Reviewer N-3)", async () => {
@@ -793,17 +803,17 @@ describe("billing starts at go-live with the free first month (ENG-123)", () => 
     expect(stripe.calls[recipientCall].params).toEqual({ name: "Synthetische Inhaberin", email: "rechnung@example.test", "address[line1]": "Beispielweg 2", "address[postal_code]": "34117", "address[city]": "Kassel", "address[country]": "DE" });
     expect(recipientCall).toBeLessThan(stripe.calls.findIndex(call => call.method === "POST" && call.path === "/subscriptions"));
     expect(stripe.calls.find(call => call.path === "/customers")!.params["invoice_settings[footer]"]).toBeUndefined();
-    expect(await sub(s.tenantId)).toMatchObject({ status: "active", provider: "stripe", planCode: "list", priceMinor: 4900, freeUntil: new Date("2026-12-10T00:00:00Z"), startedAt: GO_LIVE });
+    expect(await sub(s.tenantId)).toMatchObject({ status: "active", provider: "stripe", planCode: "list", priceMinor: 3900, freeUntil: new Date("2026-12-10T00:00:00Z"), startedAt: GO_LIVE });
     await expect(startAs(s)).rejects.toMatchObject({ code: "BILLING_STATE" });
   });
 
   it("starts a shop still holding the retired plan code at the list price, with the 19 % rate in standard VAT mode", async () => {
     setEnv({ BILLING_VAT_MODE: "standard", STRIPE_TAX_RATE_ID: "txr_test00000001" });
     const s = await shop();
-    await pool.query("UPDATE subscriptions SET plan_code = 'founding', price_minor = 3900 WHERE tenant_id = $1", [s.tenantId]);
+    await pool.query("UPDATE subscriptions SET plan_code = 'founding', price_minor = 4900 WHERE tenant_id = $1", [s.tenantId]);
     expect(await startAs(s)).toMatchObject({ planCode: "list" });
     expect(stripe.calls.find(call => call.method === "POST" && call.path === "/subscriptions")!.params).toMatchObject({ "items[0][price]": "price_list00000001", "default_tax_rates[0]": "txr_test00000001" });
-    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 4900 });
+    expect(await sub(s.tenantId)).toMatchObject({ planCode: "list", priceMinor: 3900 });
   });
 
   it("ends the contract inside the free month on the last free day, before Stripe could draw the first invoice (§ 2 (3))", async () => {

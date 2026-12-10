@@ -72,8 +72,9 @@ test("combined join, card refresh, Wallet and next-customer/offline counter fit 
         await cashier.getByRole("button", { name: "Prüfen", exact: true }).click();
         await expect(cashier.getByRole("heading", { name: card.cardLocator })).toBeVisible();
         await capture(cashier, "cashier-card", viewport.width);
-        // One stamp is one tap on the fast counter.
+        // Booked by the owner moments ago, so even one stamp asks „Trotzdem vergeben?“ first (C-M1).
         await cashier.getByRole("button", { name: "1 Stempel vergeben" }).click();
+        await cashier.getByRole("dialog", { name: "Trotzdem vergeben?" }).getByRole("button", { name: "Ja, vergeben" }).click();
         await expect(cashier.locator(".cashier-booked")).toContainText(card.cardLocator);
         await expect(cashier.locator(".cashier-award-now")).toHaveCount(0);
         await capture(cashier, "cashier-success", viewport.width);

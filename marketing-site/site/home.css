@@ -369,6 +369,27 @@ section.block{padding:var(--section) 0 0}
 .incl li{text-wrap:pretty;display:flex;gap:16px;align-items:flex-start;padding:16px 0;border-bottom:1px solid var(--line);font-weight:650}
 .incl li:last-child{border:0}
 .incl li:before{content:"";flex:none;width:10px;height:18px;margin:2px 4px 0 6px;border:solid var(--action);border-width:0 3px 3px 0;transform:rotate(45deg)}
+/* Monatlich / Jährlich (Design, 10 Dec): a radio pair as one pill track; no script, #preis:has() switches. Both states of a card
+   share one grid cell so the amount never moves; the hidden one is visibility:hidden, so it is not read out. */
+.billing{display:inline-grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 20px;border:1px solid var(--line-strong);border-radius:var(--pill)}
+.billing legend{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.billing label{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:var(--pill);font-size:14px;font-weight:720;cursor:pointer;transition:background-color 160ms var(--ease),color 160ms var(--ease)}
+.billing input{position:absolute;opacity:0;width:1px;height:1px}
+.billing label:has(:checked){background:var(--action);color:var(--on-action)}
+.billing label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
+.pstates{display:grid}.pstates>.ps{grid-area:1/1;transition:opacity 160ms var(--ease),visibility 160ms}
+.pstates>.ps+.ps{visibility:hidden;opacity:0;height:0}
+.free{align-items:flex-start}.free>div{min-width:0;overflow-wrap:break-word}
+@media (max-width:420px){.free{flex-direction:column;gap:12px}}.free .py{display:none}
+#preis:has(#billing-year:checked) .free .pm{display:none}#preis:has(#billing-year:checked) .free .py{display:block}
+#preis:has(#billing-year:checked) .pstates>.ps:first-child{visibility:hidden;opacity:0;height:0}
+#preis:has(#billing-year:checked) .pstates>.ps+.ps{visibility:visible;opacity:1;height:auto}
+.pcard .pyl{display:none;margin-top:8px;color:var(--muted);font-size:14px}#preis:has(#billing-year:checked) .pcard .pyl{display:block}
+.plate-fee{margin-top:12px;color:var(--muted);font-size:14px}
+#preis .vat{margin-top:16px;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:reduce){.pstates>.ps,.billing label{transition:none}}
+/* „299 €“ and „449 €“ stay on one line in the 224 px column at 320 (Design r1). */
+@media (max-width:359px){.pcard .amt{font-size:72px}}
 @media (max-width:1023px){.price{grid-template-columns:minmax(0,1fr)}.pcard,.incl{padding:32px}}
 @media (max-width:420px){.pcard,.incl{padding:24px}.pcard .acts .btn,.close .acts .btn,.form .btn{white-space:normal;text-align:center;width:100%}}
 
@@ -443,9 +464,10 @@ footer .c{margin-left:auto;display:inline-flex;align-items:center;min-height:44p
 @media (forced-colors:active){
   .btn,.menu,.chips button{border:2px solid ButtonText}
   .menu span{background:ButtonText}
+  .billing{border-color:CanvasText}.billing label:has(:checked){forced-color-adjust:none;background:Highlight;color:HighlightText}
   .chips button[aria-pressed="true"]{forced-color-adjust:none;background:Highlight;color:HighlightText;border-color:Highlight;outline-color:CanvasText}
   .phone,.plate,.card,.tile,.sliders,.result,.pcard,.incl,.form,.st.on,.cashier .ok,.cashier .no,.cash .ok,.av{border:2px solid CanvasText}
   .bars i{background:CanvasText}.bars i.n{background:Highlight}.bars i.zu{background:none;border:1.5px solid CanvasText}
-  .plate{background:Canvas}
+  .plate{background:Canvas;color:CanvasText}.tap .pl b{color:CanvasText}
   .bar{border-top:2px solid CanvasText}.sheet{border-bottom:2px solid CanvasText}
 }

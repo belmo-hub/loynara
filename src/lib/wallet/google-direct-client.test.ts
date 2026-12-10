@@ -13,6 +13,21 @@ const config = { issuerId, logoUrl: "https://assets.example.test/approved.png", 
 const pass: WalletPassData = { tenantId, locationId, programId, membershipId: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", merchantName: "Loynara Demo", programName: "Synthetische Testkarte", locationName: "Teststandort", brandColor: "#1F4A3A", country: "DE", locale: "de", programType: "stamp", balance: 1, scanCode: "sc_synthetic-only-not-authorization", cardLocator: "K-AAAAAA", reward: { title: "Testprämie", cost: 3 } };
 
 describe("bound Google Direct projection", () => {
+  it("revoking a bound object takes the guest's first name off it (Legal, 10 Dec)", async () => {
+    const fixture = googleFixture();
+    try {
+      const api = fakeGoogleApi();
+      const client = new GoogleWalletClient({ clientEmail: "issuer@example.test", privateKey: fixture.privateKey }, api.fetcher);
+      await client.upsertClass(pass, config);
+      const { id } = await client.upsert({ ...pass, firstName: "Sara" }, serial, config);
+      expect(api.objects.get(id)).toMatchObject({ accountName: "Sara" });
+      const { tenantId: t, locationId: l, programId: p, merchantName, programName, locationName, brandColor, country, locale, membershipId } = pass;
+      expect(await client.revoke({ tenantId: t, locationId: l, programId: p, merchantName, programName, locationName, brandColor, country, locale, membershipId, reason: "closed" }, id, config)).toBe("revoked");
+      expect(api.calls.at(-1)).toMatchObject({ method: "PATCH", body: { state: "INACTIVE", accountName: "Mitgliedskarte" } });
+      expect(JSON.stringify(api.calls.at(-1)?.body)).not.toContain("Sara");
+      expect(JSON.stringify(api.objects.get(id))).not.toContain("Sara");
+    } finally { fixture.cleanup(); }
+  });
   it("accepts Google's observed legacy review aliases and ignores image kind metadata, while submitting changed branding under review", async () => {
     const fixture = googleFixture();
     try {

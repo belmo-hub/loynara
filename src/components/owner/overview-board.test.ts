@@ -445,6 +445,15 @@ describe("wieder da oder neu auf Empfehlung (ENG-095)", () => {
     off();
     state.me = me({ role: "manager" });
     expect(either(showing([row("loc-1", stamps)]))).toBe(false);
+    // A-M6: an ending programme is not asked to grow; the band is left out like „Als Nächstes“.
+    state.loads["/api/merchant/retention"] = ok({ ...retention, drifting: 2, rewardReady: 1 });
+    state.me = me({ cancellationEndDate: "2026-12-31" });
+    const ending = showing([row("loc-1", null)]);
+    expect(ending).not.toContain("Vorschlag");
+    // …and the „Wiedergekommen“ tile says the bonus is off as plain text, without the link to switch it on (Design, #445).
+    expect(ending).toContain("Willkommen-zurück-Bonus ist aus");
+    expect(ending).not.toContain('href="/merchant/program/winback"');
+    state.loads["/api/merchant/retention"] = ok(retention);
     state.me = me();
     state.loads["/api/merchant/retention"] = { state: "error", message: "x" };
     expect(either(showing([row("loc-1", stamps)]))).toBe(false);
