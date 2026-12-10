@@ -98,3 +98,15 @@ describe("the row an action just changed (O3)", () => {
     expect(css).toMatch(/@keyframes ow-changed \{ 0%, 35% \{ opacity: 1; \} \}/);
   });
 });
+
+describe("a row action's outcome (toast)", () => {
+  it("shows in the toast region, where the owner is, not in the notice at the page's top", () => {
+    state.campaigns = [{ id: "a", title: "Synthetic", subject: "Subject", status: "paused", audienceCount: 0, queuedCount: 0, scheduledAt: null }];
+    state.overrides = [{ goal: null, options: {} }, null, false, { state: "idle" }, null, false, false, "", "", {}, null, { id: "a", at: 1 }, "Kampagne pausiert"];
+    const html = renderToStaticMarkup(createElement(CampaignsView));
+    expect(html).toMatch(/<div class="ow-toast-region" role="status"><span class="ow-toast"><svg[^>]*>.*?<\/svg>Kampagne pausiert<\/span><\/div>/);
+    expect(html).not.toContain("ow-notice--ok");
+    // Cleared as each action starts: a second „Kampagne pausiert“ is a new status, announced and timed again.
+    expect(readFileSync(join(__dirname, "campaigns-view.tsx"), "utf8")).toContain('setBusy(true); setError(""); setMessage(""); setToast("");');
+  });
+});

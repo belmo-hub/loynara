@@ -1,8 +1,8 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Check, ChevronLeft } from "lucide-react";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "@/components/client-api";
 import { audienceDefinitionSchema, type AudienceDefinition } from "@/lib/audience-definition";
 import { useDirtyGuard, useOwner } from "./owner-context";
@@ -108,6 +108,14 @@ export function CampaignsView() {
   const [when, setWhen] = useState<Record<string, string>>({});
   const [confirmCancel, setConfirmCancel] = useState<Campaign | null>(null);
   const [changed, setChanged] = useState<{ id: string; at: number } | null>(null); // the row an action just changed, tinted once (O3)
+  // A row action's outcome shows where the owner is, not in the notice at the page's top, which is off-screen by then
+  // (the list's own pattern, program-list): for 4 s, announced as a status.
+  const [toast, setToast] = useState("");
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(""), 4000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
   useDirtyGuard("campaign-builder", Boolean(builder) && dirty);
 
   const unit = me.programType === "points" ? "Punkte" : "Stempel";
@@ -165,7 +173,7 @@ export function CampaignsView() {
     finally { setBusy(false); }
   }
   async function act(id: string, action: "schedule" | "pause" | "cancel") {
-    setBusy(true); setError(""); setMessage("");
+    setBusy(true); setError(""); setMessage(""); setToast(""); // cleared first, so a second same outcome is announced again
     try {
       let payload: Record<string, unknown> = { action, campaignId: id };
       if (action === "schedule") {
@@ -179,7 +187,7 @@ export function CampaignsView() {
       if (detail?.campaign.id === id) setDetail(await apiJson<Detail>(`/api/merchant/campaigns/${encodeURIComponent(id)}`));
       if (action === "schedule") setBuilder(null);
       setChanged({ id, at: list.state === "ok" ? list.at : 0 }); // the read before the action: the tint waits for a newer one
-      setMessage(action === "schedule" ? "Termin gespeichert. Der aktuelle Status steht in der Liste." : action === "pause" ? "Kampagne pausiert." : "Kampagne abgebrochen.");
+      setToast(action === "schedule" ? "Termin gespeichert" : action === "pause" ? "Kampagne pausiert" : "Kampagne abgebrochen");
     } catch (cause) { setError(reason(cause)); }
     finally { setBusy(false); }
   }
@@ -205,6 +213,7 @@ export function CampaignsView() {
   const notices = <>
     {error && <Notice tone="danger" role="alert">{error}</Notice>}
     {message && <div role="status"><Notice tone="ok">{message}</Notice></div>}
+    <div className="ow-toast-region" role="status">{toast && <span className="ow-toast"><Check size={20} aria-hidden="true" />{toast}</span>}</div>
   </>;
 
   if (!builder) {
