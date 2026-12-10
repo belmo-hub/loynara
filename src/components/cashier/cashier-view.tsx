@@ -2,7 +2,7 @@
 
 import { BERLIN } from "@/lib/german-date";
 import Link from "next/link";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { MixCard } from "@/components/customer/mix-card";
 import { useKasseLocation } from "./kasse-sheet";
 import { flushSync } from "react-dom";
@@ -176,8 +176,19 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   // The booked dock keeps the open dock's height through „Gebucht“, in every case (Design, 18 Nov): measured in the
   // booking tap, so the dock's edge stays and nothing slides under it.
   const [dockHold, setDockHold] = useState<number>();
-  const holdDock = () => { const dock = document.querySelector<HTMLElement>("[data-dock]"); if (dock) setDockHold(dock.getBoundingClientRect().height); };
-  const award = (selected: CashierCard, what: CashierAward) => { holdDock(); setWorking("award"); return onAward(selected, what); };
+  // The button doing the work, measured against the dock in the same tap: after the answer „Gebucht“ opens out of it,
+  // from its own place and shape, starting from its last frame (founder's motion layer, 9 Dec).
+  const [morph, setMorph] = useState<{ top: number; left: number; width: number; height: number; radius: string; at: number; token: number }>();
+  const workingButton = useRef<HTMLElement | null>(null);
+  const holdDock = (working?: string) => {
+    const dock = document.querySelector<HTMLElement>("[data-dock]"); if (!dock) return;
+    const box = dock.getBoundingClientRect(); setDockHold(box.height);
+    const button = working ? dock.querySelector<HTMLElement>(working) : null, rect = button?.getBoundingClientRect();
+    workingButton.current = button;
+    // A pill's 999 px radius would keep the opening shape a dome: at most half the button's height.
+    setMorph(button && rect ? { top: rect.top - box.top, left: rect.left - box.left, width: rect.width, height: rect.height, radius: `${Math.min(parseFloat(getComputedStyle(button).borderRadius) || 0, rect.height / 2)}px`, at: performance.now(), token: resetToken } : undefined);
+  };
+  const award = (selected: CashierCard, what: CashierAward) => { holdDock("[data-earn]"); setWorking("award"); return onAward(selected, what); };
   // Each card (and each booking) starts from a clean form. Reset during render instead of remounting the view, which
   // would also restart the counter camera.
   const formKey = `${card?.id ?? (preview ? "preview" : "empty")}:${resetToken}`;
@@ -201,14 +212,14 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   const keptNotice = heldNotice && (busy || booked) && noticeCard === heldNotice.id ? heldNotice : undefined;
   if (seenFormKey !== formKey) {
     setSeenFormKey(formKey);
-    if (card) { setRowGivesWay(singleReady(card)); setGoalId(kasseGoal(card)?.id); setDockHold(undefined); }
+    if (card) { setRowGivesWay(singleReady(card)); setGoalId(kasseGoal(card)?.id); setDockHold(undefined); setMorph(undefined); }
     setQuantity(1); setPurchaseAmount(""); setConfirm(null); setAmountOpen(false); setWorking(null);
     if (card || preview) setCode("");
   }
   const t = locale === "fr" ? {
-    overview: "Vue d’ensemble", menu: "Menu", found: "Carte trouvée.", scanTitle: "Scanner la carte. Puis décider.", success: "Enregistré", pending: "En attente", offline: "Hors connexion", rejected: "Impossible", ready: "Prêt pour la prochaine carte", scanHelp: "Présentez le QR code à la caméra.", camera: "Ouvrir la caméra", manual: "Numéro ou code de la carte", codeHint: "Sous le QR code de la carte.", check: "Vérifier", cameraFallback: "Sans caméra : saisissez le numéro.", verified: "Carte vérifiée", other: "Autre carte", balance: "Solde actuel", stamps: "tampons", points: "points", decrease: "Diminuer la quantité", increase: "Augmenter la quantité", enterAmount: "Saisir le montant", book: "Enregistrer", newBalance: "Nouveau solde", amountInvalid: "Vérifiez le montant, p. ex. 16,70.", noPoints: "Trop faible pour un point.", redeem: "Utiliser une récompense", rewards: "Récompenses", redeemShort: "Utiliser", still: "encore", noRewards: "Aucune récompense pour cette carte.", left: "Encore", undo: "Annuler l’opération", undoStaff: "Erreur ? La direction peut corriger.", locatorNote: "Ouverte sans scan : récompense seulement pour sa propre carte.", offlineNote: "Pas de connexion. En attente ne compte qu’après la synchronisation.", confirmAward: "Confirmer l’ajout ?", confirmRedeem: "Confirmer la récompense ?", bookFor: "à ajouter à la carte", redeemFor: "à utiliser sur la carte", cancel: "Annuler", yesAward: "Oui, ajouter", yesRedeem: "Oui, utiliser", working: "Un instant …", cardOpen: "Carte ouverte", cardCheck: "Vérifier la carte", cardFound: "Carte trouvée",
+    overview: "Vue d’ensemble", menu: "Menu", found: "Carte trouvée.", scanTitle: "Scanner la carte. Puis décider.", success: "Enregistré", pending: "En attente", offline: "Hors connexion", rejected: "Impossible", ready: "Prêt pour la prochaine carte", scanHelp: "Présentez le QR code à la caméra.", camera: "Ouvrir la caméra", manual: "Numéro ou code de la carte", codeHint: "Sous le QR code de la carte.", check: "Vérifier", cameraFallback: "Sans caméra : saisissez le numéro.", verified: "Carte vérifiée", other: "Autre carte", balance: "Solde actuel", stamps: "tampons", points: "points", decrease: "Diminuer la quantité", increase: "Augmenter la quantité", enterAmount: "Saisir le montant", book: "Enregistrer", newBalance: "Nouveau solde", amountInvalid: "Vérifiez le montant, p. ex. 16,70.", noPoints: "Trop faible pour un point.", redeem: "Utiliser une récompense", rewards: "Récompenses", redeemShort: "Utiliser", still: "encore", noRewards: "Aucune récompense pour cette carte.", left: "Encore", undo: "Annuler l’opération", undoStaff: "Erreur ? La direction peut corriger.", locatorNote: "Ouverte sans scan : récompense seulement pour sa propre carte.", offlineNote: "Pas de connexion. En attente ne compte qu’après la synchronisation.", confirmAward: "Confirmer l’ajout ?", confirmRedeem: "Confirmer la récompense ?", bookFor: "à ajouter à la carte", redeemFor: "à utiliser sur la carte", cancel: "Annuler", yesAward: "Oui, ajouter", yesRedeem: "Oui, utiliser", working: "Un instant …", cardOpen: "Carte ouverte", cardCheck: "Vérifier la carte", cardFound: "Carte trouvée", labour: "Enregistrement …",
   } : {
-    overview: "Zur Übersicht", menu: "Menü", found: "Karte gefunden.", scanTitle: "Karte scannen. Dann entscheiden.", success: "Gebucht", pending: "Ausstehend", offline: "Keine Verbindung", rejected: "Nicht möglich", ready: "Bereit für die nächste Karte", scanHelp: "QR-Code in die Kamera halten.", camera: "Kamera öffnen", manual: "Kartennummer oder Kartencode", codeHint: "Steht unter dem QR-Code.", check: "Prüfen", cameraFallback: "Ohne Kamera: Kartennummer eingeben.", verified: "Geprüfte Karte", other: "Andere Karte", balance: "Aktueller Kontostand", stamps: "Stempel", points: "Punkte", decrease: "Menge verringern", increase: "Menge erhöhen", enterAmount: "Kaufbetrag eingeben", book: "Buchen", newBalance: "Neuer Stand", amountInvalid: "Betrag prüfen, z. B. 16,70.", noPoints: "Zu klein für einen Punkt.", redeem: "Prämie einlösen", rewards: "Prämien", redeemShort: "Einlösen", still: "noch", noRewards: "Für diese Karte ist keine Prämie eingerichtet.", left: "Noch", undo: "Rückgängig", undoStaff: "Falsch? Die Leitung kann es korrigieren.", locatorNote: "Ohne Scan geöffnet: Prämie nur für die eigene Karte.", offlineNote: "Keine Verbindung. Vorgemerkt zählt erst nach dem Abgleich.", confirmAward: "Vergabe bestätigen?", confirmRedeem: "Einlösung bestätigen?", bookFor: "für Karte", redeemFor: "auf Karte", cancel: "Abbrechen", yesAward: "Ja, vergeben", yesRedeem: "Ja, einlösen", working: "Einen Moment …", cardOpen: "Karte offen", cardCheck: "Karte prüfen", cardFound: "Karte gefunden",
+    overview: "Zur Übersicht", menu: "Menü", found: "Karte gefunden.", scanTitle: "Karte scannen. Dann entscheiden.", success: "Gebucht", pending: "Ausstehend", offline: "Keine Verbindung", rejected: "Nicht möglich", ready: "Bereit für die nächste Karte", scanHelp: "QR-Code in die Kamera halten.", camera: "Kamera öffnen", manual: "Kartennummer oder Kartencode", codeHint: "Steht unter dem QR-Code.", check: "Prüfen", cameraFallback: "Ohne Kamera: Kartennummer eingeben.", verified: "Geprüfte Karte", other: "Andere Karte", balance: "Aktueller Kontostand", stamps: "Stempel", points: "Punkte", decrease: "Menge verringern", increase: "Menge erhöhen", enterAmount: "Kaufbetrag eingeben", book: "Buchen", newBalance: "Neuer Stand", amountInvalid: "Betrag prüfen, z. B. 16,70.", noPoints: "Zu klein für einen Punkt.", redeem: "Prämie einlösen", rewards: "Prämien", redeemShort: "Einlösen", still: "noch", noRewards: "Für diese Karte ist keine Prämie eingerichtet.", left: "Noch", undo: "Rückgängig", undoStaff: "Falsch? Die Leitung kann es korrigieren.", locatorNote: "Ohne Scan geöffnet: Prämie nur für die eigene Karte.", offlineNote: "Keine Verbindung. Vorgemerkt zählt erst nach dem Abgleich.", confirmAward: "Vergabe bestätigen?", confirmRedeem: "Einlösung bestätigen?", bookFor: "für Karte", redeemFor: "auf Karte", cancel: "Abbrechen", yesAward: "Ja, vergeben", yesRedeem: "Ja, einlösen", working: "Einen Moment …", cardOpen: "Karte offen", cardCheck: "Karte prüfen", cardFound: "Karte gefunden", labour: "Wird gebucht …",
   };
   const unit = card?.programType === "points" ? t.points : t.stamps;
   const number = new Intl.NumberFormat(locale === "fr" ? "fr-FR" : "de-DE");
@@ -279,7 +290,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       field?.focus(); field?.select();
     });
   }
-  function submitConfirmed() { if (!card || !confirm) return; if (confirm.kind === "award") award(card, confirm.award); else { holdDock(); setWorking("redeem"); onRedeem(card, confirm.reward); } setConfirm(null); }
+  function submitConfirmed() { if (!card || !confirm) return; if (confirm.kind === "award") award(card, confirm.award); else { holdDock(".cashier-redeem-now"); setWorking("redeem"); onRedeem(card, confirm.reward); } setConfirm(null); }
 
   const shellState: CashierState = booked ? booked.tone === "pending" ? "busy" : "done"
     : status === "rejected" || status === "offline" ? "error"
@@ -325,7 +336,23 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
   const scanStack = booked?.undo === "available" ? 328 : 264;
   const roomFor104 = dockHold ? 1 + (dockHold - 25 - scanStack) / 2 >= 16 : !booked?.hint;
   const compact = Boolean(booked && (typedNext || !roomFor104));
-  const dock = booked ? <section key={resetToken} className={cx(`cashier-booked cashier-booked--${booked.tone}`, styles.booked, compact && styles.bookedCompact, typedNext && styles.bookedTyped)} data-tone={booked.tone}>
+  // Labour line: a booking that waits shows its work on its own button, „Wird gebucht …“ (from 300 ms, with the spinner).
+  const labour = (label: ReactNode, on: boolean) => on ? <span className={styles.labour}><span>{label}</span><span aria-hidden="true">{t.labour}</span></span> : label;
+  const morphing = morphsFrom(morph, booked, resetToken);
+  const bookedRef = useRef<HTMLElement>(null);
+  // Before the panel's first paint: the button's rectangle against the panel, and a still copy of the button's last frame.
+  useLayoutEffect(() => {
+    const panel = bookedRef.current, dock = panel?.closest<HTMLElement>("[data-dock]"), was = panel?.querySelector("[data-was]");
+    if (!panel || !dock || !was || !morph || !workingButton.current) return;
+    // Whether the wait reached the spinner and „Wird gebucht …“: the copy shows what the button showed last.
+    panel.toggleAttribute("data-waited", performance.now() - morph.at >= 300);
+    const copy = workingButton.current.cloneNode(true) as HTMLElement;
+    was.replaceChildren(copy);
+    const box = panel.getBoundingClientRect(), at = dock.getBoundingClientRect(), top = at.top + morph.top, left = at.left + morph.left, look = getComputedStyle(copy), px = (n: number) => `${Math.round(n)}px`;
+    for (const [name, value] of Object.entries({ top: px(top - box.top), right: px(box.right - left - morph.width), bottom: px(box.bottom - top - morph.height), left: px(left - box.left), radius: morph.radius, bg: look.backgroundColor, fg: look.color })) panel.style.setProperty(`--m-${name}`, value);
+  }, [resetToken, morph]);
+  const dock = booked ? <section key={resetToken} ref={bookedRef} className={cx(`cashier-booked cashier-booked--${booked.tone}`, styles.booked, compact && styles.bookedCompact, typedNext && styles.bookedTyped)} data-tone={booked.tone} data-morph={morphing || undefined}>
+    {morphing && <span className={styles.morph} aria-hidden="true" inert><span className={styles.was} data-was="" /><span className={styles.now}><Check size={22} />{booked.title}</span></span>}
     {/* The live region holds only what is announced; the typed path's code field stands beside it, not in it. */}
     <div className={styles.live} role="status" aria-live="polite">
     <span key={booked.tone} className={styles.bookedIcon} aria-hidden="true">{/* A drawn mark, not an icon: 48 in the 104 badge, 32 in the typed path's 64 one (Design, 18 Nov). */}{booked.tone === "success" ? <Check size={compact ? 32 : 48} strokeWidth={3} /> : booked.tone === "undone" ? <Undo2 size={compact ? 32 : 48} /> : <Clock size={compact ? 32 : 48} />}</span>
@@ -364,9 +391,9 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     </form>}
   </section> : card ? <>
     {purchaseMode
-      ? <Button {...earnLook} block loading={awarding} disabled={busy && !awarding}
+      ? <Button {...earnLook} block loading={awarding} disabled={busy && !awarding} data-earn
         // Opened and focused inside the tap, so phones raise the number keyboard at once.
-        onClick={() => { flushSync(() => setAmountOpen(true)); document.getElementById("purchase-amount")?.focus(); }}>{t.enterAmount}</Button>
+        onClick={() => { flushSync(() => setAmountOpen(true)); document.getElementById("purchase-amount")?.focus(); }}>{labour(t.enterAmount, awarding)}</Button>
       : <>
         <div className={cx("quantity-row", styles.stepper)}>
           <Button variant="secondary" size="lg" className={styles.step} aria-label={t.decrease} onClick={() => setQuantity(q => Math.max(1, q - 1))} disabled={quantity <= 1 || busy}><Minus size={24} aria-hidden="true" /></Button>
@@ -374,11 +401,11 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
           <Button variant="secondary" size="lg" className={styles.step} aria-label={t.increase} onClick={() => setQuantity(q => Math.min(maxQuantity, q + 1))} disabled={quantity >= maxQuantity || busy}><Plus size={24} aria-hidden="true" /></Button>
         </div>
         <p className={styles.newBalance}><span>{t.newBalance}</span><b><NumberRoll value={after}>{ofGoal(after)}</NumberRoll></b></p>
-        <Button {...earnLook} block className={cx("cashier-award-now", !rewardFirst && styles.book)} icon={rewardFirst ? undefined : <Check size={22} />} onClick={() => awardQuantity(card)} loading={awarding} disabled={busy && !awarding}>{awardTail ? <><NumberRoll value={awardCount}>{awardCount}</NumberRoll>{awardTail}</> : awardLabel}</Button>
+        <Button {...earnLook} block className={cx("cashier-award-now", !rewardFirst && styles.book)} icon={rewardFirst ? undefined : <Check size={22} className={styles.labourIcon} />} onClick={() => awardQuantity(card)} loading={awarding} disabled={busy && !awarding} data-earn>{labour(awardTail ? <><NumberRoll value={awardCount}>{awardCount}</NumberRoll>{awardTail}</> : awardLabel, awarding)}</Button>
       </>}
     {rewardFirst && <button type="button" className={cx("cashier-redeem-now", styles.band)} onClick={redeeming ? undefined : redeemReady} disabled={busy && !redeeming} aria-busy={redeeming || undefined} aria-disabled={redeeming || undefined}>
       <span className={styles.bandIcon} aria-hidden="true"><Gift size={22} /></span>
-      <span className={styles.bandText}><b>{t.redeem}</b>{readyLine && <small>{readyLine}</small>}</span>
+      <span className={styles.bandText}><b>{labour(t.redeem, redeeming)}</b>{readyLine && <small>{readyLine}</small>}</span>
       <span className={styles.bandNext} aria-hidden="true"><ArrowRight size={22} />{redeeming && <span className={styles.bandWait} />}</span>
     </button>}
     {role === "cashier" && <p className={styles.hint}>{t.undoStaff}</p>}
@@ -405,7 +432,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       </div>}
     {/* One card element for the open card and, after a booking, the same card with its new balance: it stays mounted, so
         only the newly earned stamps pop (cashier-view.module.css › .kasse). */}
-    {shown && goal && <div className={cx("card-result-head", styles.kasse)} data-booked={booked ? "" : undefined}>
+    {shown && goal && <div className={cx("card-result-head", styles.kasse)} data-booked={booked?.tone}>
       {/* The card number as the open card's heading, for screen readers; the card draws it as its name. */}
       {card && <h2 className={styles.srOnly}>{card.firstName ? `${card.firstName}, ${card.cardLocator}` : card.cardLocator}</h2>}
       <MixCard size="kasse" businessName={businessName || locationName} locationName={locationName} programType={shown.programType} balance={shown.balance}
@@ -590,6 +617,10 @@ function useWaitStage(waiting: boolean) {
   }, [waiting]);
   return { stage, since };
 }
+
+/** „Gebucht“ opens out of the working button only right after that button's own booking (the next transaction). */
+export const morphsFrom = (morph: { token: number } | undefined, booked: Pick<CashierBooked, "tone"> | null | undefined, resetToken: number) =>
+  Boolean(morph && booked?.tone === "success" && morph.token + 1 === resetToken);
 
 /**
  * The reward the Kasse's card counts to (Design, 18 Nov): the cheapest one the balance has not reached yet; once every
