@@ -21,7 +21,8 @@ export function inviteWords({ programType, referrerBonus: mine, referredBonus: t
   return {
     row: `${mine === theirs ? `Je ${unit(mine)} für euch beide` : parts}, beim ersten bestätigten Einkauf`,
     gift: `${parts}.`,
-    when: `${mine > 0 && theirs > 0 ? "Beides" : "Den Bonus"} gibt es beim ersten bestätigten Einkauf mit ihrer oder seiner neuen Karte. Auffällige Fälle prüft das Geschäft vorher.`,
+    // Only the inviter gets a bonus: line 1 names no friend, so this line does.
+    when: `${theirs === 0 ? "Den Bonus gibt es beim ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte." : `${mine > 0 ? "Beides" : "Den Bonus"} gibt es beim ersten bestätigten Einkauf mit ihrer oder seiner neuen Karte.`} Auffällige Fälle prüft das Geschäft vorher.`,
   };
 }
 

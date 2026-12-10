@@ -11,6 +11,10 @@ describe("the words of „Freunde einladen“", () => {
     expect(inviteWords({ programType: "points", referrerBonus: 20, referredBonus: 10 }).row).toBe("10 Punkte für deine Freundin oder deinen Freund, 20 Punkte für dich, beim ersten bestätigten Einkauf");
   });
 
+  it("names the friend in the second line when only the inviter gets a bonus", () => {
+    expect(inviteWords({ programType: "stamp", referrerBonus: 1, referredBonus: 0 }).when).toBe("Den Bonus gibt es beim ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte. Auffällige Fälle prüft das Geschäft vorher.");
+  });
+
   it("leaves out a side with no bonus", () => {
     expect(inviteWords({ programType: "stamp", referrerBonus: 0, referredBonus: 2 })).toEqual({
       row: "2 Stempel für deine Freundin oder deinen Freund, beim ersten bestätigten Einkauf",
