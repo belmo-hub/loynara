@@ -9,6 +9,7 @@ import { birthdayState, DomainError, headStartKey, headStartOn, welcomeBonusDue,
 import { SHOP_NAME_REFUSAL, unsafeShopName } from "./sender-details";
 import { validCardToken } from "./card-lifecycle";
 import { formatCardLocator, isScanCodeInput, parseCardLocator } from "./card-locator";
+import { cardName } from "./guest-name";
 import { draftPriceMinor } from "./pricing";
 import { byPurchase, checkRulesText, MAX_POINTS_PER_CURRENCY_UNIT, purchaseRuleSentence, REWARD_COST_MAX } from "./points";
 import { publicReferralTerms, recordReferralAttribution } from "./referrals";
@@ -28,6 +29,7 @@ import { expiryWaits, programInForce, ruleVersions } from "./rule-versions";
 import { cardExpiry } from "./points-expiry";
 import { expiryRuleText, POINTS_EXPIRY_MONTHS } from "./points-expiry-rules";
 import { withUnit } from "./units";
+import { visitAt } from "./booking/award-window";
 import { checkedLogoUpload } from "./wallet/logo-process";
 import { AWAITS_ABO, awaitsAbo, ownerTenant } from "./billing";
 import { DEMO_CONSENT_TEXT_VERSION, demoConsentText, shopDemo } from "./demo-texts";
@@ -770,7 +772,8 @@ export async function getCard(token: string, explicitNow?: Date) {
     // With a confirmed end date nothing dated after it shows: the end date, no later challenge month, level date or expiry batch.
     const programmeEnd = row.program.cancellationConfirmedAt ? row.program.cancellationEndDate ?? undefined : undefined;
     const demo = shopDemo(row.tenant, row.location.timezone);
-    return { ...(demo ? { demoNotice: demo.line } : {}), ...(stampMoment ? { stampMoment: { referralDue: visits.count >= REFERRAL_AFTER_BOOKINGS, referralNew: visits.count === REFERRAL_AFTER_BOOKINGS } } : {}), programId: row.program.id, scanCode: row.member.scanCode, cardLocator: formatCardLocator(row.member.cardLocator), balance: row.member.balance, merchantName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, locale: row.tenant.locale, timeZone: row.location.timezone, brandColor: row.location.brandColor, endsOn: programmeEnd, rulesText: shownRules(program, row.tenant), pending: program.pending, pendingExpiry: program.pendingExpiry, news: row.program.cardNews || undefined, happyHourUntil: program.earningMode === "purchase" && program.type === "points" && row.program.happyHourEnabled ? activeHappyHour(row.program.happyHourWindows, new Date(), row.location.timezone)?.end : undefined, reviewUrl: row.program.reviewUrl && visits.count >= REVIEW_AFTER_VISITS ? row.program.reviewUrl : undefined, pointsExpiry: await cardExpiry(tx, row.member.tenantId, row.member.id, program, row.location.timezone, now, programmeEnd), challenge: await cardChallenge(tx, row, programmeEnd, now), level: capLevelUntil(await cardLevel(tx, row.member, row.program), programmeEnd), winback: await cardWinback(tx, row.program, row.member.id, programmeEnd, now), rewards: await currentRewards(row.member.tenantId, row.program.id, tx), activity: activity.map(({ purchaseLedgerId, source, ...entry }) => ({ ...entry, isPurchase: purchaseLedgerId !== null, isWelcomeBonus: source === "welcome_bonus" || source === "head_start", isHappyHour: source === "happy_hour", isWinbackBonus: source === "winback_bonus", isBirthdayBonus: source === "birthday_bonus", isChallengeBonus: source === "challenge_bonus" })) };
+    const name = await cardName(tx, row.member, row.tenant.name, activity);
+    return { ...(demo ? { demoNotice: demo.line } : {}), ...(stampMoment ? { stampMoment: { referralDue: visits.count >= REFERRAL_AFTER_BOOKINGS, referralNew: visits.count === REFERRAL_AFTER_BOOKINGS } } : {}), programId: row.program.id, scanCode: row.member.scanCode, cardLocator: formatCardLocator(row.member.cardLocator), balance: row.member.balance, ...(name ? { name } : {}), merchantName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, locale: row.tenant.locale, timeZone: row.location.timezone, brandColor: row.location.brandColor, endsOn: programmeEnd, rulesText: shownRules(program, row.tenant), pending: program.pending, pendingExpiry: program.pendingExpiry, news: row.program.cardNews || undefined, happyHourUntil: program.earningMode === "purchase" && program.type === "points" && row.program.happyHourEnabled ? activeHappyHour(row.program.happyHourWindows, new Date(), row.location.timezone)?.end : undefined, reviewUrl: row.program.reviewUrl && visits.count >= REVIEW_AFTER_VISITS ? row.program.reviewUrl : undefined, pointsExpiry: await cardExpiry(tx, row.member.tenantId, row.member.id, program, row.location.timezone, now, programmeEnd), challenge: await cardChallenge(tx, row, programmeEnd, now), level: capLevelUntil(await cardLevel(tx, row.member, row.program), programmeEnd), winback: await cardWinback(tx, row.program, row.member.id, programmeEnd, now), rewards: await currentRewards(row.member.tenantId, row.program.id, tx), activity: activity.map(({ purchaseLedgerId, source, ...entry }) => ({ ...entry, isPurchase: purchaseLedgerId !== null, isWelcomeBonus: source === "welcome_bonus" || source === "head_start", isHappyHour: source === "happy_hour", isWinbackBonus: source === "winback_bonus", isBirthdayBonus: source === "birthday_bonus", isChallengeBonus: source === "challenge_bonus" })) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
@@ -808,6 +811,24 @@ export async function previewCardLocator(input: { userId: string; locationId: st
   return { stage: "preview" as const, cardLocator: formatCardLocator(card.member.cardLocator), programName: card.program.name, issuedAt: card.member.createdAt.toISOString().slice(0, 7) };
 }
 
+/** A booking on a card this recent makes the counter ask „Trotzdem vergeben?“ before the next award (whole-app audit C-M1). */
+export const RECENT_AWARD_SECONDS = 120;
+
+/**
+ * The newest award a person booked on this card at this location in the last two minutes and nobody undid, read from the
+ * ledger so every phone and every cashier sees it (not only the page that booked). Bonuses booked with it are left out.
+ * An offline award counts from its visit, not its sync: a queue synced now from an hour ago is no recent booking.
+ */
+async function recentAward(tenantId: string, locationId: string, membershipId: string) {
+  const { rows: [row] } = await db.execute<{ amount: number; seconds_ago: number }>(sql`
+    SELECT e.delta AS amount, greatest(0, floor(extract(epoch FROM now() - ${visitAt("e")})))::int AS seconds_ago FROM ledger_entries e
+    WHERE e.tenant_id = ${tenantId}::uuid AND e.location_id = ${locationId}::uuid AND e.membership_id = ${membershipId}::uuid
+      AND e.kind = 'award' AND e.source IN ('staff_online', 'staff_offline', 'nfc_tap') AND ${visitAt("e")} > now() - make_interval(secs => ${RECENT_AWARD_SECONDS})
+      AND NOT EXISTS (SELECT 1 FROM ledger_entries r WHERE r.tenant_id = e.tenant_id AND r.reversal_of_id = e.id)
+    ORDER BY ${visitAt("e")} DESC LIMIT 1`);
+  return row ? { amount: row.amount, secondsAgo: row.seconds_ago } : undefined;
+}
+
 /** Opens a card for checkout work: balance, rewards and the rule version the next award must confirm. */
 export async function lookupCard(input: { userId: string; locationId: string; scanCode: string }) {
   const card = await resolveCounterCard({ userId: input.userId, locationId: input.locationId, code: input.scanCode });
@@ -817,7 +838,7 @@ export async function lookupCard(input: { userId: string; locationId: string; sc
   const now = new Date();
   // Bonuses the next award books on top, so the button can say so before the tap (ENG-133). Happy hour doubles purchase points only.
   const [location] = program.happyHourEnabled && program.earningMode === "purchase" ? await db.select({ timezone: locations.timezone }).from(locations).where(and(eq(locations.id, program.locationId), eq(locations.tenantId, program.tenantId))) : [];
-  return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program) };
+  return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), firstName: member.firstName, matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program), recentAward: await recentAward(member.tenantId, input.locationId, member.id) };
 }
 
 /** The shop's name and colour for the join page's own frame, so a failed programme read keeps it (B-M2, audit 5 Dec). */
@@ -847,7 +868,9 @@ export async function getPublicProgram(slug: string) {
   // The join sends back the newest rule and reward versions it showed (D7); owner screens read pending ?? in force.
   // Demo environment only (Legal, 9 Nov): the notice line, the demo consent wording with its version, and no terms to accept.
   const demo = shopDemo(row.tenant, row.location.timezone);
-  return { ...(demo ? { demo: { notice: demo.line, consentVersion: DEMO_CONSENT_TEXT_VERSION, consentText: demoConsentText(row.tenant.name, demo.end) } } : {}), ...(headStart > 0 ? { headStart } : {}), noticeOn, appleWallet, walletMessages: !surfaceHidden("walletMessages"), businessName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: row.tenant.currency, ...publicRules(program, row.tenant), ownerRulesText: program.rulesText, pending: program.pending, pendingExpiry: program.pendingExpiry, ruleVersionId: program.newestRuleVersionId, rewardVersionIds: await newestRewardVersionIds(db, row.tenant.id, row.program.id), rewards: rewardList, rewardTitle: reward?.title, rewardCost: reward?.cost, brandColor: row.location.brandColor, active: row.active, referral: await publicReferralTerms(row.tenant.id, row.program.id),
+  // The join page names a Happy Hour that is running now, as the card does (points by purchase only; its end, shop time).
+  const happyHourUntil = program.earningMode === "purchase" && program.type === "points" && row.program.happyHourEnabled ? activeHappyHour(row.program.happyHourWindows, new Date(), row.location.timezone)?.end : undefined;
+  return { ...(demo ? { demo: { notice: demo.line, consentVersion: DEMO_CONSENT_TEXT_VERSION, consentText: demoConsentText(row.tenant.name, demo.end) } } : {}), ...(headStart > 0 ? { headStart } : {}), ...(happyHourUntil ? { happyHourUntil } : {}), noticeOn, appleWallet, walletMessages: !surfaceHidden("walletMessages"), businessName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: row.tenant.currency, ...publicRules(program, row.tenant), ownerRulesText: program.rulesText, pending: program.pending, pendingExpiry: program.pendingExpiry, ruleVersionId: program.newestRuleVersionId, rewardVersionIds: await newestRewardVersionIds(db, row.tenant.id, row.program.id), rewards: rewardList, rewardTitle: reward?.title, rewardCost: reward?.cost, brandColor: row.location.brandColor, active: row.active, referral: await publicReferralTerms(row.tenant.id, row.program.id),
     // A confirmed programme end only, as on the card (Legal, 21 Oct): the join page names it (sales review 14).
     endsOn: row.program.cancellationConfirmedAt ? row.program.cancellationEndDate ?? undefined : undefined };
 }

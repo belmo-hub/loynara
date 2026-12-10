@@ -641,3 +641,28 @@ describe("Apple download tickets", () => {
     expect(() => createDownloadTicket("not-a-uuid", now, env)).toThrow();
   });
 });
+
+describe("the guest's first name on the pass (10 Dec)", () => {
+  const google = { issuerId: "3388000000000000000", binding: undefined };
+  const sha = (value: unknown) => createHash("sha256").update(JSON.stringify(value)).digest("hex");
+  it("leaves a pass without a name byte for byte as before the name existed", () => {
+    // Hashes of the pass bodies the code built before this change, German and French.
+    expect(sha(applePassJson(pass, serial, appleConfig))).toBe("8399ca756b444eb4d1c1226eec1b721f9389c09a920fb9f19aa6c334c42e362b");
+    expect(sha(googleObject(pass, "pid", google))).toBe("3d3b6347a4da8caeb28fc549cce1ce3c87ec3830edd8dc6b70a0501442520be4");
+    expect(sha(applePassJson({ ...pass, locale: "fr" }, serial, appleConfig))).toBe("9e78957d7c96f89cfd47c6863e193d72d83f2450155314d2c879b79a7ad726ca");
+    expect(sha(googleObject({ ...pass, locale: "fr" }, "pid", google))).toBe("0062c370a41e9bc06b4d12782614e6fbedd0736d400188b6bad71bd3919f4aeb");
+  });
+  it("Apple: „Name“ on the back directly above „Karte“, without a change banner; the front is unchanged", () => {
+    const named = applePassJson({ ...pass, firstName: "Zoë" }, serial, appleConfig), plain = applePassJson(pass, serial, appleConfig);
+    const keys = named.storeCard.backFields.map(field => field.key);
+    expect(keys.indexOf("name")).toBe(keys.indexOf("card") - 1);
+    expect(named.storeCard.backFields.find(field => field.key === "name")).toEqual({ key: "name", label: "Name", value: "Zoë", dataDetectorTypes: [] });
+    expect({ ...named.storeCard, backFields: [] }).toEqual({ ...plain.storeCard, backFields: [] });
+    expect(named.barcodes).toEqual(plain.barcodes);
+  });
+  it("Google: the name is the holder; French passes keep the name off the Apple back (no approved label)", () => {
+    expect(googleObject({ ...pass, firstName: "Sara" }, "pid", google)).toMatchObject({ accountName: "Sara", accountId: "K-7QX2MA" });
+    expect(googleObject(pass, "pid", google).accountName).toBe("Mitgliedskarte");
+    expect(applePassJson({ ...pass, locale: "fr", firstName: "Sara" }, serial, appleConfig).storeCard.backFields.some(field => field.key === "name")).toBe(false);
+  });
+});

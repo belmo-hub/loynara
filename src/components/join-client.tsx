@@ -2,15 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useEffect, useState, useSyncExternalStore, type FormEvent } from "react";
+import { Fragment, useEffect, useState, useSyncExternalStore, type CSSProperties, type FormEvent } from "react";
 import { signUpRules } from "@/lib/card-extras";
 import { JOIN_CONSENT_TEXT_VERSION, joinConsentText } from "@/lib/wallet-message-rules";
 import { DEMO_JOIN_PRIVACY, demoJoinLine } from "@/lib/demo-texts";
 import { changeLines } from "@/lib/change-lines";
-import { withUnit } from "@/lib/units";
+import { happyHourEnd } from "@/lib/happy-hour";
+import { keepUnits, unitWord, withUnit } from "@/lib/units";
 import { consentLines } from "./card-wallet-messages";
 import { apiJson, ClientApiError, postJson, type PublicProgram } from "./client-api";
-import { CalendarClock, Gift, TriangleAlert } from "lucide-react";
+import { CalendarClock, Clock, Gift, TriangleAlert } from "lucide-react";
 import { markJoined } from "./customer/booking-moment";
 import { BookingPill } from "./customer/customer-card";
 import { FirstCard } from "./customer/first-card";
@@ -94,18 +95,39 @@ export const FIRST_TAP_STEP_MS = 300;
 /** ENG-207: the pill drops in this long after the answer, as the card comes back from its press; its 6 s start then. */
 export const FIRST_TAP_PILL_MS = 220;
 export const firstTapHold = (step: boolean, still: boolean, bonus = false) => still ? 400 : bonus ? 820 : step ? 220 : 400;
-/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, 32 px places 12 apart, 12, a 20 px footer, 16). */
-export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost">) {
-  if (program?.programType === "points" || (program && program.rewardCost > STAMP_GRID_MAX)) return 120;
-  const rows = program ? Math.ceil(program.rewardCost / stampColumns(program.rewardCost)) : 2;
-  return 16 + rows * 32 + (rows - 1) * 12 + 12 + 20 + 16;
+/** ENG-205: the placeholder's card is as tall as the card it stands for, so nothing moves when it fades (padding 16, places up to 56 px 12 apart, 12, a 20 px footer, 16).
+ *  The guest's page (foot off) adds the line of what is left (12 + 20) and the other rewards (20 + 24 a line - 4).
+ *  `short`: a phone under 700 px tall, where places stop at 48 px and the other rewards lose their 8 px (first-page.module.css). */
+export function firstCardHeight(program?: Pick<PublicProgram, "programType" | "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards" | "headStart">>, foot = true, short = false) {
+  const bonus = program?.headStart ?? 0, cost = foot || !program ? program?.rewardCost ?? 8 : leadReward(program, bonus).cost;
+  const others = foot ? 0 : Math.max((program?.rewards?.length ?? 0) - 1, 0);
+  // shortcut: a character count guesses when the line of what is left wraps (about 44 fit at 390 px); measure it if titles vary more.
+  const left = bonus > 0 && !foot ? `Noch ${cost - bonus} ${unitWord(cost - bonus, program?.programType ?? "stamp", "de")}, dann ${leadReward(program!, bonus).title}` : "";
+  const extra = (left ? (left.length > 44 ? 52 : 32) : 0) + (others > 0 ? (short ? 12 : 20) + 24 * others - 4 : 0);
+  if (program?.programType === "points" || cost > STAMP_GRID_MAX) return (foot ? 120 : 74) + extra;
+  const rows = Math.ceil(cost / stampColumns(cost));
+  // Places as on the card page: up to 56 px (48 on a short phone) across a 326 px row (390 phone), 12 apart.
+  const place = Math.min(short ? 48 : 56, (326 - 12 * (stampColumns(cost) - 1)) / stampColumns(cost));
+  return Math.round(16 + rows * place + (rows - 1) * 12 + (foot ? 12 + 20 : 0) + 16) + extra;
+}
+/** The reward the first page leads with (Pitch Coach and Knowledge System, 9 Dec, goal gradient): the nearest one the
+ *  guest can reach, the cheapest above the Startbonus; the shop's main reward when it has only one. */
+export function leadReward(program: Pick<PublicProgram, "rewardCost"> & Partial<Pick<PublicProgram, "rewardTitle" | "rewards">>, startbonus = 0) {
+  const nearest = [...(program.rewards ?? [])].sort((a, b) => a.cost - b.cost).find(item => item.cost > startbonus);
+  return nearest ? { title: nearest.title, cost: nearest.cost } : { title: program.rewardTitle ?? "", cost: program.rewardCost };
 }
 /** ENG-205: the new first page shows for German programmes while the flag is on; French keeps today's page (no French copy). */
 export const firstPage = (flag: boolean, locale: "de" | "fr") => flag && locale === "de";
 export const joinNeedsTick = (locale: "de" | "fr", accepted: boolean) => locale === "fr" && !accepted;
 
+/** After a tag tap, under the card: what the guest gets at the counter now (after a Startbonus, the next one). */
+export const atCounterLine = (type: "stamp" | "points", startbonus: number) => `${type === "points" ? startbonus > 0 ? "Weitere Punkte" : "Die ersten Punkte" : startbonus > 0 ? "Den nächsten Stempel" : "Den ersten Stempel"} gibt es gleich an der Kasse.`;
+
 export function JoinClient({ slug, firstTap = false, shop }: { slug: string; firstTap?: boolean; shop?: { name: string; brandColor: string } }) {
   const router = useRouter();
+  // A tag tap that found no card stored its path. Read once on mount (the page shows its placeholder until the
+  // programme loads), so the submit clearing it does not take the line away mid-page.
+  const [fromTap] = useState(() => typeof window !== "undefined" && sessionStorage.getItem("loynara_tap_return") !== null && sessionStorage.getItem("loynara_tap_slug") === slug);
   const [program, setProgram] = useState<PublicProgram | null>(null);
   const [loading, setLoading] = useState(true);
   const [returning, setReturning] = useState<Returning>({ state: "checking" });
@@ -243,9 +265,13 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
   const cardNumber = existing && <p className={`join-card-number ${styles.cardNumber}`}><span>{t.cardNumber}</span><strong>{existing.cardLocator}</strong></p>;
 
   // ENG-205: a placeholder shaped like the shop row and the card. Once the programme is here it lies over the page and fades.
-  const placeholder = <div className={first.placeholder}>
-    <div className={first.shop}><Skeleton width={48} height={48} radius="var(--radius-md)" /><div><Skeleton width="60%" height={25} /><Skeleton width="40%" height={21} /></div></div>
-    <Skeleton height={firstCardHeight(program ?? undefined)} radius="var(--radius-xl)" />
+  // The card heights for both phone sizes; the stylesheet picks one. Text that wraps differently (a 360 phone) can still leave a few pixels.
+  const placeholder = <div className={first.placeholder} style={{ "--card-tall": `${firstCardHeight(program ?? undefined, false)}px`, "--card-short": `${firstCardHeight(program ?? undefined, false, true)}px` } as CSSProperties}>
+    <div className={first.shop}><Skeleton width="min(2.5rem, 56px)" height="min(2.5rem, 56px)" radius="var(--radius-md)" /><div><Skeleton width="60%" height={21} /><Skeleton width="40%" height={20} /></div></div>
+    {/* The reward headline's two lines (9 Dec); the card under it has no footer. */}
+    {(program?.headStart ?? 0) > 0 && <Skeleton width="80%" height={20} className={first.startSkel} />}
+    <Skeleton width="85%" height="var(--goal-h)" />
+    <Skeleton height="var(--card-h)" radius="var(--radius-xl)" />
   </div>;
   const cover = newPage && covered ? { main: placeholder } : undefined;
   if (loading && firstTap) return <CustomerShell locale="de"><div aria-busy="true"><span className={first.wait} role="status">{t.loadingTitle}</span>{placeholder}</div></CustomerShell>;
@@ -255,16 +281,35 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
   // ENG-207: what the button on screen gives the new card (the owner's Startbonus at sign-up, as the server caps it).
   // Shown once the returning check has answered, and only on the plain join: a further card gets none.
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
+  // The page's largest words (9 Dec): the shop's reward, no full stop (C-R1), the owner's own end mark dropped.
+  // The reward in the warm accent (the approved mock, 9 Dec): the one word that should pull.
+  // The nearest reward leads, read from the programme. The Startbonus headline waits for the returning check, like the gift line.
+  const lead = leadReward(program, program.headStart ?? 0);
+  const leadTitle = lead.title.replace(/[.!?]+$/, "");
+  // With a Startbonus at sign-up the headline says the guest starts with it (the approved mock's case 2, founder 9 Dec:
+  // the gift is there on day one, not after the first reward); a full sentence, so it keeps its stop (G-M4).
+  const goal = !lead.title ? null : offer > 0
+    ? <>Du startest mit {keepUnits(`${offer} von ${withUnit(lead.cost, program.programType, "de", "dat")}`)}.</>
+    : <>{keepUnits(withUnit(lead.cost, program.programType, "de"))}, dann <span className={first.reward}>{leadTitle}</span></>;
   // Filled places are what the server booked, from the step on; before it they are rings.
   const filled = landedBonus ? credited : 0;
   // ENG-205 blocks 1 and 2: the shop on the page ground, then the card as the only object. No stamp is drawn that does not exist.
   const top = newPage && <div className={first.top} data-leaving={leavingPage || undefined}>
     <div className={first.shop}>
       <span className={first.tile} aria-hidden="true">{Array.from(program.businessName)[0]}</span>
-      <div><h1 className={first.name}>{program.businessName}</h1><p className={first.location}>{program.locationName}</p></div>
+      <div><h1 className={first.name}>{program.businessName}</h1>{program.locationName !== program.businessName && <p className={first.location}>{program.locationName}</p>}</div>
     </div>
+    {/* The gift leads, as in the approved mock's case 2: Marketing and Legal's line, word for word. Kept free while the returning check runs. */}
+    {offer > 0 && <p className={first.start} data-wait={!offerShown || created || undefined}><Gift size={16} aria-hidden="true" />Zum Start bekommst du {keepUnits(withUnit(offer, program.programType, "de"))} geschenkt.</p>}
+    {goal && <p className={first.goal} data-wait={(offer > 0 && !offerShown) || undefined}>{goal}</p>}
     {/* Promised places are rings; a place is filled only with what the server booked (credited). */}
-    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} />
+    <FirstCard program={program} label={t.cardPreview} created={created} promised={!landedBonus && offerShown ? offer : 0} filled={filled} bonus={offerShown || credited > 0} foot={!goal} lead={goal ? lead : undefined}
+      more={goal ? [...(program.rewards ?? [])].filter(item => !(item.title === lead.title && item.cost === lead.cost)).sort((a, b) => a.cost - b.cost) : undefined}>
+      {/* What is left once the gift is on the card, said as the remaining part (Knowledge System: the smaller number moves). Marketing confirms. */}
+      {offer > 0 && <p className={first.left} data-wait={!offerShown || created || undefined}>Noch {keepUnits(withUnit(lead.cost - offer, program.programType, "de"))}, dann <strong>{leadTitle}</strong></p>}
+    </FirstCard>
+    {/* A running Happy Hour sits with the progress it speeds up. */}
+    {program.happyHourUntil && <p className={first.happy}><Clock size={16} aria-hidden="true" />Doppelte Punkte bis {happyHourEnd(program.happyHourUntil)}</p>}
   </div>;
   // One status line for the page, outside the blocks that fade: it speaks when the server has created the card.
   // wording: Design's placeholder, Marketing confirms
@@ -298,7 +343,8 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
       return <>
         {waiting.rewards.map(line => <Fragment key={line}>{change(line)}</Fragment>)}
         {signUpRules(program).map((line, index) => <Fragment key={index}>
-          <p>{line}</p>
+          {/* The earning sentence and the owner's text arrive as one line with a blank line between: two paragraphs, no empty line. */}
+          {line.split("\n\n").map((part, at) => <p key={at}>{part}</p>)}
           {index === 0 && waiting.rule && change(waiting.rule.text, waiting.rule.link && <> <button type="button" className={styles.ruleToggle} aria-expanded={showRule} aria-controls="join-new-rule" onClick={() => setShowRule(!showRule)}>{showRule ? t.hideRule : t.readRule}</button></>)}
           {index === 0 && waiting.rule?.link && showRule && <p id="join-new-rule" className={styles.newRule}>{waiting.newRule?.text}</p>}
           {(index === 0 ? !program.pointsExpiryRule : line === program.pointsExpiryRule) && expiryLine}
@@ -331,13 +377,8 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
     {top}
     {createdLine}
     <div className={first.blocks} data-leaving={created || undefined}>
-      {/* Marketing and Legal, 10 Nov. Its line is kept free while the returning check runs, so the button does not move. */}
-      {offer > 0 && <p className={first.start} data-wait={!offerShown || undefined}>Zum Start bekommst du {withUnit(offer, program.programType, "de")} geschenkt.</p>}
-      {iphone && <ol className={styles.steps}>
-        <li><span aria-hidden="true">1</span><p><strong>Karte erstellen</strong>Ohne App und ohne Konto</p></li>
-        <li><span aria-hidden="true">2</span><p><strong>In Apple Wallet legen</strong>Dann ist sie bei deinen Karten</p></li>
-      </ol>}
-      {program.rewards?.length > 1 && <ul className={styles.rewardList} aria-label="Weitere Prämien">{program.rewards.slice(1).map(item => <li key={item.id}><strong>{item.title}</strong><span>{withUnit(item.cost, program.programType, "de")}</span></li>)}</ul>}
+      {/* The other rewards are named on the card (9 Dec); the list stays for a page without the reward headline. */}
+      {!goal && program.rewards?.length > 1 && <ul className={styles.rewardList} aria-label="Weitere Prämien">{program.rewards.slice(1).map(item => <li key={item.id}><strong>{item.title}</strong><span>{withUnit(item.cost, program.programType, "de")}</span></li>)}</ul>}
       <div className={first.rules}>{rulesBlock}{referralLines}</div>
       {errorLine("rules")}
       <form className={first.form} onSubmit={submit} noValidate>
@@ -346,11 +387,18 @@ export function JoinClient({ slug, firstTap = false, shop }: { slug: string; fir
         {errorLine("form")}
         {/* Enabled while the returning check runs: the tap looks again itself, and the server refuses a silent second card. */}
         <Button type="submit" block loading={busy} aria-describedby={notice ? "join-notice" : undefined}>{busy ? t.submitting : t.submit}</Button>
+        {/* Only after a tag tap, under the button it follows (9 Dec, keeps the button in the first screen): the stamp comes at the counter. */}
+        {fromTap && plain && <p className={first.next} data-wait={returning.state === "checking" || created || undefined}>{atCounterLine(program.programType, offer)}</p>}
         {messagesBox && <div className={first.tick}>{messagesBox}</div>}
         <p className={styles.muted}>{t.noEmail}</p>
         {/* Below the button: when the check resolves, nothing under the thumb moves. */}
         <Reveal open={returning.state === "checking"} gap="var(--space-4)"><p className={styles.muted}>{t.checking}</p></Reveal>
       </form>
+      {/* Below the button (9 Dec): what happens after it, so the button stays in the first screen on an iPhone. */}
+      {iphone && <ol className={styles.steps}>
+        <li><span aria-hidden="true">1</span><p><strong>Karte erstellen</strong>Ohne App und ohne Konto</p></li>
+        <li><span aria-hidden="true">2</span><p><strong>In Apple Wallet legen</strong>Dann ist sie bei deinen Karten</p></li>
+      </ol>}
       <p className={`${styles.link} ${first.recover}`}><span className={styles.muted}>Du hast schon eine Karte?</span> <Link href="/recover">Karte wiederfinden</Link></p>
     </div>
   </CustomerShell>;

@@ -215,6 +215,22 @@ describe("the card page's parts (mocks 23–26, ENG-148)", () => {
     const ladder = (await import("node:fs")).readFileSync("src/components/ui/points-ladder.module.css", "utf8");
     expect(ladder).toContain(".mark[data-new] .dot { animation: land var(--dur-reward) var(--ease-out) calc(var(--dur-ui) + var(--land-stagger, 0ms)) both; }");
   });
+  it("lands a new stamp with its impact where the card's press expects it, and only when motion is allowed", async () => {
+    const css = (await import("node:fs")).readFileSync("src/components/customer/customer-card.module.css", "utf8");
+    // Impact is the 45 % frame of --land (4/3 of --dur-reward): 0.45 * 4/3 = 0.6, the card press's delay.
+    expect(css).toContain("--land: calc(var(--dur-reward) * 4 / 3)");
+    const land = css.slice(css.indexOf("@keyframes land {"), css.indexOf("@keyframes land-fill"));
+    expect(land).toContain("45% { transform: scale(1.16);");
+    expect(css).toContain("animation: card-press calc(var(--dur-press) + var(--dur-ui)) var(--ease-out) calc(.6 * var(--dur-reward))");
+    // Every part of the landing sits in the no-preference block, so reduced motion shows the earned stamp at once.
+    const start = css.indexOf("Pop in (ENG-008)");
+    const block = css.slice(css.lastIndexOf("@media (prefers-reduced-motion: no-preference)", start), css.indexOf("@keyframes land {"));
+    // Forced colours paint the fill layer only while the landing runs; with reduced motion the earned stamp keeps its
+    // own CanvasText disc (a transparent span there left the new stamp an empty ring, Design r2 on #459).
+    expect(css).toContain("@media (forced-colors: active) and (prefers-reduced-motion: no-preference) {");
+    expect(css).not.toMatch(/span\[data-new\]:not\(\[data-reached\]\) \{ background: transparent; \}/);
+    for (const part of ["land var(--land)", "land-fill var(--land)", "land-ring calc(", "land-check var(--land)"]) expect(block).toContain(part);
+  });
   it("skips the goal-change crossfade for points: only the foot's words change (Design, 19 Nov §1.2)", async () => {
     const source = (await import("node:fs")).readFileSync("src/components/customer/customer-card.tsx", "utf8");
     expect(source).toMatch(/if \(!box \|\| !face \|\| !before \|\| before\.id === goalId \|\| card\.programType === "points"\) return;/);
@@ -612,5 +628,41 @@ describe("the guest card's goal during a booking moment (Design, #300)", () => {
   it("keeps the goal from before the moment, so the grid does not change under the landing stamp", () => {
     expect(renderToStaticMarkup(h(CustomerCard, { ...base, rewards, balance: 3, moment: { credited: 1, balance: 3 } }))).toContain('aria-label="3 von 3 Stempeln"');
     expect(renderToStaticMarkup(h(CustomerCard, { ...base, rewards, balance: 3 }))).toContain('aria-label="3 von 8 Stempeln"');
+  });
+});
+
+describe("the guest's first name (10 Dec)", () => {
+  const named = (firstName: string | null, ask?: string) => renderToStaticMarkup(h(CustomerCard, { ...base, name: { firstName, ask: ask ? h("p", null, ask) : undefined, sheet: () => null } }));
+  it("greets by name, escaped, and keeps „Deine Karte“ without one", () => {
+    expect(named("Sara")).toContain("Hallo Sara");
+    expect(named("Zoë 🌸")).toContain("Hallo Zoë 🌸");
+    expect(named("<b>x</b>")).toContain("Hallo &lt;b&gt;x&lt;/b&gt;");
+    expect(named("<b>x</b>")).not.toContain("<b>x</b>");
+    expect(named("A".repeat(40))).toContain(`Hallo ${"A".repeat(40)}`);
+    expect(named(null)).not.toContain("Hallo");
+  });
+  it("puts the ask above the ticket on the visit its stamp brings it, after the ticket on later visits (Design FIX 4)", () => {
+    const ask = "Wie dürfen wir dich nennen?";
+    const arriving = renderToStaticMarkup(h(CustomerCard, { ...base, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
+    expect(arriving.indexOf("customer-card ")).toBeLessThan(arriving.indexOf(ask));
+    expect(arriving.indexOf(ask)).toBeLessThan(arriving.indexOf("customer-qr-panel"));
+    // Held shut until the stamp lands, then one rise from the landing (Design's re-check).
+    expect(arriving).toMatch(/data-arrive="hold"[^>]*>(<[^>]+>)*Wie dürfen/);
+    const landing = renderToStaticMarkup(h(CustomerCard, { ...base, landed: 1, landedCount: 1, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
+    expect(landing).toMatch(/data-arrive="rise"[^>]*>(<[^>]+>)*Wie dürfen/);
+    const later = named(null, ask);
+    expect(later.indexOf("customer-qr-panel")).toBeLessThan(later.indexOf(ask));
+    expect(later).not.toMatch(/data-arrive="[a-z]+"[^>]*>(<[^>]+>)*Wie dürfen/);
+  });
+  it("lists „Dein Name“ under „Deine Karte“", () => {
+    const out = named(null, "Wie dürfen wir dich nennen?");
+    expect(out).toContain("Dein Name");
+    expect(out).toContain("Nicht angegeben");
+    expect(named("Sara")).not.toContain("Nicht angegeben");
+  });
+  it("adds nothing while the shop's names are off", () => {
+    const out = renderToStaticMarkup(h(CustomerCard, base));
+    expect(out).not.toContain("Dein Name");
+    expect(out).not.toContain("Hallo");
   });
 });

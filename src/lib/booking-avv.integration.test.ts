@@ -3,7 +3,7 @@ import { pool } from "@/db";
 import { POST as acceptRoute } from "@/app/api/merchant/booking/avv/route";
 import { GET as meRoute } from "@/app/api/me/route";
 import { POST as toggleRoute } from "@/app/api/operator/booking/route";
-import { BOOKING_AVV_ACCEPTANCE_TEXT_VERSION, BOOKING_AVV_OWNER_ONLY, BOOKING_PAPER_CONTRACT } from "./booking-avv";
+import { BOOKING_ADDENDUM_TEXT_VERSION, BOOKING_AVV_ACCEPTANCE_TEXT_VERSION, BOOKING_AVV_OWNER_ONLY, signedUpOnline } from "./booking-avv";
 import { operatorOverview } from "./operator";
 
 import { bookingShop, identity, origin, request, withBookingDatabase } from "./booking/test-fixture";
@@ -34,7 +34,9 @@ const shopWithoutBooking = shopOnOlderFassung;
 const bookingRows = async (tenantId: string) => (await pool.query("SELECT count(*)::int AS n FROM owner_acceptances WHERE tenant_id = $1 AND path = 'booking'", [tenantId])).rows[0].n;
 
 // The dialog's wording of Legal § 7 is version 2026-11-25; a new wording takes a new date here and in booking-avv.ts.
-it("the acceptance text version is the one for Legal § 7's wording", () => expect(BOOKING_AVV_ACCEPTANCE_TEXT_VERSION).toBe("2026-11-25"));
+it("the acceptance text version is the one for Legal § 7's wording", () => expect(BOOKING_AVV_ACCEPTANCE_TEXT_VERSION).toBe("2026-12-10"));
+// A-H2: the paper shop's wording (Legal, 7 Dec); a new wording, or the ship date, takes a new date here and in booking-avv.ts.
+it("the addendum text version is the one for Legal's paper-shop wording", () => expect(BOOKING_ADDENDUM_TEXT_VERSION).toBe("2026-12-10"));
 
 it("a shop on the older Fassungen (the real case) can accept: one booking row, and /api/me then says when (Reviewer W1)", async () => {
   const shop = await shopOnOlderFassung();
@@ -92,7 +94,7 @@ it("the owner accepts once: one append-only row with both Fassungen (terms and A
   expect(answer).toEqual({ acceptedAt: expect.any(String), terms: OWNER_TERMS.version, avv: OWNER_AVV.version });
   expect(await acceptedAt(shop.ownerCookie)).toBe(answer.acceptedAt);
   expect(await rows(shop.scope.tenantId)).toEqual([{ user_id: shop.owner.userId, tenant_id: shop.scope.tenantId, path: "booking", terms_version: OWNER_TERMS.version,
-    avv_version: OWNER_AVV.version, privacy_version: OWNER_PRIVACY_NOTICE.version, text_version: "2026-11-25", accepted_at: expect.any(Date) }]);
+    avv_version: OWNER_AVV.version, privacy_version: OWNER_PRIVACY_NOTICE.version, text_version: "2026-12-10", accepted_at: expect.any(Date) }]);
   expect((await toggle()).status).toBe(200);
 
   // A second tap, or two at once, adds nothing.
@@ -135,13 +137,24 @@ it("an accepted row stays append-only, and a booking row without its business is
     .rejects.toThrow(/owner_acceptances_path_valid/);
 });
 
-it("a shop on a signed paper contract (no online sign-up row) is refused, nothing is written, and /api/me offers it no row (Legal § 6)", async () => {
-  const shop = await paperShop();
-  expect(await acceptedAt(shop.ownerCookie)).toBeUndefined();
+it("a shop on a signed paper contract accepts as an addendum: its own text version, still not an online shop, and only then the switch works (A-H2)", async () => {
+  const operator = await identity(), shop = await paperShop();
+  process.env.PLATE_OPERATOR_USER_IDS = operator.userId;
+  const toggle = () => toggleRoute(request("/api/operator/booking", { body: { ...shop.scope, enabled: true }, cookie: operator.cookie }));
+  const me = async () => (await (await meRoute(request("/api/me", { cookie: shop.ownerCookie }))).json()) as { bookingContractsAcceptedAt?: string | null; bookingContractsAddendum?: boolean };
+  expect(await me()).toMatchObject({ bookingContractsAcceptedAt: null, bookingContractsAddendum: true });
+  expect((await toggle()).status).toBe(409);
+
   const res = await accept(shop.ownerCookie);
-  expect(res.status).toBe(403);
-  expect(await res.json()).toMatchObject({ error: BOOKING_PAPER_CONTRACT });
-  expect(await pool.query("SELECT count(*)::int AS n FROM owner_acceptances WHERE tenant_id = $1", [shop.scope.tenantId]).then(r => r.rows[0].n)).toBe(0);
+  expect(res.status).toBe(200);
+  const answer = await res.json() as { acceptedAt: string };
+  expect(await me()).toMatchObject({ bookingContractsAcceptedAt: answer.acceptedAt, bookingContractsAddendum: true });
+  expect(await rows(shop.scope.tenantId)).toEqual([{ user_id: shop.owner.userId, tenant_id: shop.scope.tenantId, path: "booking", terms_version: OWNER_TERMS.version,
+    avv_version: OWNER_AVV.version, privacy_version: OWNER_PRIVACY_NOTICE.version, text_version: BOOKING_ADDENDUM_TEXT_VERSION, accepted_at: expect.any(Date) }]);
+  expect(await signedUpOnline(shop.scope.tenantId)).toBe(false);
+  // The addendum is no online contract: the Art. 30 list (ENG-310) gains no row with its date as the start.
+  expect((await operatorOverview(operator.userId)).contracts.some(row => row.tenantId === shop.scope.tenantId)).toBe(false);
+  expect((await toggle()).status).toBe(200);
 });
 
 it("an online shop's contract start stays its sign-up: the booking row comes later and never moves it (ENG-310 record)", async () => {

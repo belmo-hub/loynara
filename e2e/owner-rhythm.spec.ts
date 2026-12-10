@@ -31,7 +31,7 @@ test.beforeAll(async ({ browser }) => {
   // The owner job's earlier specs open Übersicht as this owner often enough to spend its reads' budgets (60 in a fixed
   // 15 minutes): refused, the board says „Die Zahlen sind gerade nicht da.“ and draws no diary. Start on fresh budgets.
   const { rows: [owner] } = await pool.query<{ id: string }>('select id from "user" where email = $1', [access.ownerEmail]);
-  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [["merchant_location_analytics_user", "merchant_spend_user", "merchant_retention_user"].map(scope => rateKey(scope, owner.id))]);
+  await pool.query("DELETE FROM rate_limits WHERE key_hash = ANY($1::text[])", [["merchant_location_analytics_user", "merchant_spend_user", "merchant_retention_user", "merchant_billing_read_user"].map(scope => rateKey(scope, owner.id))]);
   // The seed's own bookings do not count outside the demo environment, so the diary and a card's history would be
   // empty. One synthetic card gets two stamps the way the Kasse books them.
   const origin = new URL(page.url()).origin, headers = { Origin: origin };
@@ -337,20 +337,27 @@ test("the address notice's button stays put through busy, sent, limited and fail
 // Finding 17 (Design, 22 Nov): „Weiter“ stays pressable for a text that isn't ready; the press focuses the field and shows
 // its existing error. Capped, quiet hours and no reach keep it disabled (their notice explains). The overview is answered
 // here, so the shop's real cap and reach don't matter.
-test("„Weiter“ on a message that isn't ready shows why instead of doing nothing", async () => {
+test("„Weiter“ on a message that isn't ready shows why instead of doing nothing", async ({ browser }) => {
   const overview = { shopName: "Demo", reach: 5, remaining: 3, nextAllowedAt: null, quietNow: false, timezone: "Europe/Berlin", guidanceConfirmed: true, history: [] };
-  await page.route("**/api/merchant/wallet-messages?*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(overview) }));
+  // The page follows its own clock into quiet hours (21:00–8:00 shop time), so pin it: a run at night would grey „Weiter“.
+  // A page of its own, so the pinned clock leaves the shared page alone.
+  const own = await browser.newContext({ storageState: await page.context().storageState(), viewport: { width: 390, height: 844 } });
+  const p = await own.newPage();
+  await p.clock.setFixedTime(new Date("2026-12-10T11:00:00+01:00"));
+  await p.route("**/api/merchant/wallet-messages?*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(overview) }));
   try {
-    await page.evaluate(() => localStorage.removeItem("loynara-wallet-message-draft"));
-    await page.goto("/merchant/wallet-messages");
-    const field = page.locator("#wm-text"), next = page.getByRole("button", { name: "Weiter", exact: true });
+    await p.goto("/merchant/wallet-messages");
+    await p.evaluate(() => localStorage.removeItem("loynara-wallet-message-draft"));
+    await p.reload();
+    const field = p.locator("#wm-text"), next = p.getByRole("button", { name: "Weiter", exact: true });
     await expect(next).toBeEnabled();
     await next.click();
     await expect(field).toBeFocused();
-    await expect(page.locator("#wm-error")).toHaveText("Bitte schreib eine Nachricht.");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Nachricht senden");
-    await page.route("**/api/merchant/wallet-messages?*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...overview, quietNow: true }) }));
-    await page.reload();
-    await expect(page.getByRole("button", { name: "Weiter", exact: true })).toBeDisabled();
-  } finally { await page.unrouteAll({ behavior: "ignoreErrors" }); }
+    await expect(p.locator("#wm-error")).toHaveText("Bitte schreib eine Nachricht.");
+    await expect(p.getByRole("heading", { level: 1 })).toHaveText("Nachricht senden");
+    await p.clock.setFixedTime(new Date("2026-12-10T22:00:00+01:00"));
+    await p.route("**/api/merchant/wallet-messages?*", route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...overview, quietNow: true }) }));
+    await p.reload();
+    await expect(p.getByRole("button", { name: "Weiter", exact: true })).toBeDisabled();
+  } finally { await own.close(); }
 });
