@@ -231,7 +231,8 @@ type WakeLockSentinelLike = { readonly released?: boolean; release(): Promise<vo
 type WakeLockLike = { request(type: "screen"): Promise<WakeLockSentinelLike> };
 
 /** Open NFC requests for this location. New taps appear on their own; the server decides every outcome. */
-export function CashierTapPanel({ locale = "de", role, onPendingCountChange }: { locale?: TapPanelLocale; role?: StaffRole; onPendingCountChange?: (count: number) => void }) {
+export function CashierTapPanel({ locale = "de", role, onPendingCountChange, quiet = false }: { locale?: TapPanelLocale; role?: StaffRole; onPendingCountChange?: (count: number) => void;
+  /** A card is open at the counter: with nothing to show the panel keeps only its live region, so the card sits clear of the dock (audit C-H1). */ quiet?: boolean }) {
   const t = STRINGS[locale];
   const [items, setItems] = useState<PendingTapRequest[]>([]);
   const [loaded, setLoaded] = useState(false);
@@ -417,7 +418,7 @@ export function CashierTapPanel({ locale = "de", role, onPendingCountChange }: {
   }, [goneReason]);
 
   return (
-    <section className={styles.panel} aria-label={t.title}>
+    <section className={quiet && !shown.length && !offline && !loadFailed && !signedOut && !outcome && !confirming ? styles.srOnly : styles.panel} aria-label={t.title}>
       <div className={styles.header}>
         <h2 ref={headingRef} tabIndex={-1} className={styles.title}>{t.title}</h2>
         {openCount > 0 && <span className={styles.count}><NumberRoll value={openCount} /></span>}

@@ -29,7 +29,7 @@ import styles from "./cashier-view.module.css";
 
 export type CashierReward = { id: string; name: string; cost: number; eligible: boolean };
 export type CashierAward = { quantity: number } | { purchaseAmountMinor: number; ruleVersionId: string };
-export type CashierCard = { appointment?: { start: string; startLabel: string; serviceName: string; done: boolean }; id: string; code: string; cardLocator: string; matchedBy?: "code" | "locator"; balance: number; programType: ProgramType; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: CashierReward[]; /** Bonuses booked with the next award: Startbonus (first award), win-back (ENG-044), birthday (ENG-049); 0 = none. */ welcomeBonus?: number; winbackBonus?: number; birthdayBonus?: number; /** A happy-hour window is running: purchase points count twice. */ happyHour?: boolean; level?: { name: string; perk?: string };
+export type CashierCard = { appointment?: { start: string; startLabel: string; serviceName: string; done: boolean }; id: string; code: string; cardLocator: string; /** The guest's optional first name (10 Dec): the card's title, the K-code under it. */ firstName?: string | null; matchedBy?: "code" | "locator"; balance: number; programType: ProgramType; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: CashierReward[]; /** Bonuses booked with the next award: Startbonus (first award), win-back (ENG-044), birthday (ENG-049); 0 = none. */ welcomeBonus?: number; winbackBonus?: number; birthdayBonus?: number; /** A happy-hour window is running: purchase points count twice. */ happyHour?: boolean; level?: { name: string; perk?: string };
   /** A booking on this card moments ago („Vor 9 s schon 1 Stempel gebucht.“): even one stamp then goes through „Trotzdem vergeben?“ (C-M1). */ rebook?: string };
 export type CashierBooked = { tone: "success" | "pending" | "undone"; title: string; headline?: string; /** How the headline adds up: „1 Punkt + 5 Startbonus“. */ parts?: string; detail: string; meta?: string; hint?: string; undo?: "available" | "staff-only"; error?: string;
   /** The closed card with its new balance, shown (never bookable) while „Gebucht“ holds the dock. */ card?: CashierCard };
@@ -148,10 +148,10 @@ export function purchasePreviewOf(card: Pick<CashierCard, "balance" | "happyHour
 }
 
 /** The lookup's open card as the counter holds it (ENG-133: the bonuses the next award books come along). */
-export type CashierLookup = { membershipId: string; cardLocator: string; matchedBy: "code" | "locator"; balance: number; programType: "stamp" | "points"; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: Array<{ id: string; title: string; cost: number }>; welcomeBonus?: number; happyHour?: boolean; winbackBonus?: number; birthdayBonus?: number; level?: { name: "Bronze" | "Silber" | "Gold" | null; perk?: string }; appointment?: { start: string; startLabel: string; serviceName: string; done: boolean };
+export type CashierLookup = { membershipId: string; cardLocator: string; firstName?: string | null; matchedBy: "code" | "locator"; balance: number; programType: "stamp" | "points"; earningMode: "manual" | "purchase"; pointsPerCurrencyUnit: number; currency: "EUR" | "MAD"; ruleVersionId: string; rewards: Array<{ id: string; title: string; cost: number }>; welcomeBonus?: number; happyHour?: boolean; winbackBonus?: number; birthdayBonus?: number; level?: { name: "Bronze" | "Silber" | "Gold" | null; perk?: string }; appointment?: { start: string; startLabel: string; serviceName: string; done: boolean };
   /** The newest award on this card in the last two minutes, from the ledger (C-M1). */ recentAward?: { amount: number; secondsAgo: number } };
 export function cashierCard(result: CashierLookup, code: string): CashierCard {
-  return { id: result.membershipId, code, cardLocator: result.cardLocator, matchedBy: result.matchedBy, balance: result.balance, programType: result.programType === "stamp" ? "stamps" : "points", earningMode: result.earningMode, pointsPerCurrencyUnit: result.pointsPerCurrencyUnit, currency: result.currency, ruleVersionId: result.ruleVersionId, rewards: result.rewards.map(reward => ({ id: reward.id, name: reward.title, cost: reward.cost, eligible: result.balance >= reward.cost })), welcomeBonus: result.welcomeBonus ?? 0, happyHour: result.happyHour === true, winbackBonus: result.winbackBonus ?? 0, birthdayBonus: result.birthdayBonus ?? 0, level: result.level?.name ? { name: result.level.name, perk: result.level.perk } : undefined, appointment: result.appointment };
+  return { id: result.membershipId, code, cardLocator: result.cardLocator, firstName: result.firstName ?? null, matchedBy: result.matchedBy, balance: result.balance, programType: result.programType === "stamp" ? "stamps" : "points", earningMode: result.earningMode, pointsPerCurrencyUnit: result.pointsPerCurrencyUnit, currency: result.currency, ruleVersionId: result.ruleVersionId, rewards: result.rewards.map(reward => ({ id: reward.id, name: reward.title, cost: reward.cost, eligible: result.balance >= reward.cost })), welcomeBonus: result.welcomeBonus ?? 0, happyHour: result.happyHour === true, winbackBonus: result.winbackBonus ?? 0, birthdayBonus: result.birthdayBonus ?? 0, level: result.level?.name ? { name: result.level.name, perk: result.level.perk } : undefined, appointment: result.appointment };
 }
 
 function previewMonth(isoMonth: string, locale: UiLocale) {
@@ -352,7 +352,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     for (const [name, value] of Object.entries({ top: px(top - box.top), right: px(box.right - left - morph.width), bottom: px(box.bottom - top - morph.height), left: px(left - box.left), radius: morph.radius, bg: look.backgroundColor, fg: look.color })) panel.style.setProperty(`--m-${name}`, value);
   }, [resetToken, morph]);
   const dock = booked ? <section key={resetToken} ref={bookedRef} className={cx(`cashier-booked cashier-booked--${booked.tone}`, styles.booked, compact && styles.bookedCompact, typedNext && styles.bookedTyped)} data-tone={booked.tone} data-morph={morphing || undefined}>
-    {morphing && <span className={styles.morph} aria-hidden="true" inert><span className={styles.was} data-was="" /><span className={styles.now}><Check size={22} strokeWidth={3} />{booked.title}</span></span>}
+    {morphing && <span className={styles.morph} aria-hidden="true" inert><span className={styles.was} data-was="" /><span className={styles.now}><Check size={22} />{booked.title}</span></span>}
     {/* The live region holds only what is announced; the typed path's code field stands beside it, not in it. */}
     <div className={styles.live} role="status" aria-live="polite">
     <span key={booked.tone} className={styles.bookedIcon} aria-hidden="true">{/* A drawn mark, not an icon: 48 in the 104 badge, 32 in the typed path's 64 one (Design, 18 Nov). */}{booked.tone === "success" ? <Check size={compact ? 32 : 48} strokeWidth={3} /> : booked.tone === "undone" ? <Undo2 size={compact ? 32 : 48} /> : <Clock size={compact ? 32 : 48} />}</span>
@@ -434,10 +434,10 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
         only the newly earned stamps pop (cashier-view.module.css › .kasse). */}
     {shown && goal && <div className={cx("card-result-head", styles.kasse)} data-booked={booked?.tone}>
       {/* The card number as the open card's heading, for screen readers; the card draws it as its name. */}
-      {card && <h2 className={styles.srOnly}>{card.cardLocator}</h2>}
+      {card && <h2 className={styles.srOnly}>{card.firstName ? `${card.firstName}, ${card.cardLocator}` : card.cardLocator}</h2>}
       <MixCard size="kasse" businessName={businessName || locationName} locationName={locationName} programType={shown.programType} balance={shown.balance}
         reward={{ id: goal.id, title: goal.name, cost: goal.cost }} rewards={shown.rewards.map(reward => ({ id: reward.id, title: reward.name, cost: reward.cost }))}
-        title={shown.cardLocator} sub={verifiedLine} note={card ? doneNote : null} label={t.balance} locale={locale} landedFrom={booked?.card && booked.card.id === opened?.id ? opened.balance : undefined}
+        title={shown.firstName || shown.cardLocator} code={shown.firstName ? shown.cardLocator : undefined} sub={verifiedLine} note={card ? doneNote : null} label={t.balance} locale={locale} landedFrom={booked?.card && booked.card.id === opened?.id ? opened.balance : undefined}
         foot={<>{shown ? <button type="button" className={styles.pill} onClick={() => { setConfirm(null); onClear(); }}>{t.other}</button> : <span className={styles.pillSpace} aria-hidden="true" />}
           {/* While „Gebucht“ holds the dock the foot keeps its state, so the pill is not left alone (Design, 18 Nov). */}
           {/* Safety first: a card opened by its typed number says so in the foot, in view before anything is booked. */}
@@ -446,7 +446,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
     </div>}
     {shown && !goal && <section className={styles.card} aria-labelledby="cashier-card-title">
       <div className={cx("card-result-head", styles.cardHead)}>
-        <div><span className={styles.eyebrow}>{verifiedLine}</span><h2 id="cashier-card-title" className={styles.locator}>{shown.cardLocator}</h2></div>
+        <div><span className={styles.eyebrow}>{verifiedLine}</span><h2 id="cashier-card-title" className={cx(styles.locator, shown.firstName && styles.named)}>{shown.firstName || shown.cardLocator}</h2>{shown.firstName && <p className={styles.code}>{shown.cardLocator}</p>}</div>
         {card || !camera ? <Button variant="secondary" size="lg" onClick={() => { setConfirm(null); onClear(); }}>{t.other}</Button> : null}
       </div>
       {doneNote}
@@ -497,7 +497,7 @@ export function CashierView({ locationName, businessName = "", brandColor, card,
       <h2 id="cashier-preview-title" className={styles.locator}>{preview.cardLocator}</h2>
       <p className={styles.meta}>{preview.programName} · {locale === "fr" ? "émise" : "ausgestellt"} {previewMonth(preview.issuedAt, locale)}</p>
       <p className={styles.help}>{locale === "fr" ? "Est-ce la carte devant vous ?" : "Liegt diese Karte vor dir?"}</p>
-      <div className={cx("cashier-preview-actions", styles.stack)}>
+      <div className={cx("cashier-preview-actions", styles.stack, styles.previewActions)}>
         <Button variant="primary" size="lg" block onClick={onConfirmPreview} disabled={busy} data-autofocus>{locale === "fr" ? "Ouvrir la carte" : "Karte öffnen"}</Button>
         <Button variant="quiet" size="lg" onClick={onCancelPreview} disabled={busy}>{locale === "fr" ? "Autre numéro" : "Andere Nummer"}</Button>
       </div>

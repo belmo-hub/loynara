@@ -42,8 +42,14 @@
 .panel { position: relative; display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-xl); }
 .ready, .stack { display: grid; gap: var(--space-3); }
 .stack > :global(button):last-child:not(:first-child) { justify-self: start; }
+/* „Andere Nummer“'s 56 target reaches 18 above its 20 line: the gap holds that, so it never runs into „Karte öffnen“. */
+.previewActions { gap: calc((var(--target-cashier) - 1.25rem) / 2); }
 .eyebrow { color: var(--color-ink-muted); font-size: var(--text-14); font-weight: var(--weight-label); }
 .locator { margin: 0; font: var(--weight-heavy) var(--text-28)/1.1 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+/* A guest's first name in the locator's place wraps, at most two lines (Design's FIX 2, #487); the number under it
+   keeps the locator's figures on its own line (Design, 10 Dec). */
+.named { overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.code { margin: var(--space-1) 0 0; white-space: nowrap; font: var(--weight-strong) var(--text-18)/1.3 var(--font-sans); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .meta { margin: 0; font-weight: var(--weight-label); }
 .help { margin: 0; color: var(--color-ink-muted); font-size: var(--text-14); line-height: var(--leading-body); }
 
@@ -265,10 +271,10 @@ button.book { min-height: 64px; padding-block: var(--space-2); border-radius: va
    onto the panel, so no frame is a blank block, and the badge lands. Nothing in the panel moves: it is only revealed. */
 .booked[data-morph] { position: relative; isolation: isolate; animation: morph calc(1.5 * var(--dur-ui)) var(--ease-out) backwards; }
 .booked[data-morph] .bookedIcon, .booked[data-morph] .bookedIcon::after { animation-delay: 300ms; }
-@keyframes morph { from { clip-path: inset(var(--m-top) var(--m-right) var(--m-bottom) var(--m-left) round var(--m-radius)); } to { clip-path: inset(-8px round var(--radius-lg)); } } /* 8 px out: the field's focus ring is never cut */
+@keyframes morph { from { clip-path: inset(var(--m-top, 0px) var(--m-right, 0px) var(--m-bottom, 0px) var(--m-left, 0px) round var(--m-radius, var(--radius-lg))); } to { clip-path: inset(-8px round var(--radius-lg)); } } /* 8 px out: the field's focus ring is never cut */
 /* The block is the panel's own shape, 8 px out like the mask's end, so it ends rounded and covers the field's focus ring. */
-.morph { position: absolute; inset: -8px; z-index: var(--z-sticky); border-radius: var(--radius-lg); background: var(--m-bg); color: var(--m-fg); pointer-events: none; animation: blur-out 280ms var(--ease-out) 200ms forwards; }
-.morph > span { position: absolute; inset: calc(var(--m-top) + 8px) calc(var(--m-right) + 8px) calc(var(--m-bottom) + 8px) calc(var(--m-left) + 8px); display: grid; }
+.morph { position: absolute; inset: -8px; z-index: var(--z-sticky); border-radius: var(--radius-lg); background: var(--m-bg, transparent); color: var(--m-fg, currentColor); pointer-events: none; animation: blur-out 280ms var(--ease-out) 200ms forwards; }
+.morph > span { position: absolute; inset: calc(var(--m-top, 0px) + 8px) calc(var(--m-right, 0px) + 8px) calc(var(--m-bottom, 0px) + 8px) calc(var(--m-left, 0px) + 8px); display: grid; }
 .was { animation: blur-out var(--dur-ui) var(--ease-out) forwards; }
 .was > * { width: 100%; height: 100%; margin: 0; }
 /* The copy is the button as it stood: its own animations rest where the wait left them. */

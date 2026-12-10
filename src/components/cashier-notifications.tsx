@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "@/components/cashier-notifications.module.css";
 import {
@@ -18,6 +19,9 @@ import {
 type Copy = {
   /** Short accessible name of the card; the explanations below are too long for a label. */
   label: string;
+  /** One line each on the ready screen; the explanation opens under „Mehr dazu“ (audit C-M3). French has none yet (no new
+   *  French copy for now) and keeps the full card. */
+  short?: { off: string; blocked: string; needs_install: string; unavailable: string; more: string; enable: string };
   on: string;
   off: string;
   enable: string;
@@ -32,6 +36,7 @@ type Copy = {
 const COPY: Record<CashierLocale, Copy> = {
   de: {
     label: "Benachrichtigungen",
+    short: { off: "Benachrichtigungen aus", blocked: "Benachrichtigungen blockiert", needs_install: "Benachrichtigungen nur vom Home-Bildschirm", unavailable: "Keine Benachrichtigungen auf diesem Gerät", more: "Mehr dazu", enable: "Einschalten" },
     on: "Benachrichtigungen an",
     off: "Bei neuen NFC-Anfragen kann sich dieses Handy auch bei gesperrtem Bildschirm melden. Je nach Einstellung (z. B. Fokus-Modus) kommt keine Meldung. Die Meldung zeigt keine Kundendaten. Bestätigt wird nur in der geöffneten Kasse.",
     enable: "Benachrichtigungen einschalten",
@@ -56,7 +61,8 @@ const COPY: Record<CashierLocale, Copy> = {
   },
 };
 
-export function CashierNotifications({ locale }: { locale: CashierLocale }) {
+/** `hidden`: a card is open at the counter, so the box steps aside (audit C-H1); it stays mounted to keep listening for taps. */
+export function CashierNotifications({ locale, hidden = false }: { locale: CashierLocale; hidden?: boolean }) {
   const copy = COPY[locale];
   const [state, setState] = useState<CashierPushState | "checking">("checking");
   const [busy, setBusy] = useState(false);
@@ -104,7 +110,7 @@ export function CashierNotifications({ locale }: { locale: CashierLocale }) {
     }
   }
 
-  if (state === "checking") return null;
+  if (state === "checking" || hidden) return null;
 
   if (state === "on") {
     return (
@@ -120,27 +126,35 @@ export function CashierNotifications({ locale }: { locale: CashierLocale }) {
     );
   }
 
+  const explanation = state === "off" ? <p className={styles.text}>{copy.off}</p>
+    : state === "blocked" ? <p className={styles.text}>{copy.blocked}</p>
+    : state === "needs_install" ? (
+      <div className={styles.text}>
+        <p className={styles.text}>{copy.installIntro}</p>
+        <ol className={styles.steps}>{copy.installSteps.map((step) => <li key={step}>{step}</li>)}</ol>
+      </div>
+    ) : <p className={styles.text}>{copy.fallback}</p>;
+  const enable = (label: string, secondary: boolean) => (
+    <button type="button" className={secondary ? `${styles.button} ${styles.secondary}` : styles.button} disabled={busy} onClick={() => void run(() => enableCashierPush(locale))}>{label}</button>
+  );
+  const error = failed ? <p role="alert" className={styles.error}>{copy.failed}</p> : null;
+  if (!copy.short) {
+    return <section className={styles.card} aria-label={copy.label}>{state === "off" ? <div className={styles.row}>{explanation}{enable(copy.enable, false)}</div> : explanation}{error}</section>;
+  }
+
+  // Every state's line is the reveal; „aus“ adds its one action under it, on the text edge (Design, #448 round 2).
+  const short = copy.short;
+  const more = (title?: string) => (
+    <details className={styles.more} open={failed || undefined}>
+      <summary className={styles.summary}>{title ? <span className={styles.title}>{title}</span> : null}<span className={styles.moreLabel}>{short.more}<ChevronDown className={styles.chev} size={20} aria-hidden="true" /></span></summary>
+      {explanation}
+    </details>
+  );
   return (
     <section className={styles.card} aria-label={copy.label}>
-      {state === "off" ? (
-        <div className={styles.row}>
-          <p className={styles.text}>{copy.off}</p>
-          <button type="button" className={styles.button} disabled={busy} onClick={() => void run(() => enableCashierPush(locale))}>
-            {copy.enable}
-          </button>
-        </div>
-      ) : null}
-      {state === "blocked" ? <p className={styles.text}>{copy.blocked}</p> : null}
-      {state === "needs_install" ? (
-        <div className={styles.text}>
-          <p className={styles.text}>{copy.installIntro}</p>
-          <ol className={styles.steps}>
-            {copy.installSteps.map((step) => <li key={step}>{step}</li>)}
-          </ol>
-        </div>
-      ) : null}
-      {state === "unavailable" || state === "unsupported" ? <p className={styles.text}>{copy.fallback}</p> : null}
-      {failed ? <p role="alert" className={styles.error}>{copy.failed}</p> : null}
+      {more(short[state === "unsupported" ? "unavailable" : state])}
+      {state === "off" ? <div>{enable(short.enable, true)}</div> : null}
+      {error}
     </section>
   );
 }
