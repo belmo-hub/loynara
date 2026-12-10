@@ -206,7 +206,8 @@ export const Snowball = ({ variant }: { variant: VariantId }) => {
           {bar(1, t.totalCost, color.action, "bar-cost-value", "bar-cost")}
         </div>
       ) : null}
-      <Text id="assumption" f={f} style={{ ...muted, fontSize: S.small, left: L.after.left, top: L.after.top, width: L.after.width }} />
+      <Text id="few" f={f} style={{ ...heavy, fontSize: S.line, left: L.after.left, top: L.after.top, width: L.after.width }} />
+      <Text id="assumption" f={f} style={{ ...muted, fontSize: S.small, left: L.after.left, top: L.after.top + (L.portrait ? 190 : 180), width: L.after.width }} />
       <Text id="grows" f={f} style={{ ...heavy, fontSize: S.line, left: L.after.left, top: L.after.top, width: L.after.width }} />
 
       {/* 6 End card */}

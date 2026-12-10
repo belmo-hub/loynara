@@ -8,11 +8,11 @@ excluded from the root tsconfig, lint and Docker build context.
 |---|---|---|---|---|
 | `allgemein` | Ihr Geschäft (mixed offers) | 8 € | 2 | 672 € |
 | `pizzeria` | Ihre Pizzeria | 12 € | 2 | 1.008 € |
-| `friseur` | Ihr Friseursalon (also barbershops) | 25 € | 1 | 1.050 € |
-| `nagelstudio` | Ihr Nagelstudio | 40 € | 1 | 1.680 € |
+| `friseur` | Ihr Friseursalon (also barbershops) | 25 € | 2 | 2.100 € |
+| `nagelstudio` | Ihr Nagelstudio | 40 € | 2 | 3.360 € |
 | `cafe` | Ihr Café (also Bäckerei) | 6 € | 2 | 504 € |
 
-All share +20 cardholders who allow messages a month, 6 months, 10 % back per message and 49 € a month.
+All share +20 cardholders who allow messages a month, 6 months, 10 % back per message and 39 € a month (Treue, net).
 
 ## Change a receipt or another number
 

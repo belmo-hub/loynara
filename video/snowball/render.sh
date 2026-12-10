@@ -5,5 +5,5 @@ set -e
 OUT="${OUT:-out}"
 mkdir -p "$OUT"
 for id in $(npx remotion compositions src/index.ts -q); do
-  case "$id" in *"${1:-}"*) npx remotion render src/index.ts "$id" "$OUT/loynara-snowball-${id#Snowball-}.mp4" ;; esac
+  case "$id" in Snowball-*"${1:-}"*) npx remotion render src/index.ts "$id" "$OUT/loynara-snowball-${id#Snowball-}.mp4" ;; esac
 done
