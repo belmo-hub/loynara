@@ -630,3 +630,39 @@ describe("the guest card's goal during a booking moment (Design, #300)", () => {
     expect(renderToStaticMarkup(h(CustomerCard, { ...base, rewards, balance: 3 }))).toContain('aria-label="3 von 8 Stempeln"');
   });
 });
+
+describe("the guest's first name (10 Dec)", () => {
+  const named = (firstName: string | null, ask?: string) => renderToStaticMarkup(h(CustomerCard, { ...base, name: { firstName, ask: ask ? h("p", null, ask) : undefined, sheet: () => null } }));
+  it("greets by name, escaped, and keeps „Deine Karte“ without one", () => {
+    expect(named("Sara")).toContain("Hallo Sara");
+    expect(named("Zoë 🌸")).toContain("Hallo Zoë 🌸");
+    expect(named("<b>x</b>")).toContain("Hallo &lt;b&gt;x&lt;/b&gt;");
+    expect(named("<b>x</b>")).not.toContain("<b>x</b>");
+    expect(named("A".repeat(40))).toContain(`Hallo ${"A".repeat(40)}`);
+    expect(named(null)).not.toContain("Hallo");
+  });
+  it("puts the ask above the ticket on the visit its stamp brings it, after the ticket on later visits (Design FIX 4)", () => {
+    const ask = "Wie dürfen wir dich nennen?";
+    const arriving = renderToStaticMarkup(h(CustomerCard, { ...base, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
+    expect(arriving.indexOf("customer-card ")).toBeLessThan(arriving.indexOf(ask));
+    expect(arriving.indexOf(ask)).toBeLessThan(arriving.indexOf("customer-qr-panel"));
+    // Held shut until the stamp lands, then one rise from the landing (Design's re-check).
+    expect(arriving).toMatch(/data-arrive="hold"[^>]*>(<[^>]+>)*Wie dürfen/);
+    const landing = renderToStaticMarkup(h(CustomerCard, { ...base, landed: 1, landedCount: 1, moment: { credited: 1, balance: 1 }, name: { firstName: null, ask: h("p", null, ask), sheet: () => null } }));
+    expect(landing).toMatch(/data-arrive="rise"[^>]*>(<[^>]+>)*Wie dürfen/);
+    const later = named(null, ask);
+    expect(later.indexOf("customer-qr-panel")).toBeLessThan(later.indexOf(ask));
+    expect(later).not.toMatch(/data-arrive="[a-z]+"[^>]*>(<[^>]+>)*Wie dürfen/);
+  });
+  it("lists „Dein Name“ under „Deine Karte“", () => {
+    const out = named(null, "Wie dürfen wir dich nennen?");
+    expect(out).toContain("Dein Name");
+    expect(out).toContain("Nicht angegeben");
+    expect(named("Sara")).not.toContain("Nicht angegeben");
+  });
+  it("adds nothing while the shop's names are off", () => {
+    const out = renderToStaticMarkup(h(CustomerCard, base));
+    expect(out).not.toContain("Dein Name");
+    expect(out).not.toContain("Hallo");
+  });
+});
