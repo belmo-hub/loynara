@@ -158,8 +158,8 @@ export const homeBody = (): string => `<a class="skip" href="#inhalt">Zum Inhalt
         <div class="sl"><label for="w">Durchschnittlicher Einkaufswert <output id="wo" for="w">7 €</output></label><input id="w" type="range" min="2" max="80" value="7" aria-valuetext="7 €"></div>
         <div class="sl"><label for="z">Angenommene Zunahme der Käufe <output id="zo" for="z">10 %</output></label><input id="z" type="range" min="1" max="30" value="10" aria-valuetext="10 %"><small>Deine Annahme, kein Erfahrungswert von Loynara.</small></div>
       </form>
-      <div class="result"><p>Zusätzlicher Monatsumsatz im Beispiel</p><p class="n" id="res">910 €</p>
-        <dl><dt>Loynara</dt><dd>${price} pro Monat</dd><dt>Nach Gebühr</dt><dd id="net">+871 €</dd></dl>
+      <div class="result"><p>Zusätzlicher Monatsumsatz im Beispiel</p><p class="n"><span class="tk"><span id="res">910 €</span></span></p>
+        <dl><dt>Loynara</dt><dd>${price} pro Monat</dd><dt>Nach Gebühr</dt><dd><span class="tk"><span id="net">+871 €</span></span></dd></dl>
         <p class="fine">Rechenbeispiel bei 26 Öffnungstagen, keine Umsatzprognose. Wareneinsatz, Prämien, zusätzliche Arbeitskosten, das NFC-Schild (30\u00a0€ einmalig) und Steuern sind nicht berücksichtigt.</p>
         <p class="sr" aria-live="polite" id="calcSay"></p></div>
     </div>

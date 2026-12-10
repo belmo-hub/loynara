@@ -27,7 +27,8 @@ function roll(element: HTMLElement, text: string) {
   if (old === text) return;
   element.textContent = text;
   const from = amount(text) < amount(old) ? '-100%' : '100%';
-  if (!reduce) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: tUi, easing: ease });
+  // While one roll runs (a held arrow key), later values just change, so the figure never shivers.
+  if (!reduce && !element.getAnimations().length) element.animate({ transform: [`translateY(${from})`, 'none'] }, { duration: tUi, easing: ease });
 }
 // Every tap answers at once and books its own stamp, so a quick second tap is never swallowed.
 tap.addEventListener('click', () => {
@@ -111,9 +112,15 @@ function calc(announce: boolean) {
   visits.setAttribute('aria-valuetext', `${k} Käufe`); basket.setAttribute('aria-valuetext', `${w} €`); gain.setAttribute('aria-valuetext', `${z} %`);
   const result = wholeEuros(compute({ visits: k, basket: w, days: 26, gain: z }, SITE.price.amount));
   const additional = euro(result.additional), net = signedEuro(result.net);
-  $('#res').textContent = additional; $('#net').textContent = net;
+  // A tap on a slider's track rolls the figures in; a drag or a key moves them at once (no motion on keyboard actions).
+  if (instant) { $('#res').textContent = additional; $('#net').textContent = net; }
+  else { roll($('#res'), additional); roll($('#net'), net); }
   if (announce) $('#calcSay').textContent = `Zusätzlicher Monatsumsatz im Beispiel: ${additional}, nach Gebühr ${net}.`;
 }
+let instant = false;
+$('#calcForm').addEventListener('keydown', () => { instant = true; });
+$('#calcForm').addEventListener('pointerdown', () => { instant = false; });
+$('#calcForm').addEventListener('pointermove', event => { instant = event.buttons > 0; });
 $('#calcForm').addEventListener('input', () => calc(false));
 $('#calcForm').addEventListener('change', () => calc(true));
 
