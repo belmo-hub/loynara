@@ -167,7 +167,7 @@ test("D3 at 390x664 with two open appointments: the step comes first and „Term
 test("booking, then cancelling that same appointment from the done screen, leaves no stale „fix“ line; the tab names the shop", async ({ page }) => {
   const { card } = await bookingShop();
   await page.goto(`/card/${card.cardToken}/termin`);
-  await expect(page).toHaveTitle("Termin buchen – Studio Lena");
+  await expect(page).toHaveTitle("Termine – Studio Lena");
   await page.getByRole("button", { name: /Haarschnitt/ }).click();
   await page.locator(".booking-flow button[aria-pressed]").filter({ hasText: /^\p{L}{2} \d{2}\.\d{2}\.$/u }).nth(2).click();
   await page.locator(".booking-flow button").filter({ hasText: /^\d{2}:\d{2}$/ }).first().click();

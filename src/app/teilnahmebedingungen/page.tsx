@@ -3,6 +3,8 @@ import { AuthShell } from "@/components/ui/auth-shell";
 import { LegalContents } from "@/components/ui/legal-links";
 import styles from "@/components/ui/legal-text.module.css";
 
+export const metadata = { title: "Teilnahmebedingungen – Loynara" };
+
 // „Inhalt“ (G-26): the sections in page order; legal-sections.test.ts keeps them equal to the headings below.
 const SECTIONS = [
   { id: "wer-bietet-das-programm-an", title: "Wer bietet das Programm an?" },

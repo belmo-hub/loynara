@@ -114,7 +114,7 @@ describe("the first page behind FIRST_TAP_HOOK_ENABLED (ENG-205, Design's spec o
     expect(firstPage(false, "de")).toBe(false);
     expect(firstPage(true, "fr")).toBe(false);
     expect(firstPage(true, "de")).toBe(true);
-    expect(await read("src/app/join/[slug]/page.tsx")).toContain('<JoinClient slug={slug} firstTap={experienceFlag("FIRST_TAP_HOOK_ENABLED")} shop={await publicShop(slug) ?? undefined} />');
+    expect(await read("src/app/join/[slug]/page.tsx")).toContain('<JoinClient slug={slug} firstTap={experienceFlag("FIRST_TAP_HOOK_ENABLED")} shop={await shopOf(slug) ?? undefined} />');
     const source = await read("src/components/join-client.tsx");
     expect(source).toContain("export function JoinClient({ slug, firstTap = false, shop }");
     expect(source).toContain("const newPage = firstPage(firstTap, locale);");
