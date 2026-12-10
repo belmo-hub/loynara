@@ -85,8 +85,8 @@ export function markSeen(cardLocator: string, iso: string) {
 }
 
 /**
- * Where „Karte empfehlen“ stands (ENG-206). Without the server's field (flag off): in the panels below, as it always
- * did. With it: under the card group once the read brings the share (from the second team-confirmed booking on, in a
+ * Where the referral block stands (ENG-206). Without the server's field (flag off): French cards in the panels below,
+ * German ones under the card. With it: under the card group once the read brings the share (from the first team-confirmed booking on, in a
  * shop with referrals on), and otherwise nowhere, so it is neither rendered nor fetched. `awaited` (ENG-218): the block
  * became due on a timed re-read, which brings no share; it then stands shut in its place and asks for the share itself.
  */
@@ -98,6 +98,9 @@ export const referralPlace = (field: { referralDue: boolean; referral?: object }
 export function keepShare<T extends { stampMoment?: { referralDue: boolean; referral?: object } }>(read: T, held: object | undefined): T {
   return read.stampMoment?.referralDue && !read.stampMoment.referral && held ? { ...read, stampMoment: { ...read.stampMoment, referral: held } } : read;
 }
+/** What opens „Freunde einladen“ by itself, once: the second team-confirmed booking, or a reward just redeemed. */
+export const invitePrompt = (card: { stampMoment?: { referralNew: boolean }; activity: Array<{ kind: string; createdAt: string }> }) =>
+  card.stampMoment?.referralNew ? "second-visit" : card.activity[0]?.kind === "redeem" ? `redeem:${card.activity[0].createdAt}` : undefined;
 /** Due with a booking whose moment is playing, the block is held shut until the stamp has landed, then opens. */
 export type ReferralHold = "none" | "held" | "released";
 /** Only the visit whose booking is the second opens the block; on every later visit it stands in the first paint.

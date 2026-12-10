@@ -123,7 +123,7 @@ export const joinNeedsTick = (locale: "de" | "fr", accepted: boolean) => locale 
 /** After a tag tap, under the card: what the guest gets at the counter now (after a Startbonus, the next one). */
 export const atCounterLine = (type: "stamp" | "points", startbonus: number) => `${type === "points" ? startbonus > 0 ? "Weitere Punkte" : "Die ersten Punkte" : startbonus > 0 ? "Den nächsten Stempel" : "Den ersten Stempel"} gibt es gleich an der Kasse.`;
 
-export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?: boolean }) {
+export function JoinClient({ slug, firstTap = false, shop }: { slug: string; firstTap?: boolean; shop?: { name: string; brandColor: string } }) {
   const router = useRouter();
   // A tag tap that found no card stored its path. Read once on mount (the page shows its placeholder until the
   // programme loads), so the submit clearing it does not take the line away mid-page.
@@ -137,6 +137,10 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const [messagesTicked, setMessagesTicked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  // B-M2: a failed programme read offers „Noch mal laden“, which reads again in place; only a wrong link has nothing to load.
+  const [attempt, setAttempt] = useState(0);
+  const [missing, setMissing] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   // ENG-173: the line stands by what it asks for: under the rules after a stale join, under the tick it wants.
   const [errorSpot, setErrorSpot] = useState<"form" | "rules" | "confirm">("form");
   const [referralUnavailable, setReferralUnavailable] = useState(false);
@@ -173,14 +177,15 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   useEffect(() => {
     let mounted = true;
     void apiJson<PublicProgram>(`/api/program/${encodeURIComponent(slug)}`).then(result => {
-      if (mounted) { setProgram(result); setLoading(false); }
+      if (mounted) { setProgram(result); setError(""); setRetrying(false); setLoading(false); }
     }).catch(cause => {
       // Never the server's text (G-02); without a programme the page is German.
-      if (mounted) { setError(cause instanceof ClientApiError && cause.status === 404 ? "Der Link ist veraltet oder falsch. Frag im Geschäft nach dem aktuellen QR-Code." : "Das Programm konnte gerade nicht geladen werden. Versuche es gleich noch einmal."); setLoading(false); }
+      const gone = cause instanceof ClientApiError && cause.status === 404;
+      if (mounted) { setError(gone ? "Der Link ist veraltet oder falsch. Frag im Geschäft nach dem aktuellen QR-Code." : "Das Programm konnte gerade nicht geladen werden. Versuch es gleich noch einmal."); setMissing(gone); setRetrying(false); setLoading(false); }
     });
     void checkReturning(slug).then(result => { if (mounted) setReturning(result); });
     return () => { mounted = false; };
-  }, [slug]);
+  }, [slug, attempt]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); setError(""); setErrorSpot("form"); setReferralUnavailable(false);
@@ -271,7 +276,8 @@ export function JoinClient({ slug, firstTap = false }: { slug: string; firstTap?
   const cover = newPage && covered ? { main: placeholder } : undefined;
   if (loading && firstTap) return <CustomerShell locale="de"><div aria-busy="true"><span className={first.wait} role="status">{t.loadingTitle}</span>{placeholder}</div></CustomerShell>;
   if (loading) return <CustomerState loading title={t.loadingTitle} message={t.loadingText} locale={locale} />;
-  if (!program) return <CustomerState title={t.missingTitle} message={error} tone="error" locale={locale} focusTitle><Link className={buttonClassName({ variant: "secondary", block: true })} href="/recover">Karte wiederfinden</Link></CustomerState>;
+  if (!program) return missing ? <CustomerState title={t.missingTitle} message={error} tone="error" locale={locale} focusTitle><Link className={buttonClassName({ variant: "secondary", block: true })} href="/recover">Karte wiederfinden</Link></CustomerState>
+    : <CustomerState title={t.missingTitle} message={error} tone="error" locale={locale} merchant={shop?.name} brandColor={shop?.brandColor} focusTitle><Button block loading={retrying} onClick={() => { if (retrying) return; setRetrying(true); setAttempt(attempt + 1); }}>Noch mal laden</Button></CustomerState>;
   // ENG-207: what the button on screen gives the new card (the owner's Startbonus at sign-up, as the server caps it).
   // Shown once the returning check has answered, and only on the plain join: a further card gets none.
   const offer = plain ? program.headStart ?? 0 : 0, offerShown = offer > 0 && returning.state !== "checking";
