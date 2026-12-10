@@ -43,9 +43,9 @@ describe("local fixture billing lifecycle", () => {
     const shop = await merchant(ownerId);
     const second = await createAdditionalLocation(ownerId, { name: "Synthetic second counter", city: "Berlin", country: "DE", timezone: "Europe/Berlin", programName: "Second card", programType: "stamp", rulesText: "One stamp per confirmed checkout.", rewardTitle: "Tea", rewardCost: 5 });
     const overview = await getBillingOverview(ownerId, at);
-    expect(overview).toMatchObject({ status: "manual_pending", currency: "EUR", monthlySubtotalMinor: 9800, locationCount: 2, liveBilling: false });
+    expect(overview).toMatchObject({ status: "manual_pending", currency: "EUR", monthlySubtotalMinor: 7800, locationCount: 2, liveBilling: false });
     expect(overview.locations.map(item => item.locationId)).toEqual(expect.arrayContaining([shop.locationId, second.locationId]));
-    expect(overview.locations.every(item => item.planCode === "local_standard" && item.priceMinor === 4900 && item.memberLimit === 10000)).toBe(true);
+    expect(overview.locations.every(item => item.planCode === "local_standard" && item.priceMinor === 3900 && item.memberLimit === 10000)).toBe(true);
     expect((await db.select().from(billingLocationPlans).where(eq(billingLocationPlans.tenantId, shop.tenantId)))).toHaveLength(2);
     expect((await db.select().from(billingInvoices).where(eq(billingInvoices.tenantId, shop.tenantId)))).toHaveLength(0);
   });
@@ -69,7 +69,7 @@ describe("local fixture billing lifecycle", () => {
     await expect(createFixtureHandoff(ownerId, at)).rejects.toMatchObject({ code: "BILLING_DISABLED" });
     process.env.BILLING_FIXTURE_MODE = "true";
     const handoff = await createFixtureHandoff(ownerId, at);
-    expect(handoff).toMatchObject({ provider: "local_fixture", status: "pending", amountMinor: 4900 });
+    expect(handoff).toMatchObject({ provider: "local_fixture", status: "pending", amountMinor: 3900 });
     expect(handoff.url).toMatch(/^http:\/\/localhost:3000\/merchant\/billing\/fixture\//);
     expect((await db.select().from(subscriptions).where(eq(subscriptions.tenantId, shop.tenantId)))[0].status).toBe("pending_checkout");
   });
@@ -95,15 +95,15 @@ describe("local fixture billing lifecycle", () => {
     const ownerId = await user();
     const shop = await merchant(ownerId);
     const handoff = await createFixtureHandoff(ownerId, at);
-    const event = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 4900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
+    const event = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 3900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
     const raw = JSON.stringify(event);
     await expect(applyFixtureWebhook(raw, "sha256=bad", at)).rejects.toMatchObject({ code: "INVALID_SIGNATURE" });
     const signature = signFixtureWebhook(raw, at);
     expect(await applyFixtureWebhook(raw, signature, at)).toMatchObject({ status: "applied" });
     expect(await applyFixtureWebhook(raw, signature, at)).toMatchObject({ status: "duplicate" });
     expect((await db.select().from(billingWebhookEvents).where(eq(billingWebhookEvents.tenantId, shop.tenantId)))).toHaveLength(1);
-    expect((await db.select().from(billingInvoices).where(eq(billingInvoices.tenantId, shop.tenantId)))).toMatchObject([{ status: "fixture_paid", amountMinor: 4900, currency: "EUR", taxMinor: null }]);
-    expect(await getMerchantExport(ownerId)).toMatchObject({ billingLocationPlans: [expect.objectContaining({ locationId: shop.locationId, memberLimit: 10000 })], billingInvoices: [expect.objectContaining({ status: "fixture_paid", amountMinor: 4900 })] });
+    expect((await db.select().from(billingInvoices).where(eq(billingInvoices.tenantId, shop.tenantId)))).toMatchObject([{ status: "fixture_paid", amountMinor: 3900, currency: "EUR", taxMinor: null }]);
+    expect(await getMerchantExport(ownerId)).toMatchObject({ billingLocationPlans: [expect.objectContaining({ locationId: shop.locationId, memberLimit: 10000 })], billingInvoices: [expect.objectContaining({ status: "fixture_paid", amountMinor: 3900 })] });
     expect((await db.select().from(subscriptions).where(eq(subscriptions.tenantId, shop.tenantId)))[0].status).toBe("active_fixture");
     const otherEvent = { ...event, id: `evt_${randomUUID()}`, amountMinor: 4800 };
     const otherRaw = JSON.stringify(otherEvent);
@@ -114,7 +114,7 @@ describe("local fixture billing lifecycle", () => {
     const ownerId = await user();
     const shop = await merchant(ownerId);
     const handoff = await createFixtureHandoff(ownerId, at);
-    const complete = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 4900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
+    const complete = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 3900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
     const completedRaw = JSON.stringify(complete);
     await applyFixtureWebhook(completedRaw, signFixtureWebhook(completedRaw, at), at);
     expect(await cancelSubscriptionAtPeriodEnd(ownerId, at)).toMatchObject({ status: "active_fixture", cancelAtPeriodEnd: true });
@@ -127,7 +127,7 @@ describe("local fixture billing lifecycle", () => {
     const ownerId = await user();
     const shop = await merchant(ownerId);
     const handoff = await createFixtureHandoff(ownerId, at);
-    const completed = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 4900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
+    const completed = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shop.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 3900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
     const raw = JSON.stringify(completed);
     await applyFixtureWebhook(raw, signFixtureWebhook(raw, at), at);
     const failedAt = new Date("2026-10-25T12:00:00.000Z");
@@ -149,7 +149,7 @@ describe("local fixture billing lifecycle", () => {
     const shopA = await merchant(ownerA);
     const shopB = await merchant(ownerB);
     const handoff = await createFixtureHandoff(ownerA, at);
-    const event = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shopB.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 4900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
+    const event = { id: `evt_${randomUUID()}`, type: "checkout.completed", tenantId: shopB.tenantId, handoffId: handoff.id, invoiceId: `inv_${randomUUID()}`, amountMinor: 3900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() };
     const raw = JSON.stringify(event);
     await expect(applyFixtureWebhook(raw, signFixtureWebhook(raw, at), at)).rejects.toMatchObject({ code: "NOT_FOUND" });
     expect((await db.select().from(billingWebhookEvents).where(and(eq(billingWebhookEvents.tenantId, shopA.tenantId), eq(billingWebhookEvents.eventId, event.id))))).toHaveLength(0);
@@ -163,7 +163,7 @@ describe("local fixture billing lifecycle", () => {
     const handoffA = await createFixtureHandoff(ownerA, at);
     const handoffB = await createFixtureHandoff(ownerB, at);
     const id = `evt_${randomUUID()}`;
-    const eventFor = (tenantId: string, handoffId: string) => JSON.stringify({ id, type: "checkout.completed", tenantId, handoffId, invoiceId: `inv_${randomUUID()}`, amountMinor: 4900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() });
+    const eventFor = (tenantId: string, handoffId: string) => JSON.stringify({ id, type: "checkout.completed", tenantId, handoffId, invoiceId: `inv_${randomUUID()}`, amountMinor: 3900, currency: "EUR", periodEnd: "2026-10-25T12:00:00.000Z", occurredAt: at.toISOString() });
     const rawA = eventFor(shopA.tenantId, handoffA.id);
     const rawB = eventFor(shopB.tenantId, handoffB.id);
     const outcomes = await Promise.allSettled([applyFixtureWebhook(rawA, signFixtureWebhook(rawA, at), at), applyFixtureWebhook(rawB, signFixtureWebhook(rawB, at), at)]);
