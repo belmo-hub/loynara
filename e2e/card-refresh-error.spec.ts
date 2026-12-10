@@ -30,23 +30,23 @@ for (const width of [375, 1280]) {
         });
         const refresh = page.getByRole("button", { name: "Karte aktualisieren" });
         const feedback = page.locator("main").getByRole("alert").filter({ hasText: "aktualisiert" });
-        // The visible card re-reads itself after about 5 s; a failed automatic read stays silent and keeps the card.
+        // B-M1: the visible card re-reads itself after about 5 s; a failed automatic read keeps the card and says so.
         await expect.poll(() => reads, { timeout: 10_000 }).toBeGreaterThan(0);
-        await expect(feedback).toHaveCount(0);
+        await expect(feedback).toContainText("zuletzt geladenen Stand");
         await expect(page.locator(".customer-card")).toContainText("Synthetic refresh Café");
-        // Honor the existing real 5-second gate; do not override browser clocks. The failed read pushed the next automatic one to 10 s.
-        await page.waitForTimeout(5_100);
+        // A tap inside the 5-second gate is never dropped: the button turns busy and reads once the gate opens.
         const beforeClick = reads;
         await refresh.focus(); await page.keyboard.press("Enter");
-        await expect.poll(() => reads).toBe(beforeClick + 1);
+        await expect(page.getByRole("button", { name: "Wird aktualisiert …" })).toBeVisible();
+        await expect.poll(() => reads, { timeout: 7_000 }).toBe(beforeClick + 1);
         await expect(feedback).toContainText("zuletzt geladenen Stand");
         await expect(refresh).toBeEnabled();
         await expect(page.locator(".customer-card")).toContainText("Synthetic refresh Café");
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-        // Once reads succeed again, the next one (automatic or the button) clears the note.
-        fail = false; await page.waitForTimeout(5_100);
+        // Once reads succeed again, the next one (automatic or the button, at once or after its wait) clears the note.
+        fail = false;
         await refresh.focus(); await page.keyboard.press("Enter");
-        await expect(feedback).toHaveCount(0);
+        await expect(feedback).toHaveCount(0, { timeout: 7_000 });
         await expect(refresh).toBeEnabled();
         expect(mutationRequests).toBe(0);
         expect(await (await guest.get(`/api/card/${cardToken}`)).json()).toEqual(before);

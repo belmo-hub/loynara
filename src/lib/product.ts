@@ -841,6 +841,15 @@ export async function lookupCard(input: { userId: string; locationId: string; sc
   return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), firstName: member.firstName, matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program), recentAward: await recentAward(member.tenantId, input.locationId, member.id) };
 }
 
+/** The shop's name and colour for the join page's own frame, so a failed programme read keeps it (B-M2, audit 5 Dec). */
+export async function publicShop(slug: string): Promise<{ name: string; brandColor: string } | null> {
+  const [row] = await db.select({ name: tenants.name, brandColor: locations.brandColor }).from(programs)
+    .innerJoin(locations, and(eq(locations.id, programs.locationId), eq(locations.tenantId, programs.tenantId)))
+    .innerJoin(tenants, eq(tenants.id, programs.tenantId))
+    .where(and(eq(programs.slug, slug), eq(programs.status, "active")));
+  return row ?? null;
+}
+
 export async function getPublicProgram(slug: string) {
   const [row] = await db.select({ program: programs, location: locations, tenant: tenants, active: sql<boolean>`${programs.effectiveAt} <= now()` }).from(programs)
     .innerJoin(locations, and(eq(locations.id, programs.locationId), eq(locations.tenantId, programs.tenantId)))

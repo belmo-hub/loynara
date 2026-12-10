@@ -1,6 +1,7 @@
 import { JoinClient } from "@/components/join-client";
 import { ProgrammeEnded } from "@/components/customer/programme-ended";
 import { experienceFlag } from "@/lib/experience-flags";
+import { publicShop } from "@/lib/product";
 import { programmeEnded } from "@/lib/programme-end";
 import { AWAITS_ABO, joinAwaitsAbo } from "@/lib/billing";
 import { AuthShell } from "@/components/ui/auth-shell";
@@ -11,5 +12,5 @@ export default async function JoinPage({ params }: { params: Promise<{ slug: str
   if (await programmeEnded({ slug })) return <ProgrammeEnded />;
   if (await joinAwaitsAbo(slug)) return <AuthShell><SystemState title={AWAITS_ABO.title}>{AWAITS_ABO.text}</SystemState></AuthShell>;
   // ENG-205: the flag is read here, on the server; off means today's page.
-  return <JoinClient slug={slug} firstTap={experienceFlag("FIRST_TAP_HOOK_ENABLED")} />;
+  return <JoinClient slug={slug} firstTap={experienceFlag("FIRST_TAP_HOOK_ENABLED")} shop={await publicShop(slug) ?? undefined} />;
 }
