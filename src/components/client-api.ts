@@ -262,5 +262,5 @@ export type CardResponse = {
   /** ENG-100: a rule or expiry change waiting for its date (the card shows the rule in force until then). */
   pending?: PublicProgram["pending"];
   pendingExpiry?: PublicProgram["pendingExpiry"];
-  activity: Array<{ delta: number; kind: string; createdAt: string; isPurchase?: boolean; isWelcomeBonus?: boolean; isHappyHour?: boolean; isWinbackBonus?: boolean; isBirthdayBonus?: boolean; isChallengeBonus?: boolean }>;
+  activity: Array<{ delta: number; kind: string; createdAt: string; isPurchase?: boolean; isWelcomeBonus?: boolean; isHappyHour?: boolean; isWinbackBonus?: boolean; isBirthdayBonus?: boolean; isChallengeBonus?: boolean; /** The inviter's bonus or the new card's (referral_bonus). */ referralBonus?: "referrer" | "referred" }>;
 };

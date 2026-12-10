@@ -1,6 +1,8 @@
 import { InviteClient } from "@/components/invite-client";
 import { inviteSignUpEnabled, pendingInvite } from "@/lib/invite-signup";
 
+export const metadata = { title: "Einladung – Loynara" };
+
 // Read per request: the "Konto erstellen" link follows the live registration flag (it is off in production).
 export const dynamic = "force-dynamic";
 

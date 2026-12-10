@@ -3,6 +3,8 @@ import { AuthShell } from "@/components/ui/auth-shell";
 import { buttonClassName } from "@/components/ui/button";
 import { SystemState } from "@/components/ui/system-state";
 
+export const metadata = { title: "Seite nicht gefunden – Loynara" };
+
 // Most people who reach a dead link are guests with an old card link, so the first way out is finding the card again.
 export default function NotFound() {
   return <AuthShell>

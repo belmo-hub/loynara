@@ -35,6 +35,20 @@ describe("card refresh gate", () => {
     expect(gate.tryStart()).toBe(true);
   });
 
+  it("says how long a refused refresh has to wait, and that a running one is still running", () => {
+    let time = 10_000;
+    const gate = createRefreshGate(5_000, () => time);
+    expect(gate.wait()).toBe(0);
+    expect(gate.tryStart()).toBe(true);
+    expect(gate.wait()).toBeNull();
+    gate.finish();
+    time += 1_200;
+    expect(gate.wait()).toBe(3_800);
+    time += 3_800;
+    expect(gate.wait()).toBe(0);
+    expect(gate.tryStart()).toBe(true);
+  });
+
   it("caps sustained app switching at one request per interval", () => {
     let time = 0;
     const gate = createRefreshGate(5_000, () => time);

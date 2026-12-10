@@ -4,6 +4,8 @@ import { auth } from "@/lib/auth";
 import { inviteReturnPath } from "@/lib/invite-return";
 import { LoginForm } from "./login-form";
 
+export const metadata = { title: "Anmelden – Loynara" };
+
 // Read at request time: the register link must follow the live PUBLIC_REGISTRATION_ENABLED setting, not the build's.
 export const dynamic = "force-dynamic";
 

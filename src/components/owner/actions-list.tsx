@@ -55,12 +55,13 @@ export const sendNote = (reach: number, remaining: number, reopen: string | null
     : reopen ? `Danach ist bis ${reopen} keine Nachricht mehr frei.` : ""}`.trim();
 
 /** Aktionen (screen 08, ENG-087's gate left open): what the owner can do for regulars, then the reports. Withheld surfaces leave no row. */
-export function actionSections({ me, hidden, room }: { me: MeResponse; hidden: HiddenSurfaces; room: MessageRoom | null }) {
+// "loading": the Wallet row keeps an empty second line until the read comes, so the rows under it do not drop 24.
+export function actionSections({ me, hidden, room }: { me: MeResponse; hidden: HiddenSurfaces; room: MessageRoom | "loading" | null }) {
   const offered = (surface: HiddenSurfaces[number]) => !hidden.includes(surface);
   // The server applies it to purchase awards only (loyalty.ts), so a manual-points shop's switch does nothing.
   const happyHourOn = me.happyHourEnabled === true && me.earningMode === "purchase";
   const regulars: ValueRow[] = [
-    ...(offered("walletMessages") ? [{ key: "message", icon: Megaphone, title: "Nachricht an deine Stammkunden", sub: room ? messageRoom(room) : undefined, href: "/merchant/wallet-messages" }] : []),
+    ...(offered("walletMessages") ? [{ key: "message", icon: Megaphone, title: "Nachricht an deine Stammkunden", sub: room === "loading" ? "\u00a0" : room ? messageRoom(room) : undefined, href: "/merchant/wallet-messages" }] : []),
     // Double points need amounts, so only points programmes have it; its page stays the Programm question (ENG-099).
     ...(me.programType === "points" ? [{ key: "happy-hour", icon: Clock, title: "Happy Hour", sub: "Doppelte Punkte zu ruhigen Zeiten", value: happyHourOn ? "An" : "Aus", off: !happyHourOn, href: "/merchant/program/happy-hour?von=aktionen" }] : []),
     ...(offered("campaigns") ? [{ key: "campaigns", icon: Mail, title: "Kampagnen", href: "/merchant/campaigns" }] : []),
@@ -97,7 +98,7 @@ export function ActionsList() {
   return (
     <div className="ow-page ow-actions">
       <PageHead title="Aktionen" />
-      {actionSections({ me, hidden: hiddenSurfaces, room: wallet.state === "ok" ? wallet.data : null }).map(section =>
+      {actionSections({ me, hidden: hiddenSurfaces, room: wallet.state === "ok" ? wallet.data : wallet.state === "loading" ? "loading" : null }).map(section =>
         <RowSection key={section.title} title={section.title}><Rows rows={section.rows} /></RowSection>)}
       <div className="ow-toast-region" role="status">{saved && <span className="ow-toast"><Check size={20} aria-hidden="true" />Gespeichert</span>}</div>
     </div>
