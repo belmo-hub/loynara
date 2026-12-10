@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { CardResponse } from "./client-api";
-import { currentBalance, playsStampMoment, stampAnnouncement, tapCopy, TapCardFace } from "./tap-client";
+import { currentBalance, goesToJoin, playsStampMoment, stampAnnouncement, tapCopy, TapCardFace } from "./tap-client";
 
 const card: CardResponse = {
   scanCode: "scan", cardLocator: "LY-0001", balance: 2, merchantName: "Barbier Nord", locationName: "Kassel", programName: "Stempelkarte",
@@ -75,5 +75,15 @@ describe("several rewards on the tap page (Design, #300)", () => {
   });
   it("leaves a single reward's ready line as it was", () => {
     expect(renderToStaticMarkup(createElement(TapCardFace, { card, balance: 8, moment: false }))).toContain("Prämie verfügbar.");
+  });
+});
+
+describe("a first tap opens the shop's first page (FIRST_TAP_HOOK, 9 Dec)", () => {
+  it("skips the tap page's own step only for a guest with no card, while the flag is on", () => {
+    expect(goesToJoin(true, "needs_enrollment", {})).toBe(true);
+    expect(goesToJoin(false, "needs_enrollment", {})).toBe(false); // flag off: today's page
+    expect(goesToJoin(true, "needs_enrollment", { recoveryRequired: true })).toBe(false); // expired access keeps recovery
+    expect(goesToJoin(true, "needs_enrollment", null)).toBe(false);
+    expect(goesToJoin(true, "pending_staff", {})).toBe(false); // a returning card waits for the team here
   });
 });
