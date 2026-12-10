@@ -6,7 +6,9 @@ import { getCustomerExport, getMerchantExport } from "./export";
 import { cleanFirstName, deleteFirstName, GUEST_NAME_AVV_VERSION, NAME_TEXT_VERSION, nameFieldText, setFirstName, skipFirstName } from "./guest-name";
 import { award, redeem } from "./loyalty";
 import { getMerchantMember, listMerchantMembers } from "./merchant-members";
+import { operatorOverview, setGuestNamesEnabled } from "./operator";
 import { createMerchant, enroll, getCard, lookupCard } from "./product";
+import { walletPassDataByMembershipId } from "./wallet/data";
 
 if (!process.env.DATABASE_URL?.endsWith("/looplocal_test")) throw new Error("Integration tests require looplocal_test");
 
@@ -178,5 +180,57 @@ describe("export and deletion", () => {
     await closeCard(c.cardToken);
     expect((await pool.query("SELECT first_name FROM memberships WHERE id = $1", [c.id])).rows[0].first_name).toBeNull();
     expect((await getMerchantExport(s.owner)).memberships).toEqual([expect.objectContaining({ id: c.id, firstName: null })]);
+  });
+});
+
+describe("the operator's paper switch (Legal, 10 Dec)", () => {
+  async function operator() {
+    const id = randomUUID();
+    await pool.query('INSERT INTO "user" (id, name, email, "emailVerified") VALUES ($1, $2, $3, false)', [id, "Synthetic operator", `${id}@example.test`]);
+    return { id, env: { PLATE_OPERATOR_USER_IDS: id } };
+  }
+
+  it("turns names on; off erases the shop's names and refreshes its passes, and leaves another shop alone", async () => {
+    const op = await operator();
+    const s = await shop("Café A", { names: false });
+    const other = await shop("Café B");
+    const c = await enroll({ slug: s.slug, acceptedTerms: true });
+    const keep = await enroll({ slug: other.slug, acceptedTerms: true });
+    await expect(setGuestNamesEnabled({ actorUserId: s.owner, env: op.env, tenantId: s.tenantId, enabled: true })).rejects.toMatchObject({ code: "FORBIDDEN" });
+    expect(await setGuestNamesEnabled({ actorUserId: op.id, env: op.env, tenantId: s.tenantId, enabled: true })).toMatchObject({ enabled: true, erased: 0 });
+    await setFirstName(c.cardToken, "Sara");
+    await setFirstName(keep.cardToken, "Ali");
+    await pool.query("INSERT INTO wallet_passes (tenant_id, membership_id, provider, provider_object_id, status) VALUES ($1, $2, 'google', $3, 'created')", [s.tenantId, c.id, `synthetic.loynara_${randomUUID()}`]);
+    // The overview carries the switch, never a name (condition 3).
+    expect(JSON.stringify(await operatorOverview(op.id, op.env))).not.toContain("Sara");
+
+    expect(await setGuestNamesEnabled({ actorUserId: op.id, env: op.env, tenantId: s.tenantId, enabled: false })).toMatchObject({ enabled: false, erased: 1 });
+    expect((await pool.query("SELECT first_name, name_text_version FROM memberships WHERE id = $1", [c.id])).rows[0]).toEqual({ first_name: null, name_text_version: null });
+    expect((await pool.query("SELECT count(*)::int AS n FROM outbox_jobs WHERE kind = 'wallet.refresh' AND status = 'pending' AND payload ->> 'membershipId' = $1", [c.id])).rows[0].n).toBe(1);
+    expect((await getCard(c.cardToken)).name).toBeUndefined();
+    expect((await pool.query("SELECT first_name FROM memberships WHERE id = $1", [keep.id])).rows[0].first_name).toBe("Ali");
+  });
+
+  it("off keeps the names of a shop that accepted the Fassung online", async () => {
+    const op = await operator();
+    const s = await shop("Café A");
+    await pool.query("INSERT INTO owner_acceptances (user_id, tenant_id, path, terms_version, avv_version, privacy_version, text_version) VALUES ($1, $2, 'booking', $3, $3, '2026-11-24', $3)", [s.owner, s.tenantId, GUEST_NAME_AVV_VERSION]);
+    const c = await enroll({ slug: s.slug, acceptedTerms: true });
+    await setFirstName(c.cardToken, "Sara");
+    expect(await setGuestNamesEnabled({ actorUserId: op.id, env: op.env, tenantId: s.tenantId, enabled: false })).toMatchObject({ erased: 0 });
+    expect((await getCard(c.cardToken)).name).toMatchObject({ firstName: "Sara" });
+  });
+});
+
+describe("the pass data (10 Dec)", () => {
+  it("carries the stored name and no key without one", async () => {
+    const s = await shop("Café Pass");
+    const c = await enroll({ slug: s.slug, acceptedTerms: true });
+    await give(s, c.id);
+    expect(await walletPassDataByMembershipId(c.id)).not.toHaveProperty("firstName");
+    await setFirstName(c.cardToken, "Sara");
+    expect(await walletPassDataByMembershipId(c.id)).toMatchObject({ firstName: "Sara", cardLocator: expect.stringMatching(/^K-/) });
+    await deleteFirstName(c.cardToken);
+    expect(await walletPassDataByMembershipId(c.id)).not.toHaveProperty("firstName");
   });
 });
