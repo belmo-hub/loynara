@@ -13,26 +13,26 @@ import { CopyLabel, useCopy } from "./copy-text";
 import { Reveal } from "./customer/reveal";
 import type { ReferralHold } from "./customer/booking-moment";
 
-/** The invite's words, friend first. „Je … für euch beide“ only when both get the same; a side with no bonus is not named.
- * The friend's bonus needs a new card, and the shop reviews unusual cases first (Legal 7 Nov and 10 Dec, Marketing 10 Dec). */
+/** The invite's words: the row names the bonus (friend first; „Je … für euch beide“ only when both get the same; a side
+ * with no bonus is not named), the small print says it needs a new card and that the shop reviews unusual cases first
+ * (Legal 7 Nov and 10 Dec, Marketing 10 Dec). */
 export function inviteWords({ programType, referrerBonus: mine, referredBonus: theirs }: Pick<ReferralShare, "programType" | "referrerBonus" | "referredBonus">) {
   const unit = (n: number) => withUnit(n, programType, "de").replace(" ", " ");
   const parts = [theirs > 0 && `${unit(theirs)} für deine Freundin oder deinen Freund`, mine > 0 && `${unit(mine)} für dich`].filter(Boolean).join(", ");
   return {
     row: `${mine === theirs ? `Je ${unit(mine)} für euch beide` : parts}, beim ersten bestätigten Einkauf`,
-    gift: `${parts}.`,
-    // Only the inviter gets a bonus: line 1 names no friend, so this line does.
-    when: `${theirs === 0 ? "Den Bonus gibt es beim ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte." : `${mine > 0 ? "Beides" : "Den Bonus"} gibt es beim ersten bestätigten Einkauf mit ihrer oder seiner neuen Karte.`} Auffällige Fälle prüft das Geschäft vorher.`,
+    // Only the inviter gets a bonus: the row names no friend, so the small print does.
+    small: `${theirs === 0 ? "Den Bonus gibt es beim ersten bestätigten Einkauf deiner Freundin oder deines Freundes mit einer neuen Karte." : "Gilt für eine neue Karte deiner Freundin oder deines Freundes."} Auffällige Fälle prüft das Geschäft vorher.`,
   };
 }
 
-const laterKey = (cardLocator: string) => `loynara:invite-later:${cardLocator}`;
-function laterFor(cardLocator: string) { try { return localStorage.getItem(laterKey(cardLocator)); } catch { return null; } }
-function markLater(cardLocator: string, prompt: string) { try { localStorage.setItem(laterKey(cardLocator), prompt); } catch { /* no storage: it opens again on the next load, until the next booking */ } }
+const shownKey = (cardLocator: string) => `loynara:invite-shown:${cardLocator}`;
+function shownFor(cardLocator: string) { try { return localStorage.getItem(shownKey(cardLocator)); } catch { return null; } }
+function markShown(cardLocator: string, prompt: string) { try { localStorage.setItem(shownKey(cardLocator), prompt); } catch { /* no storage: it opens again on the next load, until the next booking */ } }
 
 /**
- * „Freunde einladen“ (German cards): one row under the card that opens in place. It opens by itself once per `prompt`
- * (the second booking, a redeemed reward) unless the guest closed it for that prompt; while `hold` is "held" the stamp
+ * „Freunde einladen“ (German cards): one row under the card, naming the bonus, that opens in place to the small print and
+ * one button. It opens by itself once per `prompt` (the second booking, a redeemed reward); while `hold` is "held" the stamp
  * is still landing, so it opens after. `thanks`: the inviter's bonus that just landed.
  * French cards keep the earlier panel (no new French copy until the founder asks): without `hold` in the panels below,
  * with it (ENG-206) the compact block under the card, "held" shut while the stamp lands and "released" opening in place.
@@ -44,12 +44,12 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
   const [error, setError] = useState("");
   const { copied, copy: copyLink } = useCopy();
   const { text: copiedText, live, announce } = useCardStatus("referral");
-  const promptNow = prompt && hold !== "held" && laterFor(cardLocator) !== prompt ? prompt : undefined;
+  const promptNow = prompt && hold !== "held" && shownFor(cardLocator) !== prompt ? prompt : undefined;
   const [open, setOpen] = useState(Boolean(promptNow));
   const [opened, setOpened] = useState(promptNow);
   if (promptNow !== opened) { setOpened(promptNow); if (promptNow) setOpen(true); }
-  // Opening by itself counts as the once: a guest who never taps „Später“ does not get it open again at the counter.
-  useEffect(() => { if (promptNow) markLater(cardLocator, promptNow); }, [promptNow, cardLocator]);
+  // Opening by itself counts as the once: it does not open again at the counter on the next load.
+  useEffect(() => { if (promptNow) markShown(cardLocator, promptNow); }, [promptNow, cardLocator]);
   const panelId = useId();
   useEffect(() => {
     if (fromCard) return;
@@ -76,30 +76,25 @@ export function CardReferral({ token, locale, hold, share: fromCard, cardLocator
     if (await copyLink(share.shareUrl)) { announce(french ? "Lien copié." : "Link kopiert."); setError(""); }
     else { setError(french ? "Copie impossible. Sélectionnez et copiez le lien ci-dessous." : "Kopieren fehlgeschlagen. Wähle den Link unten aus und kopiere ihn manuell."); }
   }
-  const copyButton = (variant?: "secondary") => <Button variant={variant} size="sm" onClick={() => void copy()}><CopyLabel copied={copied} label={french ? "Copier le lien" : "Link kopieren"} done={french ? "Copié" : "Kopiert"} /></Button>;
+  const copyButton = (variant?: "secondary", className?: string) => <Button variant={variant} size="sm" className={className} onClick={() => void copy()}><CopyLabel copied={copied} label={french ? "Copier le lien" : "Link kopieren"} done={french ? "Copié" : "Kopiert"} /></Button>;
 
   if (!french) {
     const words = inviteWords(share);
-    const close = () => { setOpen(false); if (prompt) markLater(cardLocator, prompt); };
     return <Reveal open gap="var(--space-4)"><section className={mix.panel}>
       {thanks ? <div className={mix.row} data-lead="tile"><MixTile><Check size={20} /></MixTile>
         <span className={mix.body}><span className={mix.text}><b>Deine Einladung hat geklappt.</b><small>+{withUnit(thanks, share.programType, "de")} auf deiner Karte</small></span></span>
       </div> : null}
-      <button type="button" className={`${mix.row} ${styles.inviteRow}`} data-lead="tile" aria-expanded={open} aria-controls={panelId} onClick={() => open ? close() : setOpen(true)}>
+      <button type="button" className={`${mix.row} ${styles.inviteRow}`} data-lead="tile" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(!open)}>
         <MixTile><UserPlus size={20} /></MixTile>
-        <span className={mix.body}><span className={mix.text}><b>Freunde einladen</b>{open ? null : <small>{words.row}</small>}</span><ChevronDown className={`${mix.chev} ${styles.turn}`} size={20} aria-hidden="true" /></span>
+        <span className={mix.body}><span className={mix.text}><b>Freunde einladen</b><small>{words.row}</small></span><ChevronDown className={`${mix.chev} ${styles.turn}`} size={20} aria-hidden="true" /></span>
       </button>
       <Reveal open={open}><div id={panelId} className={styles.invite}>
-        <p>{words.gift}</p>
-        <p className={styles.muted}>{words.when}</p>
+        <p className={styles.muted}>{words.small}</p>
         {share.progress && share.progress.signedUp > 0 && <p className={styles.state}>{`${share.progress.signedUp} ${share.progress.signedUp === 1 ? "Anmeldung" : "Anmeldungen"} über deinen Link, davon ${share.progress.qualified} mit gutgeschriebenem Bonus.`}</p>}
-        <div className={styles.actions}>
-          {canShare && <Button size="sm" icon={<Share2 size={16} />} onClick={() => void nativeShare()}>Teilen</Button>}
-          {copyButton(canShare ? "secondary" : undefined)}
-        </div>
+        {/* One button: the phone's share sheet has „Kopieren“ in it; without one, copying is the action. */}
+        {canShare ? <Button size="sm" className={styles.inviteAction} icon={<Share2 size={16} />} onClick={() => void nativeShare()}>Einladung teilen</Button> : copyButton(undefined, styles.inviteAction)}
         <CardStatusLine text={copiedText} live={live} className={styles.state} />
         {error && <><p role="alert" className={styles.error}>{error}</p><TextField label="Link zum Teilen" readOnly value={share.shareUrl} onFocus={event => event.target.select()} /></>}
-        <Button variant="quiet" size="sm" className={styles.later} onClick={close}>Später</Button>
       </div></Reveal>
     </section></Reveal>;
   }
