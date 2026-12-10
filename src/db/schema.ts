@@ -30,6 +30,9 @@ export const tenants = pgTable("tenants", {
   locale: varchar("locale", { length: 5 }).notNull().default("de"),
   /** Monday report email to the owners (lib/weekly-owner-report). On unless an owner switches it off. */
   weeklyReportEnabled: boolean("weekly_report_enabled").notNull().default(true),
+  /** Guest first names for a shop on a paper contract (Legal, 10 Dec: the operator's switch once the AVV Fassung with the
+   *  first name is in the contract register). An online acceptance of that Fassung turns names on without it (lib/guest-name). */
+  guestNamesEnabled: boolean("guest_names_enabled").notNull().default(false),
   // Sender details of the business (Legal, 19 Oct: per tenant, the same under every location's mail): the representative
   // is required before anything promotional is sent; legal form, register entry and VAT ID are optional.
   representative: varchar("representative", { length: 120 }),
@@ -275,6 +278,14 @@ export const memberships = pgTable("memberships", {
   // 31-symbol alphabet without I, L, O, 0 or 1. Assigned by a database trigger (0019) when an insert leaves it empty;
   // unique per tenant, immutable, not sequential. It finds a card for authenticated staff and is never a credential.
   cardLocator: varchar("card_locator", { length: 6 }).notNull().default(""),
+  // Optional first name the guest gives on the card after the first stamp (founder, 10 Dec 2026); shown to the guest and to
+  // this shop's staff, never to another shop, and only while the shop's names are on (lib/guest-name.ts). Cleared at card
+  // closure and when the shop's names go off; erased with the shop.
+  firstName: varchar("first_name", { length: 40 }),
+  // When the guest answered the one-time question (saved or „Später“), so it is not asked again; with a save, the consent time.
+  nameAskedAt: timestamp("name_asked_at", { withTimezone: true }),
+  // The version of the line under the field the guest saw when saving (Legal, 10 Dec: the consent record).
+  nameTextVersion: varchar("name_text_version", { length: 32 }),
   closedAt: timestamp("closed_at", { withTimezone: true }),
   createdAt: createdAt(),
 }, (t) => [
@@ -283,6 +294,7 @@ export const memberships = pgTable("memberships", {
   check("membership_card_locator_valid", sql`${t.cardLocator} ~ '^[ABCDEFGHJKMNPQRSTUVWXYZ23456789]{6}$'`),
   foreignKey({ columns: [t.tenantId, t.programId], foreignColumns: [programs.tenantId, programs.id] }),
   check("membership_balance_nonnegative", sql`${t.balance} >= 0`),
+  check("membership_first_name_valid", sql`${t.firstName} IS NULL OR (${t.firstName} = btrim(${t.firstName}) AND char_length(${t.firstName}) BETWEEN 1 AND 40)`),
 ]);
 
 export const membershipContacts = pgTable("membership_contacts", {

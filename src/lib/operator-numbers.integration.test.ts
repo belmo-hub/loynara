@@ -46,7 +46,7 @@ it("counts every shop once by billing state, with the month's revenue from the b
   const demo = await shop({ status: "active" });
   const erased = await shop({ status: "active" });
   await db.update(tenants).set({ createdAt: new Date(now - 30 * DAY) }).where(eq(tenants.id, old));
-  // ENG-382: `old`'s location has Termin + Treue, so it is charged 69 €, not 49 €.
+  // ENG-382: `old`'s location has Termin + Treue, so it is charged 59 €, not 39 €.
   await pool.query("INSERT INTO booking_settings (tenant_id, location_id, enabled) SELECT tenant_id, location_id, true FROM programs WHERE tenant_id = $1", [old]);
   await db.update(subscriptions).set({ currency: "MAD" }).where(eq(subscriptions.tenantId, dirham));
   await db.update(programs).set({ status: "ended" }).where(eq(programs.tenantId, cancelled));
@@ -57,7 +57,7 @@ it("counts every shop once by billing state, with the month's revenue from the b
   const monthly = planCharge({ activeLocationCount: 2, currency: "EUR" })!.totalMinor + planCharge({ activeLocationCount: 1, currency: "EUR" })!.totalMinor + planCharge({ activeLocationCount: 1, currency: "EUR" }, 1)!.totalMinor;
   expect(planCharge({ activeLocationCount: 1, currency: "MAD" })).toBeNull();
   expect(numbers).toEqual({ shops: 11, live: 10, freeMonth: 1, paying: 4, failed: 2, open: 3, ended: 1, newThisWeek: 10, monthlyMinor: monthly });
-  expect(monthly).toBe(21_600); // 3 euro locations × 49 € and one with Termin + Treue × 69 €; the dirham shop adds nothing
+  expect(monthly).toBe(17_600); // 3 euro locations × 39 € and one with Termin + Treue × 59 €; the dirham shop adds nothing
 });
 
 it("is the operator's alone", async () => {

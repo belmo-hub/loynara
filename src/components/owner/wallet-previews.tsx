@@ -30,7 +30,7 @@ function progress(data: PreviewData) {
 }
 
 /** Mirrors lib/wallet/apple: automatic light/dark text, the logo uncropped in its 160 x 50 pt slot, progress in the header. */
-function ApplePass({ data }: { data: PreviewData }) {
+export function ApplePass({ data }: { data: PreviewData }) {
   const ink = readableInk(data.brandColor);
   const label = ink === "#ffffff" ? "rgba(255, 255, 255, .78)" : "rgba(17, 17, 17, .72)";
   const p = progress(data);
