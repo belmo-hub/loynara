@@ -10,6 +10,11 @@ import type { Page } from "@playwright/test";
  * Regression cases: e2e/targets-helper.mobile.spec.ts.
  */
 export async function smallTargets(page: Page, options: { scope?: string; exempt?: string } = {}): Promise<string[]> {
+  // A rect is measured with its ancestors' transforms: an entrance still scaling reads a 44 target as 43.9. Wait for the
+  // finite animations to end first (loops such as the placeholder shimmer never do, so they are left out).
+  await page.evaluate(() => Promise.all(document.getAnimations()
+    .filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)))
+    .map(animation => animation.finished.catch(() => undefined))));
   return page.evaluate(({ scope, exempt }) => {
     const MIN = 44;
     const CONTROL = "a[href], button, [role=button], summary, select, textarea, input:not([type=hidden])";
