@@ -378,11 +378,12 @@ section.block{padding:var(--section) 0 0}
 .billing label:has(:checked){background:var(--action);color:var(--on-action)}
 .billing label:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .pstates{display:grid}.pstates>.ps{grid-area:1/1;transition:opacity 160ms var(--ease),visibility 160ms}
-.pstates>.ps+.ps{visibility:hidden;opacity:0}
-.free>div{min-width:0;hyphens:auto;overflow-wrap:break-word}.free .py{display:none}
+.pstates>.ps+.ps{visibility:hidden;opacity:0;height:0}
+.free{align-items:flex-start}.free>div{min-width:0;overflow-wrap:break-word}
+@media (max-width:420px){.free{flex-direction:column;gap:12px}}.free .py{display:none}
 #preis:has(#billing-year:checked) .free .pm{display:none}#preis:has(#billing-year:checked) .free .py{display:block}
-#preis:has(#billing-year:checked) .pstates>.ps:first-child{visibility:hidden;opacity:0}
-#preis:has(#billing-year:checked) .pstates>.ps+.ps{visibility:visible;opacity:1}
+#preis:has(#billing-year:checked) .pstates>.ps:first-child{visibility:hidden;opacity:0;height:0}
+#preis:has(#billing-year:checked) .pstates>.ps+.ps{visibility:visible;opacity:1;height:auto}
 .pcard .pyl{display:none;margin-top:8px;color:var(--muted);font-size:14px}#preis:has(#billing-year:checked) .pcard .pyl{display:block}
 .plate-fee{margin-top:12px;color:var(--muted);font-size:14px}
 #preis .vat{margin-top:16px;color:var(--muted);font-size:14px}

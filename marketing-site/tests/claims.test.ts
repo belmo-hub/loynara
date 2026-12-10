@@ -120,8 +120,8 @@ test('yearly plan (Legal, founder Q-132): one radio toggle, both prices in one c
   assert.match(home, /<p class="amt">299 €<\/p><p class="per">Treue, im Jahr pro Standort<\/p><\/div><\/div><p class="pyl">entspricht 24,92 € im Monat\. Du sparst 169 € gegenüber monatlich\.<\/p>/);
   assert.match(home, /<p class="amt">449 €<\/p><p class="per">Termin \+ Treue, im Jahr pro Standort<\/p><\/div><\/div><p class="pyl">entspricht 37,42 € im Monat\. Du sparst 259 € gegenüber monatlich\.<\/p>/);
   assert.match(home, /<div class="py"><b>Ein Jahr Laufzeit, im Voraus bezahlt\.<\/b><span>Verlängert sich um ein Jahr, wenn du nicht mit 14 Tagen Frist zum Ende des Jahres kündigst\. Wir erinnern dich vier Wochen vorher\.<\/span><\/div>/);
-  assert.equal((home.match(/<p class="plate-fee">Zzgl\. 30 € einmalig für das NFC-Schild mit QR-Code\.<\/p>/g) ?? []).length, 2, 'the plate beside both plans');
-  assert.match(visible(home), /39 € pro Monat und Standort, zzgl\. 30[  ]€ einmalig für das NFC-Schild mit QR-Code\./); assert.doesNotMatch(home, /<p class=\"price\">[^<]*im Jahr/, 'no yearly price without its term in the mobile line');
+  assert.equal((home.match(/<p class="plate-fee">Zzgl\. 30 € einmalig für das NFC[-\u2011]Schild mit QR-Code\.<\/p>/g) ?? []).length, 2, 'the plate beside both plans');
+  assert.match(visible(home), /39 € pro Monat und Standort, zzgl\. 30[  ]€ einmalig für das NFC[-\u2011]Schild mit QR-Code\./); assert.doesNotMatch(home, /<p class=\"price\">[^<]*im Jahr/, 'no yearly price without its term in the mobile line');
   assert.match(home, /<p class="fine vat">Alle Preise netto\. Umsatzsteuer kommt hinzu, falls sie anfällt\.<\/p>/);
   assert.doesNotMatch(visible(home), /Monate? gratis|nur jetzt|Rabatt|ab 24,92|zzgl\. MwSt/i);
 });
