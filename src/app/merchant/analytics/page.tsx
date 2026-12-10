@@ -58,9 +58,10 @@ export default function MerchantAnalyticsPage() {
       {head}
       {/* Until the read says the gate is open, nothing hints at figures (Design, 3 Dec): the Board placeholder becomes the gate
           card or the figures. A period pick needs an open gate, so after one the switch and the row skeletons stay. */}
-      {(r?.gate.open || switched) && <div className="ow-seg" role="group" aria-label="Zeitraum">
+      {/* It comes with the read, so it folds open (ow-rowfold) and the board slides down 68 instead of jumping. */}
+      {(r?.gate.open || switched) && <div className="ow-rowfold ow-segfold" data-added=""><div className="ow-seg" role="group" aria-label="Zeitraum">
         {([30, 90] as const).map(days => <button key={days} type="button" aria-pressed={windowDays === days} onClick={() => { setWindowDays(days); setSwitched(true); }}>{days} Tage</button>)}
-      </div>}
+      </div></div>}
       {report.state === "error" ? <ErrorNotice message={report.message} onRetry={reload} /> : (
         <Board label={`Bestätigte Buchungen, letzte ${windowDays} Tage`} busy={!r}>
           {!r ? <BoardPlaceholder /> : <>

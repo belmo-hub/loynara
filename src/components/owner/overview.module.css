@@ -132,7 +132,7 @@
 @media (hover: hover) { .page .sug:hover b { text-decoration: underline; text-underline-offset: 3px; } }
 
 /* The section head's „?“: a 44 target that does not make the head taller. */
-.help { display: grid; place-items: center; width: var(--target); height: var(--target); margin: calc(-1 * var(--space-2) - 1px) calc(-1 * var(--space-3)) calc(-1 * var(--space-2) - 1px) 0; padding: 0; border: 0; background: none; color: var(--color-ink-muted); cursor: pointer; transition: transform var(--dur-press) var(--ease-out); }
+.help { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); margin: calc(-1 * var(--space-2) - 1px) calc(-1 * var(--space-3)) calc(-1 * var(--space-2) - 1px) 0; padding: 0; border: 0; background: none; color: var(--color-ink-muted); cursor: pointer; transition: transform var(--dur-press) var(--ease-out); }
 .help.help.help:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; border-radius: var(--radius-pill); }
 .helpText h3 { margin: 0; font-size: var(--text-16); }
 .helpText p { margin: 0 0 var(--space-4); }

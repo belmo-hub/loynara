@@ -66,6 +66,13 @@
 .picker:has(select:focus-visible) { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 
 /* Under 1200 the picker names the group, so its title over the cards is for screen readers only. */
+/* The invite waits until the groups and cards have come (under the cards below 1200, under the groups from 1200), so it
+   never stands in their way and then jumps; it fades in when it shows. Hidden, not removed: nothing after it moves. */
+.split:has(.cards[aria-busy="true"], :global(.ow-loading)) .invite { visibility: hidden; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .invite { transition: opacity var(--dur-ui) var(--ease-out), visibility var(--dur-ui); }
+}
+@media (min-width: 1200px) { .pickerHold { display: none; } }
 @media (max-width: 1199px) {
   .named { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .page .cards .named + * { margin-top: 0; } /* the block's own 16 under the picker */
