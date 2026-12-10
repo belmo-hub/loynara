@@ -102,9 +102,9 @@ describe("free-month reminder (ENG-123)", () => {
       "dein kostenloser Monat bei Loynara für Synthetic Monats-Café endet am 9. Dezember.",
       "",
       "Möchtest du weitermachen, musst du nichts tun.",
-      "Ab dem 10. Dezember kostet Loynara 98 € im Monat für deine 2 Standorte:",
-      "Am Markt: 49 €",
-      "Bahnhof: 49 €",
+      "Ab dem 10. Dezember kostet Loynara 78 € im Monat für deine 2 Standorte:",
+      "Am Markt: 39 €",
+      "Bahnhof: 39 €",
       "Die erste Rechnung kommt am selben Tag per E-Mail. Eine Zahlungsart kannst du vorher in deinem Inhaberbereich unter „Abrechnung“ hinterlegen.",
       "",
       // ENG-167, Marketing's R1 while the cancellation surface is on (always outside real production).
@@ -133,17 +133,17 @@ describe("free-month reminder (ENG-123)", () => {
     const [job] = await jobs(s.tenantId);
     const { sent, provider } = fakeProvider();
     await deliverFreeMonthReminder(job, provider);
-    expect(plain(sent[0].body)).toContain("Ab dem 10. Dezember kostet Loynara 49 € zzgl. USt im Monat für Am Markt.");
+    expect(plain(sent[0].body)).toContain("Ab dem 10. Dezember kostet Loynara 39 € zzgl. USt im Monat für Am Markt.");
   });
 
-  it("quotes 69 € for a location with Termin + Treue and the total with it (ENG-382)", async () => {
+  it("quotes 59 € for a location with Termin + Treue and the total with it (ENG-382)", async () => {
     const s = await shop();
     await pool.query("INSERT INTO booking_settings (tenant_id, location_id, enabled) VALUES ($1, $2, true)", [s.tenantId, s.locationId]);
     await queueFreeMonthReminders(pool, new Date(FREE_UNTIL.getTime() - 7 * DAY));
     const [job] = await jobs(s.tenantId);
     const { sent, provider } = fakeProvider();
     await deliverFreeMonthReminder(job, provider);
-    expect(plain(sent[0].body)).toContain(["Ab dem 10. Dezember kostet Loynara 118 € im Monat für deine 2 Standorte:", "Am Markt: 69 €", "Bahnhof: 49 €"].join("\n"));
+    expect(plain(sent[0].body)).toContain(["Ab dem 10. Dezember kostet Loynara 98 € im Monat für deine 2 Standorte:", "Am Markt: 59 €", "Bahnhof: 39 €"].join("\n"));
   });
 
   it("holds the reminder for the operator while the owner's address is not confirmed (ENG-278)", async () => {

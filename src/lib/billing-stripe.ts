@@ -581,7 +581,7 @@ export async function syncQuantities(env: Env = process.env, tenantId?: string) 
   if (!stripeEnabled(env)) return { quantities: 0, failed: 0 };
   let quantities = 0;
   // The subqueries name the outer row in full: a bare tenant_id resolved to their own table and read every shop's locations.
-  // past_due too (CTO, 3 Dec): a shop behind on a payment that gets Termin + Treue switched off must not keep paying 69 €.
+  // past_due too (CTO, 3 Dec): a shop behind on a payment that gets Termin + Treue switched off must not keep paying the Termin + Treue price.
   const running = await db.select({ tenantId: subscriptions.tenantId, subscriptionId: subscriptions.providerSubscriptionId, locations: subscriptions.activeLocationCount, freeUntil: subscriptions.freeUntil,
     newestLocation: sql<Date>`(SELECT max(p.created_at) FROM billing_location_plans p WHERE p.tenant_id = "subscriptions"."tenant_id")`,
     newestTermin: sql<Date | null>`(SELECT max(b.updated_at) FROM booking_settings b JOIN billing_location_plans p ON p.tenant_id = b.tenant_id AND p.location_id = b.location_id WHERE b.tenant_id = "subscriptions"."tenant_id" AND b.enabled)` })
