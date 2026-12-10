@@ -199,6 +199,8 @@ section.ticket { container: ticket / inline-size; }
 @keyframes slot-open { from { grid-template-rows: 0fr; } }
 /* The first-name ask opens like the band, after it (customer-card.tsx). */
 .askSlot { display: grid; grid-template-rows: 1fr; }
+/* Once the ask is answered its Reveal unmounts: the empty slot leaves the flow, gap included (Design's re-check, #487). */
+.askSlot:empty { display: none; }
 .askSlot > * { min-height: 0; overflow: hidden; }
 /* Shut until the stamp lands, then one rise from the landing (Design's re-check, #487). */
 .askSlot[data-arrive="hold"] { grid-template-rows: 0fr; }
