@@ -58,7 +58,7 @@ export default function VertragsbedingungenPage() {
     <h2>§ 5 Leistungen des Anbieters</h2>
     <p>(1) Der Anbieter betreibt den Dienst sorgfältig und nach dem Stand der Technik. Der Betrieb richtet sein Programm und die Team-Zugänge im Inhaberbereich selbst ein. Der Anbieter hilft per E-Mail, in der Regel am selben oder nächsten Werktag.</p>
     <p>(2) Eine bestimmte Verfügbarkeit sagt der Anbieter in der Einführungsphase nicht zu. Wartungen kündigt er nach Möglichkeit vorher an. Ist der Dienst an mehr als zwei aufeinanderfolgenden Tagen nicht nutzbar, entfällt das Entgelt für diese Tage anteilig.</p>
-    <p>(3) Den QR-Code für den Tresen kann der Betrieb im Inhaberbereich selbst drucken. Stellt der Anbieter einen Aufsteller oder ein NFC-Schild, bleiben sie sein Eigentum und werden nach Vertragsende auf Anfrage zurückgegeben.</p>
+    <p>(3) Den QR-Code für den Tresen kann der Betrieb im Inhaberbereich selbst drucken. Stellt der Anbieter einen Aufsteller, bleibt er sein Eigentum und wird nach Vertragsende auf Anfrage zurückgegeben. Für das NFC-Schild gilt § 3 Abs. 6.</p>
 
     <h2>§ 6 Daten</h2>
     <p>(1) Für die Daten seiner Kundschaft ist der Betrieb Verantwortlicher, der Anbieter verarbeitet sie in seinem Auftrag. Der <a href={OWNER_AVV.href}>Vertrag zur Auftragsverarbeitung</a> (AVV) ist Teil dieses Vertrags und geht in Datenschutzfragen vor.</p>

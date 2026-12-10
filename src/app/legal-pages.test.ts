@@ -156,7 +156,7 @@ describe("owner sign-up acceptance", () => {
 
   it("states the contract above the button, links the three owner documents in a new tab, and has no checkbox", () => {
     const page = register();
-    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Loynara kostet 39 € pro Monat und Standort, dazu einmalig 30 € für das erste NFC-Schild. Den ersten Monat zahlst du per Lastschrift oder Karte, bevor dein Programm startet, danach jeden Monat, bis du kündigst. Kündigen kannst du mit 14 Tagen Frist zum Ende eines Abrechnungsmonats. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
+    expect(page).toContain(`<p>Mit „Konto erstellen“ schließt du für dein Geschäft den Vertrag mit Loynara nach den ${link("/vertragsbedingungen", "Vertragsbedingungen für Geschäfte")} und dem ${link("/avv", "Vertrag zur Auftragsverarbeitung")}. Loynara kostet netto 39 € pro Monat und Standort, dazu einmalig 30 € für das erste NFC-Schild. Den ersten Monat zahlst du per Lastschrift oder Karte, bevor dein Programm startet, danach jeden Monat, bis du kündigst. Kündigen kannst du mit 14 Tagen Frist zum Ende eines Abrechnungsmonats. Wie wir deine Daten verarbeiten, steht in den ${link("/datenschutz/geschaefte", "Datenschutzhinweisen für Geschäfte")}.</p>`);
     expect(page.indexOf("Mit „Konto erstellen“")).toBeLessThan(page.indexOf('type="submit"'));
     expect(page).not.toContain("Es wird keine Zahlung ausgelöst.");
     expect(page).not.toContain('type="checkbox"');
@@ -205,6 +205,7 @@ describe("owner sign-up acceptance", () => {
     expect(html).toContain("<p>(6) Das erste NFC-Schild kauft der Betrieb für einmalig 30 €; es gehört ihm, sobald es bezahlt ist.");
     expect(html).toContain("Weitere Schilder, auch als Ersatz, kosten je 30 €.</p>");
     expect(html).not.toContain("Einrichtungsgebühr");
+    expect(html).toContain("Stellt der Anbieter einen Aufsteller, bleibt er sein Eigentum und wird nach Vertragsende auf Anfrage zurückgegeben. Für das NFC-Schild gilt § 3 Abs. 6.</p>");
     expect(html).toContain(`<p>(3) Das Entgelt für den ersten Abrechnungszeitraum zahlt der Betrieb beim Abschluss des Abos im Inhaberbereich per SEPA-Lastschrift oder Karte über den Zahlungsdienstleister Stripe; dafür erteilt er ein SEPA-Lastschriftmandat oder hinterlegt eine Karte. Danach zieht der Anbieter das Entgelt jeweils zu Beginn des Abrechnungszeitraums auf demselben Weg ein und kündigt eine Lastschrift abweichend von der üblichen Frist mindestens zwei Tage vorher an. Die Rechnung erhält der Betrieb per E-Mail.</p>`);
     expect(html).toContain(`(2) Vor dem Starttag fällt kein Entgelt an; das NFC-Schild berechnet der Anbieter nach § 3 Abs. 6. Kündigt der Betrieb vor dem Starttag, endet der Vertrag mit Zugang der Kündigung. Hat der Betrieb „Konto erstellen“ vor dem ${OWNER_TERMS.stand} gewählt, gelten für seinen ersten Abrechnungsmonat weiter die Regeln der Fassung, die er damals angenommen hat.</p>`);
     expect(html).not.toMatch(/Monat kostenlos|kostenlose[nr]? Monat|gratis|zweiten Abrechnungsmonat|Programm beenden/);
