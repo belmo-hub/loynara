@@ -1,0 +1,5 @@
+/* The first-name ask and sheet (card-name.tsx). */
+.title { margin: 0; font-size: var(--text-18); line-height: 1.3; font-weight: var(--weight-strong); }
+.form { display: grid; gap: var(--space-3); }
+.form > button:not([type="submit"]) { justify-self: center; }
+.form a { color: var(--color-ink); font-weight: var(--weight-label); text-decoration: underline; text-underline-offset: 3px; } /* the hint's „Datenschutz“, as in checkbox and legal text */
