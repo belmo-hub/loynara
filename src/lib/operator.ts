@@ -5,6 +5,7 @@ import { billingLocationPlans, bookingSettings, ledgerEntries, locations, member
 import { freeMonthsEndingSoon } from "./free-month-reminder";
 import { checkoutFirstSql } from "./billing";
 import { DEMO_SLUG_SQL } from "./demo-environment";
+import { setShopGuestNames } from "./guest-name";
 import { DomainError } from "./loyalty";
 import { bookingAccepted } from "./booking-avv";
 import { shopsAwaitingOwner } from "./owner-invites";
@@ -64,7 +65,7 @@ export async function operatorOverview(actorUserId: string, env: Record<string, 
       .where(and(eq(ledgerEntries.kind, "award"), sql`${ledgerEntries.source} in ('staff_online','staff_offline','nfc_tap')`))
       .groupBy(memberships.programId).as("a");
     const rows = await tx.select({
-      tenantId: tenants.id, tenant: tenants.name, weeklyReport: tenants.weeklyReportEnabled,
+      tenantId: tenants.id, tenant: tenants.name, weeklyReport: tenants.weeklyReportEnabled, guestNames: tenants.guestNamesEnabled,
       locationId: locations.id, location: locations.name, city: locations.city, latitude: locations.latitude, longitude: locations.longitude,
       programId: programs.id, programme: programs.name, status: programs.status, tapMode: programs.tapMode,
       endDate: programs.cancellationEndDate, requestedAt: programs.cancellationRequestedAt, confirmedAt: programs.cancellationConfirmedAt,
@@ -158,6 +159,15 @@ export async function setLocationCoordinates(input: { actorUserId: string; env: 
       for (const program of held) await enqueueWalletProgramRefresh(tx, input.tenantId, program.id);
     }
     return { ...point, changed };
+  });
+}
+
+/** Guest first names for a shop on a paper contract (Legal, 10 Dec). Switching off erases the shop's names (lib/guest-name). */
+export async function setGuestNamesEnabled(input: { actorUserId: string; env: Record<string, string | undefined>; tenantId: string; enabled: boolean }) {
+  if (!z.uuid().safeParse(input.tenantId).success) throw new DomainError("NOT_FOUND", "Geschäft nicht gefunden");
+  return db.transaction(async tx => {
+    await assertPlateOperator(tx, input.actorUserId, input.env);
+    return { tenantId: input.tenantId, ...await setShopGuestNames(tx, input.tenantId, input.enabled) };
   });
 }
 
