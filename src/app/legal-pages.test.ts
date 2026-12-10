@@ -77,7 +77,7 @@ describe("customer legal pages", () => {
     expect(html).toContain("erstellen wir den Pass mit deinem Kartenstand und, falls du ihn eingetragen hast, deinem Vornamen selbst, und dein Gerät lädt ihn von unserem Server.");
     expect(html).not.toContain("PassFast");
     // The first-name Stand (Legal, 10 Dec), the ship date like the AVV.
-    expect(html).toContain("Stand: 11. Dezember 2026.");
+    expect(html).toContain("Stand: 10. Dezember 2026.");
     expect(html).not.toContain("Stand: 5. Dezember 2026.");
   });
 
@@ -261,7 +261,7 @@ describe("Loynara Termin legal texts", () => {
     const html = renderToStaticMarkup(createElement(DatenschutzPage)).replaceAll("<!-- -->", "");
     expect(html).toContain("<p>Loynara setzt auf deinem Gerät nur technisch notwendige Cookies und Browserspeicher ein. Sie verbinden dein Gerät mit deiner Karte, damit du sie wieder öffnen kannst und das Team einen Besuch für die richtige Karte bestätigen kann. Es gibt keine Werbe- oder Analyse-Cookies und keine Tracker von Drittanbietern.</p>");
     expect(html).not.toContain("bleiben auf deinem Gerät gespeichert, damit sie beim nächsten Termin schon eingetragen sind");
-    expect(html).toContain("Stand: 11. Dezember 2026.");
+    expect(html).toContain("Stand: 10. Dezember 2026.");
   });
 
   it("the privacy notice's Terminbuchung section is Legal's five paragraphs, in order, and nothing of the old one", () => {
