@@ -6,6 +6,9 @@ import { cx } from "./cx";
 import { useBackdropClose, useModal } from "./use-modal";
 import styles from "./sheet.module.css";
 
+/** Rubber band: past its top the sheet follows the finger at half speed, then less and less, never more than `max` px. */
+export const rubberBand = (dy: number, max = 24) => dy >= 0 ? dy : -max * (1 - 1 / (1 - dy / (2 * max)));
+
 type Props = { open: boolean; onClose: () => void; title: ReactNode; children?: ReactNode; footer?: ReactNode; side?: "bottom" | "end" | "auto"; closeLabel?: string; className?: string; keepHeight?: boolean };
 
 /** Modal panel: from the bottom on phones ("Mehr", details), from the side on desktop (row details). */
@@ -30,7 +33,8 @@ export function Sheet({ open, onClose, title, children, footer, side = "auto", c
     onContextMenuCapture: () => setTimeout(() => { if (ref.current) ref.current.style.minHeight = "0px"; }), // a macOS Ctrl+click: pointerdown, then this, never a click
   } : {};
 
-  // Drag down on the handle to dismiss; a quick flick is enough (velocity), slow drags need 120 px.
+  // Drag down on the handle to dismiss; a quick flick is enough (velocity), slow drags need 120 px. Dragged up, the sheet
+  // resists (rubberBand) and springs back on release through its own transition; under reduced motion it stays put.
   function onPointerDown(event: PointerEvent<HTMLDivElement>) {
     drag.current = { y: event.clientY, t: performance.now() };
     if (ref.current) ref.current.style.transition = "none";
@@ -38,8 +42,9 @@ export function Sheet({ open, onClose, title, children, footer, side = "auto", c
   }
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current || !ref.current) return;
-    const dy = Math.max(0, event.clientY - drag.current.y);
-    ref.current.style.transform = `translateY(${dy}px)`;
+    const dy = event.clientY - drag.current.y;
+    const still = dy < 0 && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ref.current.style.transform = `translateY(${still ? 0 : rubberBand(dy)}px)`;
   }
   function onPointerUp(event: PointerEvent<HTMLDivElement>) {
     if (!drag.current || !ref.current) return;
