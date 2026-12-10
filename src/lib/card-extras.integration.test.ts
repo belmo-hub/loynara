@@ -128,7 +128,7 @@ describe("the stamp moment's field on the card (ENG-206)", () => {
     expect(queries.mock.calls.length).toBe(off + 1);
   });
 
-  it("on: the referral block is due from the second team-confirmed booking and new only with it; the Startbonus and an undone booking do not count", async () => {
+  it("on: the referral block is due from the first team-confirmed booking and new only with the second; the Startbonus and an undone booking do not count", async () => {
     vi.stubEnv("STAMP_ANIMATION_ENABLED", "true");
     const owner = await user();
     const merchant = await shop(owner);
@@ -136,11 +136,11 @@ describe("the stamp moment's field on the card (ENG-206)", () => {
     const card = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
     expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: false, referralNew: false });
     await visit(owner, merchant.locationId, card.id);
-    expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: false, referralNew: false });
+    expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: true, referralNew: false });
     const second = await visit(owner, merchant.locationId, card.id);
     expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: true, referralNew: true });
     await reverseEntry({ userId: owner, locationId: merchant.locationId, entryId: second.entryId, reason: "Versehentlich gebucht", idempotencyKey: randomUUID(), requestId: randomUUID() });
-    expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: false, referralNew: false });
+    expect((await getCard(card.cardToken)).stampMoment).toEqual({ referralDue: true, referralNew: false });
     await visit(owner, merchant.locationId, card.id);
     await visit(owner, merchant.locationId, card.id);
     // The third booking: still due, no longer new, so the card page shows the block without opening it.
@@ -150,13 +150,12 @@ describe("the stamp moment's field on the card (ENG-206)", () => {
   // The card page's read itself (the route), so the block needs no request of its own.
   const read = async (token: string) => { const response = await GET(new Request(`http://localhost/api/card/${token}`), { params: Promise.resolve({ token }) }); expect(response.status).toBe(200); return response.json(); };
 
-  it("the read carries no share and runs no query for one while the flag is off, and on before the second booking", async () => {
+  it("the read carries no share and runs no query for one while the flag is off, and on before the first booking", async () => {
     const owner = await user();
     const merchant = await shop(owner);
     await configureReferrals({ actorUserId: owner, programSlug: merchant.programSlug, enabled: true, referrerBonus: 2, referredBonus: 1 });
     const early = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
     const due = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
-    await visit(owner, merchant.locationId, early.id);
     for (let i = 0; i < 3; i++) await visit(owner, merchant.locationId, due.id);
     const queries = vi.spyOn(pg.Client.prototype, "query");
     vi.stubEnv("STAMP_ANIMATION_ENABLED", "false");
@@ -172,13 +171,14 @@ describe("the stamp moment's field on the card (ENG-206)", () => {
     expect(queries.mock.calls.length).toBe(off + 1);
   });
 
-  it("on, from the second booking the read carries the share the referral route answers", async () => {
+  it("on, from the first booking the read carries the share the referral route answers; the second opens it", async () => {
     vi.stubEnv("STAMP_ANIMATION_ENABLED", "true");
     const owner = await user();
     const merchant = await shop(owner);
     await configureReferrals({ actorUserId: owner, programSlug: merchant.programSlug, enabled: true, referrerBonus: 2, referredBonus: 1 });
     const card = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
     await visit(owner, merchant.locationId, card.id);
+    expect((await read(card.cardToken)).stampMoment).toEqual({ referralDue: true, referralNew: false, referral: await getCardReferralShare(card.cardToken) });
     await visit(owner, merchant.locationId, card.id);
     const second = (await read(card.cardToken)).stampMoment;
     expect(second).toEqual({ referralDue: true, referralNew: true, referral: await getCardReferralShare(card.cardToken) });
@@ -194,7 +194,6 @@ describe("the stamp moment's field on the card (ENG-206)", () => {
     await configureReferrals({ actorUserId: owner, programSlug: merchant.programSlug, enabled: true, referrerBonus: 2, referredBonus: 1 });
     const early = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
     const due = await enroll({ slug: merchant.programSlug, acceptedTerms: true });
-    await visit(owner, merchant.locationId, early.id);
     for (let i = 0; i < 3; i++) await visit(owner, merchant.locationId, due.id);
     const timed = async (token: string) => { const response = await GET(new Request(`http://localhost/api/card/${token}`, { headers: { "x-loynara-card-read": "poll" } }), { params: Promise.resolve({ token }) }); expect(response.status).toBe(200); return response.json(); };
     // A timed re-read of a due card costs what a read of a card that is not due costs: no second transaction.

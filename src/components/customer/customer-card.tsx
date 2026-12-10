@@ -86,7 +86,7 @@ export type CustomerCardProps = {
   walletError?: string;
   exportUrl?: string;
   contactPanel?: ReactNode;
-  /** ENG-206: „Karte empfehlen“ under the card group, from the card's second team-confirmed booking. */
+  /** „Freunde einladen“ right under the card group (ENG-206 timing: from the first team-confirmed booking, opened with the second). */
   referral?: ReactNode;
   /** ENG-165: the „E-Mail“ (or, while marketing mail is off, „Karte sichern“) row in „Deine Karte“ and the sheet it opens. */
   email?: { title: string; sub: string; sheet: (open: boolean, onClose: () => void) => ReactNode };
@@ -203,6 +203,8 @@ export function CustomerCard(props: CustomerCardProps) {
         {/* The ask rides in the gapless groups, so a shut, holding or folded ask adds no page gap (Design, #487). */}
         {askArrives ? ask : null}
       </div>
+      {/* „Freunde einladen“ right under the card, easy to find (founder, 10 Dec): a quiet row that opens in place. */}
+      {props.referral}
 
       <div className={styles.cardGroup}>
       <section className={`customer-qr-panel ${mix.panel} ${mix.pad} ${styles.ticket}`} aria-label={t.codeHeading}>
@@ -231,7 +233,6 @@ export function CustomerCard(props: CustomerCardProps) {
       </Section>
 
       {notices}
-      {props.referral}
     </div>
 
     <div className={styles.rest}>

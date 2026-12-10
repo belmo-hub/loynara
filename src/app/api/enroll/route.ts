@@ -32,6 +32,10 @@ export async function POST(request: Request) {
       if (found.state === "stale" && additionalCard !== true) throw new DomainError("RECOVERY_REQUIRED", "Öffne deinen aktuellen Kartenlink oder stelle deine Karte sicher wieder her.");
       shared = additionalCard === true;
       if (found.state === "existing" && additionalCard !== true) throw new DomainError("CARD_EXISTS", "Auf diesem Gerät gibt es schon eine Karte für dieses Programm.");
+      // A card already on this device makes the new one the same guest's, never a referred friend. Any remembered card
+      // counts, not only the referrer's: the device remembers just its newest card, so a third card could otherwise
+      // use the first card's link.
+      if (rest.referralCode !== undefined && found.state !== "none") throw new DomainError("INVALID_REFERRAL", "Referral link is not available");
     }
     const result = await enroll(input as Parameters<typeof enroll>[0], { additionalCard: shared });
     headers.append("Set-Cookie", tapCookieHeader(result.programId, result.cardToken, request.url, shared));

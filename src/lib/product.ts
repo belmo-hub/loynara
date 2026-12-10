@@ -740,8 +740,8 @@ export function capLevelUntil<T extends { until?: string }>(level: T | undefined
   return iso > programmeEnd ? { ...level, until: germanDate(programmeEnd) } : level;
 }
 
-/** ENG-206: the card shows „Karte empfehlen“ from this many team-confirmed bookings on; the block opens once, with exactly this one. */
-const REFERRAL_AFTER_BOOKINGS = 2;
+/** „Freunde einladen“ stands under the card from the first team-confirmed booking on, and opens by itself once, with the second. */
+const REFERRAL_FROM_BOOKINGS = 1, REFERRAL_OPENS_WITH = 2;
 
 export async function getCard(token: string, explicitNow?: Date) {
   const now = explicitNow ?? new Date();
@@ -758,7 +758,7 @@ export async function getCard(token: string, explicitNow?: Date) {
     // The rule in force by the database clock, as saves and bookings decide it (a web server a few ms off would show the
     // switch-over late or early); `explicitNow` only for tests.
     const program = await programInForce(tx, row.program, explicitNow ?? sql`clock_timestamp()`);
-    const activity = await tx.select({ delta: ledgerEntries.delta, kind: ledgerEntries.kind, source: ledgerEntries.source, createdAt: ledgerEntries.createdAt, purchaseLedgerId: purchaseAwards.ledgerEntryId }).from(ledgerEntries)
+    const activity = await tx.select({ delta: ledgerEntries.delta, kind: ledgerEntries.kind, source: ledgerEntries.source, idempotencyKey: ledgerEntries.idempotencyKey, createdAt: ledgerEntries.createdAt, purchaseLedgerId: purchaseAwards.ledgerEntryId }).from(ledgerEntries)
       .leftJoin(purchaseAwards, and(eq(purchaseAwards.ledgerEntryId, ledgerEntries.id), eq(purchaseAwards.tenantId, ledgerEntries.tenantId)))
       .where(and(eq(ledgerEntries.tenantId, row.member.tenantId), eq(ledgerEntries.membershipId, row.member.id)))
       .orderBy(desc(ledgerEntries.createdAt)).limit(10);
@@ -773,7 +773,7 @@ export async function getCard(token: string, explicitNow?: Date) {
     const programmeEnd = row.program.cancellationConfirmedAt ? row.program.cancellationEndDate ?? undefined : undefined;
     const demo = shopDemo(row.tenant, row.location.timezone);
     const name = await cardName(tx, row.member, row.tenant.name, activity);
-    return { ...(demo ? { demoNotice: demo.line } : {}), ...(stampMoment ? { stampMoment: { referralDue: visits.count >= REFERRAL_AFTER_BOOKINGS, referralNew: visits.count === REFERRAL_AFTER_BOOKINGS } } : {}), programId: row.program.id, scanCode: row.member.scanCode, cardLocator: formatCardLocator(row.member.cardLocator), balance: row.member.balance, ...(name ? { name } : {}), merchantName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, locale: row.tenant.locale, timeZone: row.location.timezone, brandColor: row.location.brandColor, endsOn: programmeEnd, rulesText: shownRules(program, row.tenant), pending: program.pending, pendingExpiry: program.pendingExpiry, news: row.program.cardNews || undefined, happyHourUntil: program.earningMode === "purchase" && program.type === "points" && row.program.happyHourEnabled ? activeHappyHour(row.program.happyHourWindows, new Date(), row.location.timezone)?.end : undefined, reviewUrl: row.program.reviewUrl && visits.count >= REVIEW_AFTER_VISITS ? row.program.reviewUrl : undefined, pointsExpiry: await cardExpiry(tx, row.member.tenantId, row.member.id, program, row.location.timezone, now, programmeEnd), challenge: await cardChallenge(tx, row, programmeEnd, now), level: capLevelUntil(await cardLevel(tx, row.member, row.program), programmeEnd), winback: await cardWinback(tx, row.program, row.member.id, programmeEnd, now), rewards: await currentRewards(row.member.tenantId, row.program.id, tx), activity: activity.map(({ purchaseLedgerId, source, ...entry }) => ({ ...entry, isPurchase: purchaseLedgerId !== null, isWelcomeBonus: source === "welcome_bonus" || source === "head_start", isHappyHour: source === "happy_hour", isWinbackBonus: source === "winback_bonus", isBirthdayBonus: source === "birthday_bonus", isChallengeBonus: source === "challenge_bonus" })) };
+    return { ...(demo ? { demoNotice: demo.line } : {}), ...(stampMoment ? { stampMoment: { referralDue: visits.count >= REFERRAL_FROM_BOOKINGS, referralNew: visits.count === REFERRAL_OPENS_WITH } } : {}), programId: row.program.id, scanCode: row.member.scanCode, cardLocator: formatCardLocator(row.member.cardLocator), balance: row.member.balance, ...(name ? { name } : {}), merchantName: row.tenant.name, locationName: row.location.name, programName: program.name, programType: program.type, earningMode: program.earningMode, locale: row.tenant.locale, timeZone: row.location.timezone, brandColor: row.location.brandColor, endsOn: programmeEnd, rulesText: shownRules(program, row.tenant), pending: program.pending, pendingExpiry: program.pendingExpiry, news: row.program.cardNews || undefined, happyHourUntil: program.earningMode === "purchase" && program.type === "points" && row.program.happyHourEnabled ? activeHappyHour(row.program.happyHourWindows, new Date(), row.location.timezone)?.end : undefined, reviewUrl: row.program.reviewUrl && visits.count >= REVIEW_AFTER_VISITS ? row.program.reviewUrl : undefined, pointsExpiry: await cardExpiry(tx, row.member.tenantId, row.member.id, program, row.location.timezone, now, programmeEnd), challenge: await cardChallenge(tx, row, programmeEnd, now), level: capLevelUntil(await cardLevel(tx, row.member, row.program), programmeEnd), winback: await cardWinback(tx, row.program, row.member.id, programmeEnd, now), rewards: await currentRewards(row.member.tenantId, row.program.id, tx), activity: activity.map(({ purchaseLedgerId, source, idempotencyKey, ...entry }) => ({ ...entry, ...(source === "referral_bonus" ? { referralBonus: idempotencyKey?.endsWith(":referrer") ? "referrer" as const : "referred" as const } : {}), isPurchase: purchaseLedgerId !== null, isWelcomeBonus: source === "welcome_bonus" || source === "head_start", isHappyHour: source === "happy_hour", isWinbackBonus: source === "winback_bonus", isBirthdayBonus: source === "birthday_bonus", isChallengeBonus: source === "challenge_bonus" })) };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
@@ -839,6 +839,15 @@ export async function lookupCard(input: { userId: string; locationId: string; sc
   // Bonuses the next award books on top, so the button can say so before the tap (ENG-133). Happy hour doubles purchase points only.
   const [location] = program.happyHourEnabled && program.earningMode === "purchase" ? await db.select({ timezone: locations.timezone }).from(locations).where(and(eq(locations.id, program.locationId), eq(locations.tenantId, program.tenantId))) : [];
   return { stage: "open" as const, welcomeBonus: await welcomeBonusDue(db, program, { tenantId: member.tenantId, membershipId: member.id }), happyHour: Boolean(location && activeHappyHour(program.happyHourWindows, now, location.timezone)), membershipId: member.id, cardLocator: formatCardLocator(member.cardLocator), firstName: member.firstName, matchedBy: by, balance: member.balance, programType: program.type, earningMode: program.earningMode, pointsPerCurrencyUnit: program.pointsPerCurrencyUnit, currency: tenant.currency, ruleVersionId: program.ruleVersionId, rewards: await currentRewards(member.tenantId, program.id), winbackBonus: program.winbackBonus > 0 && (await winbackState(db, member.id, now)) ? program.winbackBonus : 0, birthdayBonus: program.birthdayBonus > 0 && (await birthdayState(db, member.id, now)) ? program.birthdayBonus : 0, level: await cardLevel(db, member, program), recentAward: await recentAward(member.tenantId, input.locationId, member.id) };
+}
+
+/** The shop's name and colour for the join page's own frame, so a failed programme read keeps it (B-M2, audit 5 Dec). */
+export async function publicShop(slug: string): Promise<{ name: string; brandColor: string } | null> {
+  const [row] = await db.select({ name: tenants.name, brandColor: locations.brandColor }).from(programs)
+    .innerJoin(locations, and(eq(locations.id, programs.locationId), eq(locations.tenantId, programs.tenantId)))
+    .innerJoin(tenants, eq(tenants.id, programs.tenantId))
+    .where(and(eq(programs.slug, slug), eq(programs.status, "active")));
+  return row ?? null;
 }
 
 export async function getPublicProgram(slug: string) {
