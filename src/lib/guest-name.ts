@@ -12,7 +12,7 @@ import { enqueueWalletRefresh } from "./wallet/enqueue";
 
 export const FIRST_NAME_MAX = 40;
 /** The first AVV Fassung that lists the first name (Legal): an online acceptance of it or a later one turns names on. */
-export const GUEST_NAME_AVV_VERSION = "2026-12-11";
+export const GUEST_NAME_AVV_VERSION = "2026-12-10";
 /** The line under the field; a new wording gets a new version (stored with each save, Legal's condition 1). */
 export const NAME_TEXT_VERSION = "2026-12-10";
 export const nameFieldText = (shop: string) => `Freiwillig. Dein Vorname steht dann auf deiner Karte und in deiner Wallet, und das Team von ${shop} sieht ihn. Du kannst ihn jederzeit ändern oder löschen.`;
