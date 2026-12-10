@@ -9,7 +9,7 @@ export const NO_FREE_MONTH_TERMS = "2026-12-05";
 export const OWNER_TERMS = { version: "2026-12-11", stand: "11. Dezember 2026", href: "/vertragsbedingungen" } as const;
 // The ship date (Legal, 10 Dec): the Fassung that adds the guest's first name to Anlage 1 to 3 (lib/guest-name
 // GUEST_NAME_AVV_VERSION). Shipped with the price Fassung, both take that release's day.
-export const OWNER_AVV = { version: "2026-12-11", stand: "11. Dezember 2026", href: "/avv" } as const;
+export const OWNER_AVV = { version: "2026-12-10", stand: "10. Dezember 2026", href: "/avv" } as const;
 /** The first AVV Fassung that covers Terminbuchung: the operator's booking switch needs a shop acceptance of it or a later one (B-1). */
 export const BOOKING_AVV_VERSION = "2026-12-05";
 /** The first terms Fassung with „Termin + Treue“; the booking acceptance and the operator's switch need it too (Legal § 5). */
